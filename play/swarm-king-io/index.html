@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>SWARM KING.io</title>
+  <link rel="stylesheet" href="styles.css" />
+  
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="pill hero-pill" id="armyPill">
+            <div class="hero-top-row">
+              <span class="era-badge" id="eraBadge">🪓 CAVEMAN</span>
+              <span class="era-next" id="eraNext">NEXT: 14</span>
+            </div>
+            <div class="army-row">
+              <span class="army-val" id="armyVal">6</span>
+              <span class="army-lbl">WARRIORS</span>
+            </div>
+            <div class="era-bar-track">
+              <div class="era-bar-fill" id="eraBarFill"></div>
+            </div>
+          </div>
+
+          <div class="pill gold-pill" id="goldPill">
+            <span class="gold-icon">🪙</span>
+            <span class="gold-val" id="goldVal">0</span>
+            <span class="streak-tag hidden" id="streakTag">2x</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="lb-card">
+            <div class="lb-head">
+              <span class="lb-title">TOP ARMIES</span>
+              <button class="mute-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+            </div>
+            <div class="lb-rows" id="liveLbRows"></div>
+          </div>
+          <div class="crushes-pill hidden" id="crushesPill">💥 <span id="crushesVal">0</span> CRUSHED</div>
+        </div>
+      </div>
+
+      <div class="banner-stack" id="bannerStack"></div>
+
+      <div class="steer-hint" id="steerHint">
+        <span class="hint-dot"></span>
+        <span>DRAG TO LEAD · SCOOP RECRUITS &amp; CRUSH RIVALS!</span>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="bottom-left">
+          <div class="status-strip" id="statusStrip"></div>
+          <div class="minimap-wrap">
+            <canvas id="minimapCanvas" width="116" height="116"></canvas>
+            <div class="minimap-lbl">ARENA</div>
+          </div>
+        </div>
+
+        <button class="berserk-btn ready" id="berserkBtn" type="button" aria-label="Berserk Magnet">
+          <svg class="berserk-ring" viewBox="0 0 132 132" width="132" height="132" aria-hidden="true">
+            <circle class="berserk-ring-bg" cx="66" cy="66" r="59"></circle>
+            <circle class="berserk-ring-fg" id="berserkRingFg" cx="66" cy="66" r="59"></circle>
+          </svg>
+          <div class="berserk-inner">
+            <span class="berserk-ico" id="berserkIco">🧲⚡</span>
+            <span class="berserk-lbl" id="berserkLbl">BERSERK</span>
+            <span class="berserk-sub" id="berserkSub">MAGNET</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="result-card">
+        <div class="res-header">
+          <div class="res-crown-pill" id="resEraPill">👑 KNIGHT</div>
+          <h1 class="res-title" id="resTitle">SWARM FALLEN!</h1>
+          <div class="res-cause" id="resCause">Overwhelmed by Crimson</div>
+        </div>
+
+        <div class="res-stats">
+          <div class="stat-box gold">
+            <div class="stat-lbl">PEAK ARMY</div>
+            <div class="stat-val" id="resPeakArmy">0</div>
+          </div>
+          <div class="stat-box red">
+            <div class="stat-lbl">CRUSHED</div>
+            <div class="stat-val" id="resCrushes">0</div>
+          </div>
+          <div class="stat-box amber">
+            <div class="stat-lbl">GOLD EARNED</div>
+            <div class="stat-val" id="resGold">+$0</div>
+          </div>
+          <div class="stat-box cyan">
+            <div class="stat-lbl">SCORE</div>
+            <div class="stat-val" id="resScore">0</div>
+          </div>
+        </div>
+
+        <div class="global-rank-strip">
+          <span class="gr-left" id="resBestScore">🏆 BEST: 0</span>
+          <span class="gr-right" id="resBankGold">🪙 BANK: $0</span>
+        </div>
+
+        <div class="upgrade-section">
+          <div class="sec-head">
+            <span>PERMANENT SWARM UPGRADES</span>
+            <span class="sec-hint">SAVES TO CLOUD</span>
+          </div>
+          <div class="upgrade-grid" id="upgradeGrid"></div>
+        </div>
+
+        <div class="global-lb-section">
+          <div class="sec-head">
+            <span>GLOBAL TOP 5</span>
+            <span class="sec-hint">ALL-TIME</span>
+          </div>
+          <div class="global-lb-list" id="globalLbList"></div>
+        </div>
+
+        <div class="res-actions">
+          <button class="btn-play-again" id="playAgainBtn" type="button">
+            <span>⚡ PLAY AGAIN</span>
+          </button>
+          <button class="btn-share" id="shareBtn" type="button">
+            <span>📸 SWARM GOD CARD</span>
+          </button>
+        </div>
+        <div class="share-status" id="shareStatus"></div>
+      </div>
+    </div>
+
+    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="share-modal">
+        <div class="share-modal-head">
+          <span>SWARM GOD CARD (720×1080)</span>
+          <button class="close-share-btn" id="closeShareBtn" type="button">✕</button>
+        </div>
+        <img id="sharePreviewImg" alt="Swarm King Share Card" />
+        <button class="btn-play-again compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

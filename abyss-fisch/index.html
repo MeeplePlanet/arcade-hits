@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>ABYSS FISCH: MYTHIC CATCH</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script async data-ad-client="ca-pub-3794716967484102" data-ad-frequency-hint="90s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="glass-pill cash-pill" id="cashPill">
+            <span class="cash-ico">🪙</span>
+            <span class="cash-val" id="cashVal">$0</span>
+          </div>
+          <div class="gear-row">
+            <div class="mini-pill rod-pill" id="rodPill">🎣 Bamboo Rod</div>
+            <div class="mini-pill bait-pill hidden" id="baitPill">🪱 Glow Worm ×0</div>
+          </div>
+          <div class="mini-pill record-pill" id="recordPill">🏆 BEST CATCH: $0</div>
+        </div>
+
+        <div class="hud-right">
+          <button class="icon-btn" id="bestiaryBtn" type="button" aria-label="Bestiary">
+            <span>📖</span>
+            <span class="icon-badge" id="bestiaryCount">0/24</span>
+          </button>
+          <button class="icon-btn" id="leaderboardBtn" type="button" aria-label="Leaderboard">
+            <span>🏆</span>
+          </button>
+          <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">
+            <span id="muteIcon">🔊</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="status-banner-wrap">
+        <div class="water-tag" id="waterTag">🏝️ SUNNY REEF</div>
+        <div class="surge-banner hidden" id="surgeBanner">
+          <span class="surge-text" id="surgeText">⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!</span>
+          <span class="surge-timer" id="surgeTimer">18s</span>
+        </div>
+      </div>
+
+      <div class="toast-stack" id="toastStack"></div>
+
+      <div class="hud-bottom" id="hudBottom">
+        <div class="water-dock" id="waterDock"></div>
+        <div class="shop-dock">
+          <button class="dock-btn rod-dock-btn" id="openRodsBtn" type="button">
+            <span class="dock-ico">🎣</span>
+            <span class="dock-meta">
+              <span class="dock-title">RODS</span>
+              <span class="dock-sub" id="rodDockSub">Next: $180</span>
+            </span>
+            <span class="notify-dot hidden" id="rodNotifyDot"></span>
+          </button>
+          <button class="dock-btn bait-dock-btn" id="openBaitsBtn" type="button">
+            <span class="dock-ico">🪱</span>
+            <span class="dock-meta">
+              <span class="dock-title">BAIT SHOP</span>
+              <span class="dock-sub" id="baitDockSub">Boost Luck</span>
+            </span>
+            <span class="notify-dot hidden" id="baitNotifyDot"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="catchOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="catch-card" id="catchCard">
+        <div class="catch-badges">
+          <span class="rarity-pill" id="catchRarityPill">COMMON</span>
+          <span class="mutation-pill hidden" id="catchMutationPill">✨ SHINY ×2</span>
+          <span class="discovery-pill hidden" id="catchDiscoveryPill">NEW!</span>
+        </div>
+        <div class="catch-art-wrap" id="catchArtWrap">
+          <canvas id="catchFishCanvas" width="320" height="200"></canvas>
+        </div>
+        <h2 class="catch-name" id="catchName">Sun Perch</h2>
+        <div class="catch-sub" id="catchSub">Sunny Reef · 3.4 kg</div>
+        <div class="catch-stats">
+          <div class="catch-stat">
+            <span class="cs-lbl">WEIGHT</span>
+            <span class="cs-val" id="catchWeight">3.4 kg</span>
+          </div>
+          <div class="catch-stat gold">
+            <span class="cs-lbl">VALUE</span>
+            <span class="cs-val" id="catchValue">+$42</span>
+          </div>
+        </div>
+        <div class="catch-record-banner hidden" id="catchRecordBanner">🏆 NEW BIGGEST CATCH RECORD!</div>
+        <div class="catch-actions">
+          <button class="btn-primary" id="castAgainBtn" type="button">🎣 CAST AGAIN</button>
+          <button class="btn-share" id="catchShareBtn" type="button">📸 SHARE</button>
+        </div>
+        <div class="share-status" id="catchShareStatus"></div>
+      </div>
+    </div>
+
+    <div id="rodsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">🎣 FISHING RODS</div>
+            <div class="modal-sub" id="rodsCashSub">Cash: $0</div>
+          </div>
+          <button class="close-btn" id="closeRodsBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-list" id="rodsList"></div>
+      </div>
+    </div>
+
+    <div id="baitsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">🪱 TACTICAL BAITS</div>
+            <div class="modal-sub" id="baitsCashSub">Cash: $0 · 5 casts per pack</div>
+          </div>
+          <button class="close-btn" id="closeBaitsBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-list" id="baitsList"></div>
+      </div>
+    </div>
+
+    <div id="bestiaryOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card tall">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">📖 ABYSSAL BESTIARY</div>
+            <div class="modal-sub" id="bestiarySub">Discovered 0 / 24 Species</div>
+          </div>
+          <button class="close-btn" id="closeBestiaryBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="milestone-bar" id="milestoneBar"></div>
+        <div class="bestiary-grid" id="bestiaryGrid"></div>
+      </div>
+    </div>
+
+    <div id="leaderboardOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">🏆 BIGGEST CATCHES</div>
+            <div class="modal-sub" id="lbSub">Global Top 5 · Your Best: $0</div>
+          </div>
+          <button class="close-btn" id="closeLeaderboardBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="lb-list" id="lbList"></div>
+        <div class="lb-footer">
+          <button class="btn-share full" id="lbShareBtn" type="button">📸 SHARE MY TROPHY CARD</button>
+          <div class="share-status" id="lbShareStatus"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="share-modal">
+        <div class="modal-head">
+          <div class="modal-title">📸 TROPHY CARD</div>
+          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <img id="sharePreviewImg" alt="Abyss Fisch Trophy Card" />
+        <button class="btn-primary" id="closeShareDoneBtn" type="button">BACK TO FISHING</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

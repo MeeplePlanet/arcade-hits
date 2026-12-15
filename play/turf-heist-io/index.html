@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>TURF HEIST.io</title>
+  <link rel="stylesheet" href="styles.css" />
+  
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="pill hero-pill" id="turfPill">
+            <div class="hero-top-row">
+              <span class="rank-badge" id="rankBadge">ROOKIE</span>
+              <span class="shield-chip ready" id="shieldChip">🛡️ SHIELD</span>
+            </div>
+            <div class="turf-row">
+              <span class="turf-val" id="turfVal">0.5%</span>
+              <span class="turf-lbl">OWNED</span>
+            </div>
+            <div class="shield-bar-track" id="shieldBarTrack">
+              <div class="shield-bar-fill" id="shieldBarFill"></div>
+            </div>
+          </div>
+
+          <div class="pill gold-pill" id="goldPill">
+            <span class="gold-icon">🪙</span>
+            <span class="gold-val" id="goldVal">0</span>
+            <span class="fever-tag hidden" id="feverTag">2x</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="lb-card">
+            <div class="lb-head">
+              <span class="lb-title">TOP TURF</span>
+              <button class="mute-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+            </div>
+            <div class="lb-rows" id="liveLbRows"></div>
+          </div>
+          <div class="kills-pill hidden" id="killsPill">💀 <span id="killsVal">0</span></div>
+        </div>
+      </div>
+
+      <div class="banner-stack" id="bannerStack"></div>
+
+      <div class="steer-hint" id="steerHint">
+        <span class="hint-dot"></span>
+        <span>DRAG TO STEER · LOOP COINS &amp; VAULTS!</span>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="bottom-left">
+          <div class="buff-strip" id="buffStrip"></div>
+          <div class="minimap-wrap">
+            <canvas id="minimapCanvas" width="116" height="116"></canvas>
+            <div class="minimap-lbl">MAP</div>
+          </div>
+        </div>
+
+        <button class="dash-btn ready" id="dashBtn" type="button" aria-label="Dash Shield">
+          <svg class="dash-ring" viewBox="0 0 132 132" width="132" height="132" aria-hidden="true">
+            <circle class="dash-ring-bg" cx="66" cy="66" r="59"></circle>
+            <circle class="dash-ring-fg" id="dashRingFg" cx="66" cy="66" r="59"></circle>
+          </svg>
+          <div class="dash-inner">
+            <span class="dash-ico" id="dashIco">⚡🛡️</span>
+            <span class="dash-lbl" id="dashLbl">DASH</span>
+            <span class="dash-sub" id="dashSub">READY</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="result-card">
+        <div class="res-header">
+          <div class="res-crown-pill" id="resRankPill">👑 RAIDER</div>
+          <h1 class="res-title" id="resTitle">HEIST COMPLETE!</h1>
+          <div class="res-cause" id="resCause">Trail sliced by Viper</div>
+        </div>
+
+        <div class="res-stats">
+          <div class="stat-box gold">
+            <div class="stat-lbl">PEAK TURF</div>
+            <div class="stat-val" id="resPeakPct">0.0%</div>
+          </div>
+          <div class="stat-box red">
+            <div class="stat-lbl">ELIMINATIONS</div>
+            <div class="stat-val" id="resKills">0</div>
+          </div>
+          <div class="stat-box amber">
+            <div class="stat-lbl">GOLD EARNED</div>
+            <div class="stat-val" id="resGold">+0</div>
+          </div>
+          <div class="stat-box cyan">
+            <div class="stat-lbl">GLOBAL SCORE</div>
+            <div class="stat-val" id="resScore">0</div>
+          </div>
+        </div>
+
+        <div class="global-rank-strip" id="globalRankStrip">
+          <span class="gr-left" id="resGlobalRank">🏆 BEST: 0</span>
+          <span class="gr-right" id="resBankGold">🪙 BANK: 0</span>
+        </div>
+
+        <div class="upgrade-section">
+          <div class="sec-head">
+            <span>PERMANENT HEIST UPGRADES</span>
+            <span class="sec-hint">SAVES TO CLOUD</span>
+          </div>
+          <div class="upgrade-grid" id="upgradeGrid"></div>
+        </div>
+
+        <div class="global-lb-section" id="globalLbSection">
+          <div class="sec-head">
+            <span>GLOBAL TOP 5</span>
+            <span class="sec-hint">ALL-TIME</span>
+          </div>
+          <div class="global-lb-list" id="globalLbList"></div>
+        </div>
+
+        <div class="res-actions">
+          <button class="btn-play-again" id="playAgainBtn" type="button">
+            <span>⚡ PLAY AGAIN</span>
+          </button>
+          <button class="btn-share" id="shareBtn" type="button">
+            <span>📸 SHARE EMPIRE</span>
+          </button>
+        </div>
+        <div class="share-status" id="shareStatus"></div>
+      </div>
+    </div>
+
+    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="share-modal">
+        <div class="share-modal-head">
+          <span>EMPIRE CARD (720×1080)</span>
+          <button class="close-share-btn" id="closeShareBtn" type="button">✕</button>
+        </div>
+        <img id="sharePreviewImg" alt="Turf Heist Empire Card" />
+        <button class="btn-play-again compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

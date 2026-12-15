@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>MUTANT GARDEN: STORM HARVEST</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script async data-ad-client="ca-pub-3794716967484102" data-ad-frequency-hint="90s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="top-row">
+          <div class="stats-group">
+            <div class="glass-pill cash-pill" id="cashPill">
+              <span class="cash-ico">🪙</span>
+              <span class="cash-val" id="cashVal">$100</span>
+            </div>
+            <div class="glass-pill best-pill" id="bestPill">
+              <span class="best-lbl">BEST</span>
+              <span class="best-val" id="bestVal">$0</span>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <button class="icon-btn" id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+            <button class="icon-btn share-ico-btn" id="shareHudBtn" type="button" aria-label="Share Best Harvest">📸</button>
+            <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+          </div>
+        </div>
+
+        <div class="weather-bar" id="weatherBar">
+          <div class="weather-main">
+            <div class="weather-now">
+              <span class="weather-ico" id="weatherIco">☀️</span>
+              <div class="weather-text">
+                <div class="weather-name" id="weatherName">SUNNY BLOOM</div>
+                <div class="weather-bonus" id="weatherBonus">1.35x GROWTH · PLANT NOW!</div>
+              </div>
+            </div>
+            <div class="weather-next" id="weatherNext">⚡ THUNDERSTORM IN 7s!</div>
+          </div>
+          <div class="weather-track">
+            <div class="weather-fill" id="weatherFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="banner-stack" id="bannerStack"></div>
+
+      <div class="bottom-dock" id="bottomDock">
+        <div class="dock-head">
+          <div class="dock-title">
+            <span>🌱 SEED SHOP</span>
+            <span class="selected-hint" id="selectedHint">TAP SOIL TO PLANT</span>
+          </div>
+          <div class="restock-pill" id="restockPill">🔄 RESTOCK 45s</div>
+        </div>
+
+        <div class="seed-grid" id="seedGrid"></div>
+
+        <div class="dock-head upg-head">
+          <span>⚡ GARDEN UPGRADES</span>
+          <span class="blight-status" id="blightStatus">🛡️ GARDEN SAFE</span>
+        </div>
+
+        <div class="upgrade-row" id="upgradeRow"></div>
+      </div>
+    </div>
+
+    <div id="welcomeOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card welcome-card">
+        <div class="modal-badge">🌦️ OFFLINE GROWTH COMPLETE</div>
+        <h2 class="modal-title">WELCOME BACK!</h2>
+        <div class="welcome-sub" id="welcomeSub">While you were away, your garden thrived!</div>
+        <div class="welcome-stats" id="welcomeStats"></div>
+        <button class="primary-btn" id="welcomeClaimBtn" type="button">⚡ COLLECT &amp; HARVEST!</button>
+      </div>
+    </div>
+
+    <div id="lbOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card lb-modal">
+        <div class="modal-head">
+          <span>🏆 TOP STORM FARMERS</span>
+          <button class="close-btn" id="closeLbBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="lb-your-best" id="lbYourBest">YOUR BIGGEST CROP: $0</div>
+        <div class="lb-list" id="lbList"></div>
+        <button class="primary-btn compact" id="closeLbDoneBtn" type="button">BACK TO GARDEN</button>
+      </div>
+    </div>
+
+    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card share-modal">
+        <div class="modal-head">
+          <span>📸 HARVEST CARD (720×1080)</span>
+          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <img id="sharePreviewImg" alt="Mutant Garden Harvest Card" />
+        <div class="share-status" id="shareStatus"></div>
+        <button class="primary-btn compact" id="closeShareDoneBtn" type="button">BACK TO GARDEN</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

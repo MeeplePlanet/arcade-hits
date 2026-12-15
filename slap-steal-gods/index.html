@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1326" />
+  <title>SLAP &amp; STEAL: LUCKY GODS</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script async data-ad-client="ca-pub-3794716967484102" data-ad-frequency-hint="90s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="stage-wrap">
+    <div id="app">
+      <canvas id="game" width="720" height="1280"></canvas>
+
+      <div id="hud">
+        <header class="hud-top">
+          <div class="stat-group">
+            <div id="cash-pill" class="cash-pill">
+              <span class="coin-dot" aria-hidden="true">$</span>
+              <span id="cash-val" class="num">$0</span>
+            </div>
+            <div class="rate-row">
+              <div id="rate-pill" class="rate-pill">
+                <span id="rate-val" class="num">+$0/s</span>
+              </div>
+              <div id="rebirth-badge" class="rebirth-badge hidden">
+                <span aria-hidden="true">👑</span>
+                <span id="rebirth-mult" class="num">x2</span>
+              </div>
+              <div id="lock-badge" class="lock-badge hidden">
+                <span aria-hidden="true">🔒</span>
+                <span id="lock-timer" class="num">18s</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <button id="share-btn" class="icon-btn share-btn" type="button" aria-label="Share Heist Card" title="Share Heist Card">📸</button>
+            <button id="lb-btn" class="icon-btn lb-btn" type="button" aria-label="Leaderboard" title="Leaderboard">🏆</button>
+            <button id="mute-btn" class="icon-btn mute-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+          </div>
+        </header>
+
+        <div id="alert-banner" class="alert-banner hidden" role="status" aria-live="polite">
+          <span id="alert-text">🚨 THIEF IN YOUR BASE!</span>
+        </div>
+
+        <div id="carry-banner" class="carry-banner hidden">
+          <span id="carry-text">CARRYING GOLDEN DRAGON EGG</span>
+          <span class="carry-sub">RUN TO CYAN HOME BASE!</span>
+        </div>
+
+        <button id="heist-share-toast" class="heist-share-toast hidden" type="button">
+          <span id="heist-share-text">✨ LEGENDARY HEIST! TAP TO SHARE 📸</span>
+        </button>
+
+        <footer class="hud-bottom">
+          <div class="upgrade-dock">
+            <button id="upg-slap" class="upg-pill upg-slap" type="button">
+              <div class="upg-head">
+                <span class="upg-ico" aria-hidden="true">🖐️</span>
+                <span class="upg-title">SLAP</span>
+                <span id="slap-lv" class="upg-lv num">LV 1</span>
+              </div>
+              <span class="upg-sub">BIGGER SMACK</span>
+              <span id="slap-cost" class="upg-cost num">$250</span>
+            </button>
+
+            <button id="upg-speed" class="upg-pill upg-speed" type="button">
+              <div class="upg-head">
+                <span class="upg-ico" aria-hidden="true">⚡</span>
+                <span class="upg-title">SPEED</span>
+                <span id="speed-lv" class="upg-lv num">LV 1</span>
+              </div>
+              <span class="upg-sub">TURBO HEIST</span>
+              <span id="speed-cost" class="upg-cost num">$300</span>
+            </button>
+
+            <button id="upg-rebirth" class="upg-pill upg-rebirth" type="button">
+              <div id="rebirth-fill" class="upg-progress"></div>
+              <div class="upg-head">
+                <span class="upg-ico" aria-hidden="true">👑</span>
+                <span id="rebirth-title" class="upg-title">REBIRTH x2</span>
+              </div>
+              <span id="rebirth-sub" class="upg-sub">KEEP x2 FOREVER</span>
+              <span id="rebirth-cost" class="upg-cost num">$15K</span>
+            </button>
+          </div>
+
+          <button id="slap-btn" class="slap-btn" type="button" aria-label="Slap">
+            <span class="slap-ring" id="slap-ring" aria-hidden="true"></span>
+            <span class="slap-hand" aria-hidden="true">🖐️</span>
+            <span class="slap-label">SLAP!</span>
+          </button>
+        </footer>
+      </div>
+
+      <div id="lb-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h2 id="lb-title">🏆 LUCKY GODS RANKS</h2>
+            <button id="lb-close" class="close-btn" type="button" aria-label="Close">✕</button>
+          </div>
+
+          <div class="my-stats-grid">
+            <div class="my-stat">
+              <span class="stat-k">PEAK $/SEC</span>
+              <strong id="stat-best-rate" class="num">$0/s</strong>
+            </div>
+            <div class="my-stat">
+              <span class="stat-k">SLAPS</span>
+              <strong id="stat-slaps" class="num">0</strong>
+            </div>
+            <div class="my-stat">
+              <span class="stat-k">HEISTS</span>
+              <strong id="stat-heists" class="num">0</strong>
+            </div>
+            <div class="my-stat">
+              <span class="stat-k">REBIRTH</span>
+              <strong id="stat-rebirth" class="num">x1</strong>
+            </div>
+          </div>
+
+          <div id="lb-list" class="lb-list"></div>
+
+          <div class="modal-actions">
+            <button id="lb-share-btn" class="primary-cta" type="button">📸 SHARE MYTHIC HEIST CARD</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="share-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <div class="modal-card share-card-modal">
+          <div class="modal-head">
+            <h2 id="share-title">📸 MYTHIC HEIST CARD</h2>
+            <button id="share-close" class="close-btn" type="button" aria-label="Close">✕</button>
+          </div>
+          <img id="share-preview" class="share-preview" alt="Mythic Heist Share Card" />
+          <p id="share-status" class="share-status">Long-press or save your heist card!</p>
+        </div>
+      </div>
+
+      <div id="edit-banner" class="edit-banner hidden">EDIT MODE · TUNE PARAMETERS IN SETTINGS</div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
