@@ -59,6 +59,87 @@
   ];
 
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+  const COMBO_PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+  const COMBO_DECAY = 5.5;
+  const FEVER_DURATION = 8.0;
+  const HUD_COIN_TARGET_X = 86;
+  const HUD_COIN_TARGET_Y = 138;
+
+  const MICRO_QUESTS = [
+    {
+      type: 'turf',
+      build(loop, curPct) {
+        const target = loop === 0 ? 3 : Math.max(3 + loop * 5, Math.ceil(curPct + 4));
+        const reward = 150 + loop * 100;
+        return {
+          type: 'turf',
+          target,
+          reward,
+          rewardKind: 'cash',
+          label: `🎯 CLAIM ${target}% TURF → 🎁 +$${reward}`,
+        };
+      },
+    },
+    {
+      type: 'slice',
+      build(loop) {
+        const target = 1 + Math.min(2, loop);
+        return {
+          type: 'slice',
+          target,
+          reward: 150 + loop * 100,
+          rewardKind: 'fever',
+          label: target === 1
+            ? '🎯 SLICE 1 RIVAL → 🔥 INSTANT FEVER!'
+            : `🎯 SLICE ${target} RIVALS → 🔥 INSTANT FEVER!`,
+        };
+      },
+    },
+    {
+      type: 'vault',
+      build(loop) {
+        const target = 1 + (loop >= 2 ? 1 : 0);
+        const reward = 250 + loop * 150;
+        return {
+          type: 'vault',
+          target,
+          reward,
+          rewardKind: 'cash',
+          label: `🎯 CRACK ${target} VAULT CHEST${target > 1 ? 'S' : ''} → 🎁 +$${reward}`,
+        };
+      },
+    },
+    {
+      type: 'combo',
+      build(loop) {
+        const target = Math.min(5, 3 + loop);
+        const reward = 300 + loop * 150;
+        return {
+          type: 'combo',
+          target,
+          reward,
+          rewardKind: 'shield_cash',
+          label: `🎯 REACH ${target}x COMBO → 🛡️ SHIELD + $${reward}`,
+        };
+      },
+    },
+    {
+      type: 'turf_big',
+      build(loop, curPct) {
+        const target = loop === 0
+          ? (curPct >= 11.5 ? Math.ceil(curPct + 4) : 12)
+          : Math.max(12 + loop * 6, Math.ceil(curPct + 5));
+        const reward = 500 + loop * 250;
+        return {
+          type: 'turf_big',
+          target,
+          reward,
+          rewardKind: 'crown',
+          label: `🎯 CLAIM ${target}% TURF → 👑 +$${reward} CROWN BONUS`,
+        };
+      },
+    },
+  ];
 
   // ===== PERSISTENT CLOUD STATE =====
   const cloudState = {
@@ -235,6 +316,7 @@
     let coinStep = 0;
     let lastCoinTime = 0;
     let lastCoinPlay = 0;
+    let lastTickPlay = 0;
 
     function ensure() {
       if (!cloudState.soundOn || document.hidden) return null;
@@ -383,6 +465,35 @@
         tone(660, 0.08, 'triangle', 0.12, 880, 0);
         tone(988, 0.16, 'sine', 0.14, 1318, 0.07);
       },
+      comboChime(comboCount) {
+        const idx = Math.min(COMBO_PENTATONIC.length - 1, Math.max(0, comboCount - 1));
+        const f = COMBO_PENTATONIC[idx];
+        tone(f, 0.16, 'triangle', 0.13, f * 1.02, 0);
+        tone(f * 1.5, 0.11, 'sine', 0.07, f * 1.53, 0.025);
+        if (comboCount >= 5) {
+          tone(f * 2, 0.14, 'sine', 0.06, f * 2.04, 0.05);
+        }
+      },
+      fever() {
+        playCdnSfx('sfx_jackpot', 0.65);
+        tone(130.81, 0.36, 'sawtooth', 0.11, 261.63, 0);
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1174.66, 1567.98];
+        for (let i = 0; i < chord.length; i++) {
+          tone(chord[i], 0.28, 'triangle', 0.11, chord[i] * 1.015, i * 0.042);
+        }
+      },
+      coinTick(now) {
+        if (now - lastTickPlay < 0.036) return;
+        lastTickPlay = now;
+        const f = 1318.51 + Math.random() * 240;
+        tone(f, 0.055, 'sine', 0.055, f * 1.12, 0);
+      },
+      questClear() {
+        const notes = [587.33, 783.99, 987.77, 1174.66];
+        for (let i = 0; i < notes.length; i++) {
+          tone(notes[i], 0.16, 'triangle', 0.12, notes[i] * 1.03, i * 0.055);
+        }
+      },
     };
   })();
 
@@ -447,6 +558,8 @@
     player: null,
     worldCoins: [],
     fountainCoins: [],
+    flyingCoins: [],
+    hudSparks: [],
     vaults: [],
     particles: [],
     afterimages: [],
@@ -455,20 +568,44 @@
 
     camX: WORLD * 0.5,
     camY: WORLD * 0.5,
-    camZoom: 0.96,
+    baseCamZoom: 1.0,
+    camZoom: 1.0,
+    camZoomPunch: 0,
+    camZoomVel: 0,
 
+    cash: 0,
+    displayCash: 0,
     runGold: 0,
     displayGold: 0,
+    coinPillScale: 1.0,
     kills: 0,
     peakPct: 0,
     rankIdx: 0,
     vaultsCracked: 0,
     turboStacks: 0,
     magnetStacks: 0,
+    comboCount: 0,
+    comboTimer: 0,
+    comboPopScale: 1.0,
+    feverCharge: 0,
     feverTimer: 0,
     bountyHeat: false,
     bountyAlertShown: false,
     hasSteered: false,
+
+    // Micro-Quest, Bounty, Ticker & Revenge Loop
+    questIdx: 0,
+    questLoop: 0,
+    questProgress: 0,
+    activeQuest: null,
+    questFlashTimer: 0,
+    tickerText: '🔥 ARENA LIVE · LOOP VAULTS & SLICE RIVALS!',
+    tickerKind: 'info',
+    tickerTimer: 0,
+    bountyTargetId: 0,
+    killedByName: null,
+    nearMissText: '',
+    revengeTarget: null,
 
     // Input
     pointerActive: false,
@@ -924,15 +1061,336 @@
   function awardGold(amount, silent) {
     const mult = state.feverTimer > 0 ? 2 : 1;
     const gain = Math.round(amount * mult);
-    state.runGold += gain;
+    state.cash += gain;
+    state.runGold = state.cash;
     cloudState.bankGold += gain;
-    if (!silent && ui?.goldPill) {
-      ui.goldPill.classList.remove('bump');
-      void ui.goldPill.offsetWidth;
-      ui.goldPill.classList.add('bump');
-      setTimeout(() => ui?.goldPill?.classList.remove('bump'), 130);
+    if (!silent) {
+      state.coinPillScale = Math.max(state.coinPillScale, 1.15);
     }
     return gain;
+  }
+
+  function punchCameraZoom(amount) {
+    state.camZoomPunch = Math.max(state.camZoomPunch, amount);
+    state.camZoom = state.baseCamZoom + state.camZoomPunch;
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: CANVAS_W * 0.5 + (wx - state.camX) * state.camZoom,
+      y: CANVAS_H * 0.5 + (wy - state.camY) * state.camZoom,
+    };
+  }
+
+  function spawnFlyingCoins(wx, wy, count, cashPerCoin) {
+    const maxFly = 46;
+    const avail = Math.max(0, maxFly - state.flyingCoins.length);
+    const n = Math.min(count, avail);
+    const overflow = count - n;
+    if (overflow > 0 && cashPerCoin > 0) {
+      awardGold(overflow * cashPerCoin, true);
+    }
+    if (n <= 0) return;
+
+    const pt = worldToScreen(wx, wy);
+    const sx0 = Math.max(40, Math.min(CANVAS_W - 40, pt.x));
+    const sy0 = Math.max(110, Math.min(CANVAS_H - 120, pt.y));
+    const tx = HUD_COIN_TARGET_X;
+    const ty = HUD_COIN_TARGET_Y;
+
+    for (let i = 0; i < n; i++) {
+      const spreadX = (Math.random() - 0.5) * 64;
+      const spreadY = (Math.random() - 0.5) * 64;
+      const sx = sx0 + spreadX;
+      const sy = sy0 + spreadY;
+      const mx = (sx + tx) * 0.5;
+      const my = (sy + ty) * 0.5;
+      const bend = (i % 2 === 0 ? 1 : -1) * (95 + Math.random() * 140);
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const len = Math.hypot(dx, dy) || 1;
+      const cx = mx - (dy / len) * bend;
+      const cy = my + (dx / len) * bend - (55 + Math.random() * 75);
+
+      state.flyingCoins.push({
+        sx,
+        sy,
+        cx,
+        cy,
+        tx,
+        ty,
+        val: cashPerCoin,
+        age: -(i * 0.032),
+        dur: 0.46 + Math.random() * 0.22,
+        spin: Math.random() * 6.28,
+        size: 10 + Math.random() * 3,
+      });
+    }
+  }
+
+  function pushTicker(text, kind) {
+    state.tickerText = text;
+    state.tickerKind = kind || 'info';
+    state.tickerTimer = 0;
+    if (ui?.arenaTickerText) {
+      ui.arenaTickerText.textContent = text;
+    }
+    if (ui?.arenaTicker) {
+      ui.arenaTicker.className = `arena-ticker ${state.tickerKind}`;
+      void ui.arenaTicker.offsetWidth;
+      ui.arenaTicker.classList.add('tick-pop');
+    }
+  }
+
+  function emitAmbientTicker() {
+    let leader = null;
+    let openBot = null;
+    for (let i = 1; i < state.entities.length; i++) {
+      const e = state.entities[i];
+      if (!e || !e.alive) continue;
+      if (!leader || e.cellCount > leader.cellCount) leader = e;
+      if (!e.isPlayer && e.trailCells.length >= 3 && !openBot) openBot = e;
+    }
+    const pool = [];
+    if (leader) {
+      const pct = ((leader.cellCount / TOTAL_CELLS) * 100).toFixed(1);
+      pool.push({ t: `👑 ${leader.name} leads with ${pct}% turf!`, k: 'info' });
+    }
+    if (openBot) {
+      pool.push({ t: `🎯 ${openBot.name}'s trail is WIDE OPEN!`, k: 'kill' });
+    }
+    if (state.revengeTarget) {
+      pool.push({ t: `⚔️ ${state.revengeTarget} holds your 2× REVENGE!`, k: 'kill' });
+    }
+    if (state.vaults.length > 0) {
+      const hasCrown = state.vaults.some(v => v.tier === 'crown');
+      pool.push({ t: hasCrown ? '👑 Royal Crown Vault active in arena!' : '🔓 Lucky Vault ready to crack!', k: 'fever' });
+    }
+    if (pool.length > 0) {
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      pushTicker(pick.t, pick.k);
+    }
+  }
+
+  function triggerHeistFever() {
+    state.feverCharge = 0;
+    state.feverTimer = Math.max(state.feverTimer, FEVER_DURATION);
+    punchCameraZoom(0.11);
+    state.shake = Math.max(state.shake, 13);
+    state.flashColor = '#fde047';
+    state.flashAlpha = 0.28;
+
+    SFX.fever();
+    try { lib.haptics.play('heavy'); } catch (_) {}
+
+    const p = state.player;
+    if (p && p.alive) {
+      spawnShockwave(p.x, p.y, 280, '#fde047', 11);
+      spawnShockwave(p.x, p.y, 200, '#f43f5e', 8);
+      spawnParticles(p.x, p.y, 36, '#fde047', 340, 4, 10, 0.35, 0.85);
+      spawnPopup(p.x, p.y - 46, '🔥 HEIST FEVER!! 2×', '#fde047', 1.42);
+    }
+
+    pushBanner('🔥 HEIST FEVER! +25% SPEED · 2× CASH!', 'fever');
+    pushTicker('🔥 YOU triggered HEIST FEVER!', 'fever');
+    updateBuffStripUI();
+    updateHudUI();
+  }
+
+  function addFeverCharge(amount) {
+    if (state.feverTimer > 0) return;
+    state.feverCharge = Math.min(100, state.feverCharge + amount);
+    if (state.feverCharge >= 100) {
+      triggerHeistFever();
+    }
+  }
+
+  function registerComboHit(kind, wx, wy, feverGain) {
+    state.comboCount++;
+    state.comboTimer = COMBO_DECAY;
+    state.comboPopScale = 1.34;
+    SFX.comboChime(state.comboCount);
+    addFeverCharge(feverGain);
+
+    if (state.comboCount >= 2) {
+      let tag = '';
+      if (state.comboCount === 2) tag = 'DOUBLE HEIST!! x2';
+      else if (state.comboCount === 3) tag = 'TRIPLE HEIST!! x3';
+      else if (state.comboCount === 4) tag = 'QUAD HEIST!! x4';
+      else tag = `🔥 x${state.comboCount} FRENZY!!`;
+      spawnPopup(wx, wy - 64, tag, state.comboCount >= 5 ? '#fda4af' : '#fde047', state.comboCount >= 5 ? 1.38 : 1.22);
+    }
+
+    checkMicroQuest('combo', state.comboCount);
+  }
+
+  function buildActiveQuest() {
+    const p = state.player;
+    const curPct = p ? (p.cellCount / TOTAL_CELLS) * 100 : 0;
+    const def = MICRO_QUESTS[state.questIdx % MICRO_QUESTS.length];
+    state.questProgress = 0;
+    state.activeQuest = def.build(state.questLoop, curPct);
+    updateMicroQuestUI();
+  }
+
+  function updateMicroQuestUI() {
+    if (!ui?.mqText || !ui?.mqProgress || !state.activeQuest) return;
+    const q = state.activeQuest;
+    const p = state.player;
+    const curPct = p ? (p.cellCount / TOTAL_CELLS) * 100 : 0;
+
+    let ratio = 0;
+    if (q.type === 'turf' || q.type === 'turf_big') {
+      ratio = Math.min(1, curPct / Math.max(0.1, q.target));
+    } else if (q.type === 'combo') {
+      ratio = Math.min(1, state.comboCount / Math.max(1, q.target));
+    } else {
+      ratio = Math.min(1, state.questProgress / Math.max(1, q.target));
+    }
+
+    ui.mqText.textContent = q.label;
+    ui.mqProgress.style.width = `${Math.round(ratio * 100)}%`;
+    if (ui.microQuestBar) {
+      ui.microQuestBar.classList.toggle('cleared', state.questFlashTimer > 0);
+    }
+  }
+
+  function completeActiveQuest() {
+    const q = state.activeQuest;
+    const p = state.player;
+    if (!q || !p) return;
+
+    SFX.questClear();
+    haptic('success');
+    state.questFlashTimer = 0.65;
+
+    if (q.rewardKind === 'fever') {
+      triggerHeistFever();
+      spawnFlyingCoins(p.x, p.y, 8, 20);
+      pushBanner('✅ QUEST CLEAR! 🔥 INSTANT HEIST FEVER!', 'fever');
+    } else if (q.rewardKind === 'shield_cash') {
+      p.shieldActive = true;
+      p.shieldRegenCells = 0;
+      SFX.shieldReady();
+      spawnShockwave(p.x, p.y, 175, '#38bdf8', 8);
+      const count = 10;
+      spawnFlyingCoins(p.x, p.y, count, Math.max(10, Math.round(q.reward / count)));
+      pushBanner(`✅ QUEST CLEAR! 🛡️ SHIELD + $${q.reward}!`, 'clutch');
+    } else if (q.rewardKind === 'crown') {
+      spawnShockwave(p.x, p.y, 260, '#facc15', 10);
+      const count = 14;
+      spawnFlyingCoins(p.x, p.y, count, Math.max(15, Math.round(q.reward / count)));
+      pushBanner(`👑 CROWN QUEST CLEAR! +$${q.reward}!`, 'evo');
+    } else {
+      const count = 10;
+      spawnFlyingCoins(p.x, p.y, count, Math.max(10, Math.round(q.reward / count)));
+      pushBanner(`✅ QUEST CLEAR! +$${q.reward}!`, 'gold');
+    }
+
+    pushTicker(`🎯 YOU cleared a Quest (+$${q.reward})!`, 'gold');
+
+    state.questIdx++;
+    if (state.questIdx >= MICRO_QUESTS.length) {
+      state.questIdx = 0;
+      state.questLoop++;
+    }
+    buildActiveQuest();
+  }
+
+  function checkMicroQuest(eventType, value) {
+    const q = state.activeQuest;
+    if (!q || state.phase !== 'PLAYING') return;
+
+    if ((q.type === 'turf' || q.type === 'turf_big') && eventType === 'turf') {
+      if (value >= q.target) {
+        completeActiveQuest();
+      } else {
+        updateMicroQuestUI();
+      }
+    } else if (q.type === 'slice' && eventType === 'slice') {
+      state.questProgress += value || 1;
+      if (state.questProgress >= q.target) {
+        completeActiveQuest();
+      } else {
+        updateMicroQuestUI();
+      }
+    } else if (q.type === 'vault' && eventType === 'vault') {
+      state.questProgress += value || 1;
+      if (state.questProgress >= q.target) {
+        completeActiveQuest();
+      } else {
+        updateMicroQuestUI();
+      }
+    } else if (q.type === 'combo' && eventType === 'combo') {
+      if (value >= q.target) {
+        completeActiveQuest();
+      } else {
+        updateMicroQuestUI();
+      }
+    }
+  }
+
+  function selectBountyTarget() {
+    const p = state.player;
+    if (!p || !p.alive) {
+      state.bountyTargetId = 0;
+      return null;
+    }
+
+    let revengeBot = null;
+    let exposedBot = null;
+    let exposedDist = 1e9;
+    let topTurfBot = null;
+
+    for (let i = 2; i < state.entities.length; i++) {
+      const bot = state.entities[i];
+      if (!bot || !bot.alive) continue;
+      if (state.revengeTarget && bot.name === state.revengeTarget) {
+        revengeBot = bot;
+      }
+      if (bot.trailCells.length >= 2) {
+        const d = Math.hypot(bot.gx - p.gx, bot.gy - p.gy);
+        if (d < 28 && d < exposedDist) {
+          exposedDist = d;
+          exposedBot = bot;
+        }
+      }
+      if (!topTurfBot || bot.cellCount > topTurfBot.cellCount) {
+        topTurfBot = bot;
+      }
+    }
+
+    const chosen = revengeBot || exposedBot || topTurfBot;
+    state.bountyTargetId = chosen ? chosen.id : 0;
+    return chosen;
+  }
+
+  function computeNearMissText() {
+    const p = state.player;
+    const playerPct = Math.max(state.peakPct, p ? (p.cellCount / TOTAL_CELLS) * 100 : 0);
+    const ranked = [];
+    for (let i = 1; i < state.entities.length; i++) {
+      const e = state.entities[i];
+      if (!e) continue;
+      const pct = e.isPlayer ? playerPct : (e.cellCount / TOTAL_CELLS) * 100;
+      if (e.isPlayer || e.alive) ranked.push({ isPlayer: e.isPlayer, name: e.name, pct });
+    }
+    ranked.sort((a, b) => b.pct - a.pct);
+    const myIdx = ranked.findIndex(r => r.isPlayer);
+    if (myIdx > 0) {
+      const gapToFirst = Math.max(0.1, ranked[0].pct - playerPct);
+      if (gapToFirst <= 12.0) {
+        return `🔥 SO CLOSE! ONLY ${gapToFirst.toFixed(1)}% FROM #1!`;
+      }
+      const gapNext = Math.max(0.1, ranked[myIdx - 1].pct - playerPct);
+      return `🔥 SO CLOSE! ONLY ${gapNext.toFixed(1)}% FROM #${myIdx}!`;
+    }
+    const nextRank = RANKS[state.rankIdx + 1];
+    if (nextRank) {
+      const gapRank = Math.max(0.1, nextRank.minPct - playerPct);
+      return `👑 #1 IN ARENA · ONLY ${gapRank.toFixed(1)}% FROM ${nextRank.name}!`;
+    }
+    return `👑 #1 TURF GOD · ${playerPct.toFixed(1)}% EMPIRE!`;
   }
 
   // ===== VAULT CRACKING & POWER-UPS =====
@@ -940,13 +1398,17 @@
     const isCrown = vault.tier === 'crown';
     if (byPlayer) {
       state.vaultsCracked++;
-      const coinCount = isCrown ? 90 : 60;
+      const coinCount = isCrown ? 75 : 50;
       const perCoin = isCrown ? 14 : 10;
+      const flyCount = isCrown ? 14 : 10;
+      const flyPerCoin = isCrown ? 25 : 15;
       spawnCoinFountain(vault.x, vault.y, coinCount, perCoin, isCrown ? 310 : 265);
+      spawnFlyingCoins(vault.x, vault.y, flyCount, flyPerCoin);
       spawnShockwave(vault.x, vault.y, isCrown ? 260 : 210, isCrown ? '#e879f9' : '#fde047', 10);
       spawnParticles(vault.x, vault.y, 34, isCrown ? '#e879f9' : '#fbbf24', 320, 4, 10, 0.35, 0.78);
       spawnParticles(vault.x, vault.y, 18, '#ffffff', 250, 3, 7, 0.25, 0.55);
 
+      punchCameraZoom(isCrown ? 0.10 : 0.08);
       state.shake = Math.max(state.shake, isCrown ? 13 : 10);
       state.flashColor = isCrown ? '#e879f9' : '#fde047';
       state.flashAlpha = 0.22;
@@ -955,16 +1417,21 @@
       SFX.vault(isCrown);
       haptic('success');
 
-      // Grant tactical power-up (no free Dash CD reset; Lucky Vault restores broken shield 35% of the time)
+      addFeverCharge(20);
+
       let label = '';
       if (isCrown) {
-        state.feverTimer = Math.max(state.feverTimer, 8.0);
+        if (state.feverTimer <= 0) {
+          triggerHeistFever();
+        } else {
+          state.feverTimer = Math.max(state.feverTimer, FEVER_DURATION);
+        }
         if (state.turboStacks < 4) {
           state.turboStacks++;
-          label = `👑 CROWN CHEST! 💎 2x GOLD FEVER 8s + ⚡ TURBO x${state.turboStacks}!`;
+          label = `👑 CROWN CHEST! 🔥 HEIST FEVER + ⚡ TURBO x${state.turboStacks}!`;
         } else {
           const bonus = awardGold(400, false);
-          label = `👑 CROWN CHEST! 💎 2x GOLD FEVER 8s + $${bonus}!`;
+          label = `👑 CROWN CHEST! 🔥 HEIST FEVER + $${bonus}!`;
         }
         spawnPopup(vault.x, vault.y - 26, '👑 CROWN HEIST!', '#f5d0fe', 1.35);
       } else {
@@ -975,25 +1442,28 @@
           spawnShockwave(p.x, p.y, 150, '#38bdf8', 7);
           label = '🔓 VAULT CRACKED! 🛡️ SHIELD RECHARGED!';
         } else {
-          const pool = ['fever'];
+          const pool = ['jackpot'];
           if (state.turboStacks < 4) pool.push('turbo');
           if (state.magnetStacks < 4) pool.push('magnet');
 
           const pick = pool[Math.floor(Math.random() * pool.length)];
           if (pick === 'turbo') {
             state.turboStacks = Math.min(4, state.turboStacks + 1);
-            label = `🔓 VAULT CRACKED! ⚡ TURBO +5% (x${state.turboStacks})`;
+            label = `🔓 VAULT CRACKED! ⚡ TURBO +5% (x${state.turboStacks}) · +20% FEVER`;
           } else if (pick === 'magnet') {
             state.magnetStacks++;
-            label = `🔓 VAULT CRACKED! 🧲 MEGA MAGNET (x${state.magnetStacks})`;
+            label = `🔓 VAULT CRACKED! 🧲 MEGA MAGNET (x${state.magnetStacks}) · +20% FEVER`;
           } else {
-            state.feverTimer = Math.max(state.feverTimer, 8.0);
-            label = '🔓 VAULT CRACKED! 💎 2x GOLD FEVER 8s!';
+            spawnFlyingCoins(vault.x, vault.y, 8, 32);
+            label = '🔓 VAULT JACKPOT! 💰 +$250 · +20% FEVER!';
           }
         }
         spawnPopup(vault.x, vault.y - 24, '🔓 VAULT CRACKED!', '#fef08a', 1.25);
       }
+      const estVaultGold = (coinCount * perCoin + flyCount * flyPerCoin) * (state.feverTimer > 0 ? 2 : 1);
+      pushTicker(`💰 YOU cracked a ${isCrown ? 'Crown ' : ''}Vault (+$${estVaultGold.toLocaleString()})!`, 'gold');
       pushBanner(label, isCrown ? 'evo' : 'gold');
+      checkMicroQuest('vault', 1);
       updateDashButtonUI();
       updateBuffStripUI();
     } else {
@@ -1020,7 +1490,6 @@
       const target = state.entities[i];
       if (target && target.alive && prevCounts[i] > 0 && target.cellCount === 0) {
         if (target.isPlayer && target.shieldActive) {
-          // Golden Shield saves player from total annexation with an emergency island!
           paintCircleTurf(1, target.gx, target.gy, 2.2, true);
           recountAllTurf();
           triggerPlayerShieldShatter(entity);
@@ -1043,7 +1512,7 @@
       const pctGain = (res.totalNew / TOTAL_CELLS) * 100;
       const curPct = (entity.cellCount / TOTAL_CELLS) * 100;
 
-      // Vacuum any world coins inside player's newly captured turf!
+      // Vacuum any world coins inside player's newly captured turf
       for (let i = state.worldCoins.length - 1; i >= 0; i--) {
         const c = state.worldCoins[i];
         if (owner[gridIdx(c.gx, c.gy)] === 1) {
@@ -1052,10 +1521,13 @@
         }
       }
 
-      // Coin fountain scaled to capture size!
-      const fountainN = Math.min(48, Math.max(8, Math.round(res.totalNew * 0.42)));
+      // Coin fountain + physical HUD flying coins scaled to capture size
+      const fountainN = Math.min(42, Math.max(6, Math.round(res.totalNew * 0.36)));
       const coinVal = res.stolenCount > 10 ? 12 : 8;
+      const flyN = Math.min(12, Math.max(4, Math.round(res.totalNew * 0.10)));
+      const flyVal = Math.max(6, Math.round((res.totalNew * 1.4) / flyN));
       spawnCoinFountain(entity.x, entity.y, fountainN, coinVal, res.totalNew > 80 ? 275 : 210);
+      spawnFlyingCoins(entity.x, entity.y, flyN, flyVal);
       spawnShockwave(entity.x, entity.y, Math.min(240, 85 + res.totalNew * 0.9), '#fde047', 7);
       spawnParticles(entity.x, entity.y, Math.min(28, 8 + Math.floor(res.totalNew * 0.2)), '#fef08a', 240, 3, 8, 0.25, 0.6);
 
@@ -1063,14 +1535,24 @@
       haptic(pctGain >= 4 || res.totalNew >= 45 ? 'success' : 'tap');
       state.shake = Math.max(state.shake, Math.min(9, 2.5 + res.totalNew * 0.04));
 
-      const estGold = fountainN * coinVal * (state.feverTimer > 0 ? 2 : 1);
-      spawnPopup(entity.x, entity.y - 30, `+${pctGain.toFixed(1)}% TURF! +$${estGold}`, '#fef08a', res.totalNew >= 55 ? 1.25 : 1.0);
-
-      if (res.totalNew >= 110) {
-        pushBanner(`🔥 MEGA HEIST! +${pctGain.toFixed(1)}% TURF!`, 'gold');
+      // Continuous combo & Fever charge for meaningful loop banks (>= 1.2%)
+      if (pctGain >= 1.2) {
+        const feverAdd = Math.min(25, Math.max(12, Math.round(12 + (pctGain - 1.2) * 3.8)));
+        registerComboHit('capture', entity.x, entity.y, feverAdd);
       }
 
-      // Shield regeneration: capture 10% new turf restores Golden Shield!
+      const estGold = (fountainN * coinVal + flyN * flyVal) * (state.feverTimer > 0 ? 2 : 1);
+      if (pctGain >= 2.6 || res.totalNew >= 110) {
+        punchCameraZoom(0.09);
+        spawnShockwave(entity.x, entity.y, 260, '#f43f5e', 8);
+        spawnPopup(entity.x, entity.y - 32, `MEGA BANK +${pctGain.toFixed(1)}%!`, '#fde047', 1.32);
+        pushBanner(`🔥 MEGA HEIST! +${pctGain.toFixed(1)}% TURF!`, 'gold');
+        pushTicker(`🔥 YOU banked a MEGA +${pctGain.toFixed(1)}% loop!`, 'gold');
+      } else {
+        spawnPopup(entity.x, entity.y - 30, `+${pctGain.toFixed(1)}% TURF! +$${estGold}`, '#fef08a', res.totalNew >= 55 ? 1.2 : 1.0);
+      }
+
+      // Shield regeneration: capture 10% new turf restores Golden Shield
       if (!entity.shieldActive) {
         entity.shieldRegenCells += res.totalNew;
         if (entity.shieldRegenCells >= SHIELD_REGEN_CELLS) {
@@ -1083,7 +1565,7 @@
         }
       }
 
-      // Track peak % and check Avatar Evolution Rank Up!
+      // Track peak % and check Avatar Evolution Rank Up
       if (curPct > state.peakPct) {
         state.peakPct = curPct;
         const newRankIdx = getRankIdxForPct(state.peakPct);
@@ -1092,11 +1574,14 @@
           const rank = RANKS[state.rankIdx];
           SFX.rankUp();
           haptic('success');
+          punchCameraZoom(0.09);
           spawnShockwave(entity.x, entity.y, 240, '#facc15', 10);
           spawnParticles(entity.x, entity.y, 32, '#fde047', 290, 4, 9, 0.35, 0.8);
           pushBanner(`${rank.icon} EVOLVED: ${rank.name}!`, 'evo');
         }
       }
+
+      checkMicroQuest('turf', curPct);
 
       // Pop Turf HUD
       if (ui?.turfPill) {
@@ -1159,10 +1644,15 @@
         triggerPlayerShieldShatter(attacker);
         return;
       }
-      // Player defeated!
+      // Player defeated
       victim.alive = false;
       state.phase = 'DYING';
       state.deathDelayTimer = 0.62;
+      state.killedByName = (attacker && !attacker.isPlayer) ? attacker.name : null;
+      state.revengeTarget = state.killedByName;
+      state.nearMissText = computeNearMissText();
+      state.comboCount = 0;
+      state.comboTimer = 0;
       state.deathCause = attacker
         ? `Trail sliced by ${attacker.name}`
         : (reason || 'Eliminated in arena');
@@ -1178,9 +1668,8 @@
       SFX.death();
       haptic('error');
 
-      // Snapshot turf BEFORE clearing player's cells so Share Card captures their empire!
+      // Snapshot turf before clearing player's cells for Share Card
       captureEmpireSnapshot();
-      // Clear player's trail only (keep golden turf visible during death zoom!)
       for (let i = 0; i < victim.trailCells.length; i++) {
         const idx = victim.trailCells[i];
         if (trail[idx] === 1) trail[idx] = 0;
@@ -1189,7 +1678,7 @@
       return;
     }
 
-    // Rival bot eliminated!
+    // Rival bot eliminated
     victim.alive = false;
     victim.respawnTimer = 2.6 + Math.random() * 1.4;
     victim.trailCells.length = 0;
@@ -1203,33 +1692,60 @@
     recountAllTurf();
 
     if (attacker && attacker.isPlayer) {
+      const isRevenge = Boolean(state.revengeTarget && victim.name === state.revengeTarget);
+      const isBounty = victim.id === state.bountyTargetId;
+      if (isRevenge) state.revengeTarget = null;
+
       state.kills++;
       cloudState.totalKills++;
-      state.hitStopTimer = 0.065; // Crisp 65ms HIT-STOP!
-      state.shake = 14;
-      state.flashColor = '#fde047';
-      state.flashAlpha = 0.24;
+      state.hitStopTimer = 0.065;
+      punchCameraZoom(isRevenge ? 0.12 : 0.10);
+      state.shake = isRevenge ? 17 : 14;
+      state.flashColor = isRevenge ? '#f43f5e' : '#fde047';
+      state.flashAlpha = 0.26;
+
+      // Dual neon shockwave ring on rival slice
+      spawnShockwave(victim.x, victim.y, 275, '#fde047', 8);
 
       // Refund 2.5s off Dash Shield cooldown on rival kill
       state.player.dashCooldownTimer = Math.max(0, state.player.dashCooldownTimer - 2.5);
       updateDashButtonUI();
 
-      // Massive 80-coin kill explosion!
-      const bounty = 1500;
-      const shownBounty = bounty * (state.feverTimer > 0 ? 2 : 1);
-      // 80 physical coins totaling bounty!
-      const perCoin = Math.round(bounty / 80); // ~19 base gold per coin
+      // Split total kill bounty across arena fountain + physical HUD flying coins
+      let baseBounty = 1500 + (isBounty ? 150 : 0);
+      if (isRevenge) baseBounty *= 2;
+      const flyN = isRevenge ? 16 : 12;
+      const flyShare = Math.round(baseBounty * 0.28);
+      const flyPerCoin = Math.max(15, Math.round(flyShare / flyN));
+      const fountainShare = Math.max(400, baseBounty - flyN * flyPerCoin);
+      const perCoin = Math.max(6, Math.round(fountainShare / 80));
+
       spawnCoinFountain(victim.x, victim.y, 80, perCoin, 310);
+      spawnFlyingCoins(victim.x, victim.y, flyN, flyPerCoin);
 
       SFX.kill();
       haptic('thud');
       setTimeout(() => haptic('success'), 75);
 
-      spawnPopup(victim.x, victim.y - 32, `ELIMINATED! +$${shownBounty.toLocaleString()} 💀`, '#fecaca', 1.32);
-      pushBanner(`💀 ELIMINATED ${victim.name.toUpperCase()}! +$${shownBounty.toLocaleString()}`, 'kill');
+      registerComboHit('slice', victim.x, victim.y, 28);
+
+      const shownBounty = baseBounty * (state.feverTimer > 0 ? 2 : 1);
+      if (isRevenge) {
+        spawnPopup(victim.x, victim.y - 32, `⚔️ REVENGE 2×! +$${shownBounty.toLocaleString()}`, '#fde047', 1.42);
+        pushBanner(`⚔️ REVENGE ON ${victim.name.toUpperCase()}! 2× +$${shownBounty.toLocaleString()}`, 'kill');
+        pushTicker(`⚔️ YOU avenged ${victim.name} (2×)!`, 'kill');
+      } else {
+        spawnPopup(victim.x, victim.y - 32, `SLICE! +$${shownBounty.toLocaleString()}`, '#fecaca', 1.32);
+        pushBanner(`💀 SLICED ${victim.name.toUpperCase()}! +$${shownBounty.toLocaleString()}`, 'kill');
+        pushTicker(`💀 YOU sliced ${victim.name}!`, 'kill');
+      }
+
+      checkMicroQuest('slice', 1);
     } else {
-      // Bot killed another bot: drop 5 juicy world coins at the death spot
       spawnCoinCluster(victim.gx, victim.gy, 5, 2.2);
+      if (attacker && attacker.name) {
+        pushTicker(`👑 ${attacker.name} sliced ${victim.name}!`, 'info');
+      }
     }
   }
 
@@ -1267,7 +1783,8 @@
   }
 
   function getMagnetRadius() {
-    return 130 + (cloudState.magnetLv - 1) * 42 + state.magnetStacks * 95;
+    const feverBonus = state.feverTimer > 0 ? 185 : 0;
+    return 130 + (cloudState.magnetLv - 1) * 42 + state.magnetStacks * 95 + feverBonus;
   }
 
   // ===== MOVEMENT & 4-CONNECTED STEPPING =====
@@ -1320,6 +1837,9 @@
 
     if (entity.isPlayer) {
       speed *= 1 + Math.min(4, state.turboStacks) * 0.05;
+      if (state.feverTimer > 0) {
+        speed *= 1.25;
+      }
       if (entity.dashTimer > 0) {
         speed *= 1.88;
         entity.dashTimer = Math.max(0, entity.dashTimer - dt);
@@ -1786,9 +2306,78 @@
       pop.vy *= Math.pow(0.35, dt);
     }
 
-    // Fever timer
+    // Physical HUD flying coins (quadratic bezier arc straight to top-left coin counter)
+    for (let i = state.flyingCoins.length - 1; i >= 0; i--) {
+      const fc = state.flyingCoins[i];
+      fc.age += dt;
+      fc.spin += dt * 16;
+      if (fc.age < 0) continue;
+      if (fc.age >= fc.dur) {
+        state.flyingCoins.splice(i, 1);
+        if (fc.val > 0) awardGold(fc.val, true);
+        state.coinPillScale = 1.28;
+        SFX.coinTick(state.time);
+        hapticCoinTap(state.time);
+        for (let s = 0; s < 3; s++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 65 + Math.random() * 110;
+          state.hudSparks.push({
+            x: fc.tx,
+            y: fc.ty,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0.24 + Math.random() * 0.14,
+            maxLife: 0.36,
+            size: 2.5 + Math.random() * 3,
+          });
+        }
+      }
+    }
+
+    // HUD arrival sparks
+    for (let i = state.hudSparks.length - 1; i >= 0; i--) {
+      const sp = state.hudSparks[i];
+      sp.life -= dt;
+      if (sp.life <= 0) {
+        state.hudSparks.splice(i, 1);
+        continue;
+      }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= Math.pow(0.06, dt);
+      sp.vy *= Math.pow(0.06, dt);
+    }
+
+    // Combo decay & badge elastic scale
+    if (state.comboTimer > 0) {
+      state.comboTimer = Math.max(0, state.comboTimer - dt);
+      if (state.comboTimer <= 0) {
+        state.comboCount = 0;
+      }
+    }
+    if (state.comboPopScale > 1.001) {
+      state.comboPopScale += (1.0 - state.comboPopScale) * Math.min(1, dt * 14);
+      if (state.comboPopScale < 1.003) state.comboPopScale = 1.0;
+    }
+
+    // Fever timer + golden ambient trail sparks during overdrive
     if (state.feverTimer > 0) {
       state.feverTimer = Math.max(0, state.feverTimer - dt);
+      if (p && p.alive && Math.random() < dt * 28) {
+        spawnParticles(p.x, p.y, 1, Math.random() < 0.5 ? '#fde047' : '#fb923c', 110, 3, 6, 0.2, 0.45);
+      }
+    }
+
+    // Micro-quest completion flash & Live Arena Ticker ambient 14s cadence
+    if (state.questFlashTimer > 0) {
+      state.questFlashTimer = Math.max(0, state.questFlashTimer - dt);
+    }
+    if (state.phase === 'PLAYING') {
+      state.tickerTimer += dt;
+      if (state.tickerTimer >= 14.0) {
+        state.tickerTimer = 0;
+        emitAmbientTicker();
+      }
     }
 
     // Screen shake & flash decay
@@ -1796,18 +2385,40 @@
     if (state.shake < 0.2) state.shake = 0;
     state.flashAlpha = Math.max(0, state.flashAlpha - dt * 1.9);
 
-    // Smooth ticking displayGold
-    if (state.displayGold < state.runGold) {
-      const diff = state.runGold - state.displayGold;
-      state.displayGold += Math.max(1, Math.ceil(diff * Math.min(1, dt * 14)));
-      if (state.displayGold > state.runGold) state.displayGold = state.runGold;
+    // Smooth rolling displayCash every frame + elastic coin counter scale
+    if (state.displayCash < state.cash) {
+      const diff = state.cash - state.displayCash;
+      const step = Math.max(1, Math.ceil(diff * Math.min(1, dt * 12)));
+      state.displayCash = Math.min(state.cash, state.displayCash + step);
+      state.displayGold = state.displayCash;
+      if (ui?.goldVal) ui.goldVal.textContent = state.displayCash.toLocaleString();
+    }
+    if (state.coinPillScale > 1.001) {
+      state.coinPillScale += (1.0 - state.coinPillScale) * Math.min(1, dt * 15);
+      if (state.coinPillScale < 1.002) state.coinPillScale = 1.0;
+      if (ui?.goldPill) {
+        ui.goldPill.style.transform = state.coinPillScale > 1.002 ? `scale(${state.coinPillScale.toFixed(3)})` : '';
+      }
+    }
+    if (ui?.comboBadge && state.comboCount >= 2 && state.comboTimer > 0) {
+      ui.comboBadge.style.transform = `translateX(-50%) scale(${state.comboPopScale.toFixed(3)})`;
     }
 
-    // Spring-follow camera + dynamic zoom-out as player's turf expands!
+    // Spring-follow camera + dynamic zoom punch & turf expansion pull-back
     if (p) {
       const curPct = (p.cellCount / TOTAL_CELLS) * 100;
-      const targetZoom = Math.max(0.60, 0.98 - Math.sqrt(Math.max(0, curPct)) * 0.068 - (p.dashTimer > 0 ? 0.05 : 0));
-      state.camZoom += (targetZoom - state.camZoom) * Math.min(1, dt * 3.8);
+      const targetZoom = Math.max(0.64, 1.0 - Math.sqrt(Math.max(0, curPct)) * 0.062 - (p.dashTimer > 0 ? 0.045 : 0));
+      state.baseCamZoom += (targetZoom - state.baseCamZoom) * Math.min(1, dt * 3.8);
+
+      // Damped spring recovery for camera zoom punch
+      const springAcc = -135 * state.camZoomPunch - 18 * state.camZoomVel;
+      state.camZoomVel += springAcc * dt;
+      state.camZoomPunch += state.camZoomVel * dt;
+      if (Math.abs(state.camZoomPunch) < 0.0008 && Math.abs(state.camZoomVel) < 0.004) {
+        state.camZoomPunch = 0;
+        state.camZoomVel = 0;
+      }
+      state.camZoom = Math.max(0.55, state.baseCamZoom + state.camZoomPunch);
 
       const leadX = p.alive ? Math.cos(p.angle) * 42 : 0;
       const leadY = p.alive ? Math.sin(p.angle) * 42 : 0;
@@ -1843,23 +2454,40 @@
     state.entities = [null];
     state.worldCoins = [];
     state.fountainCoins = [];
+    state.flyingCoins = [];
+    state.hudSparks = [];
     state.vaults = [];
     state.particles = [];
     state.afterimages = [];
     state.shockwaves = [];
     state.popups = [];
 
+    state.cash = 0;
+    state.displayCash = 0;
     state.runGold = 0;
     state.displayGold = 0;
+    state.coinPillScale = 1.0;
     state.kills = 0;
     state.rankIdx = 0;
     state.vaultsCracked = 0;
     state.turboStacks = 0;
     state.magnetStacks = 0;
+    state.comboCount = 0;
+    state.comboTimer = 0;
+    state.comboPopScale = 1.0;
+    state.feverCharge = 0;
     state.feverTimer = 0;
     state.bountyHeat = false;
     state.bountyAlertShown = false;
     state.hasSteered = false;
+    state.questIdx = 0;
+    state.questLoop = 0;
+    state.questProgress = 0;
+    state.questFlashTimer = 0;
+    state.bountyTargetId = 0;
+    state.killedByName = null;
+    state.nearMissText = '';
+    state.tickerTimer = 0;
     state.vaultSpawnTimer = 0;
     state.coinClusterTimer = 0;
     state.pointerActive = false;
@@ -1871,9 +2499,11 @@
       ui.bannerStack.innerHTML = '';
       ui.steerHint.classList.remove('hide');
       ui.shareStatus.textContent = '';
+      if (ui.goldPill) ui.goldPill.style.transform = '';
+      if (ui.comboBadge) ui.comboBadge.classList.add('hidden');
     }
 
-    // Spawn Player at arena center ALREADY gliding forward!
+    // Spawn Player at arena center already gliding forward
     const cx = Math.floor(GRID * 0.5);
     const cy = Math.floor(GRID * 0.5);
     const startR = 4.5 + (cloudState.startSizeLv - 1) * 0.6;
@@ -1883,16 +2513,28 @@
 
     state.camX = player.x;
     state.camY = player.y;
-    state.camZoom = 0.96;
+    state.baseCamZoom = 1.0;
+    state.camZoom = 1.0;
+    state.camZoomPunch = 0;
+    state.camZoomVel = 0;
 
-    // Spawn Rival Bots (Bot #1 "Viper" placed nearby as exciting early ambush opportunity!)
+    // Spawn Rival Bots (ensure active revengeTarget spawns nearby if set)
     const botTotal = Math.max(4, Math.min(10, Math.round(Number(getCfg().botCount) || 8)));
+    const selectedSpecs = [];
+    if (state.revengeTarget) {
+      const revSpec = BOT_SPECS.find(s => s.name === state.revengeTarget);
+      if (revSpec) selectedSpecs.push(revSpec);
+    }
+    for (let i = 0; i < BOT_SPECS.length && selectedSpecs.length < botTotal; i++) {
+      if (!selectedSpecs.includes(BOT_SPECS[i])) {
+        selectedSpecs.push(BOT_SPECS[i]);
+      }
+    }
     for (let i = 0; i < botTotal; i++) {
-      const spec = BOT_SPECS[i % BOT_SPECS.length];
+      const spec = selectedSpecs[i % selectedSpecs.length];
       let spot;
       let initAngle = Math.random() * Math.PI * 2;
       if (i === 0) {
-        // Greedy Viper glides nearby across upper-right leaving a tempting crimson tail without stealing starter vault
         spot = { gx: cx + 14, gy: cy - 11 };
         initAngle = 2.88;
       } else {
@@ -1905,6 +2547,15 @@
     recountAllTurf();
     state.peakPct = (player.cellCount / TOTAL_CELLS) * 100;
     spawnStarterChoreography();
+    buildActiveQuest();
+    selectBountyTarget();
+
+    if (state.revengeTarget) {
+      pushBanner(`⚔️ REVENGE HUNT: SLICE ${state.revengeTarget.toUpperCase()} FOR 2×!`, 'kill');
+      pushTicker(`⚔️ REVENGE ON ${state.revengeTarget} · 2× COINS!`, 'kill');
+    } else {
+      pushTicker('🔥 ARENA LIVE · LOOP VAULTS & SLICE RIVALS!', 'info');
+    }
 
     updateHudUI();
     updateDashButtonUI();
@@ -1915,6 +2566,16 @@
   // ===== END RUN & CLOUD SYNC =====
   async function showResultScreen() {
     state.phase = 'RESULT';
+
+    // Flush any remaining in-flight HUD coins so earned cash is never lost
+    for (let i = 0; i < state.flyingCoins.length; i++) {
+      const fc = state.flyingCoins[i];
+      if (fc.val > 0) awardGold(fc.val, true);
+    }
+    state.flyingCoins.length = 0;
+    state.displayCash = state.cash;
+    state.displayGold = state.cash;
+
     const peak = state.peakPct;
     const kills = state.kills;
     const score = Math.round(peak * 100) + kills * 250;
@@ -1937,6 +2598,29 @@
     ui.resRankPill.textContent = `${rank.icon} ${rank.name}`;
     ui.resTitle.textContent = peak >= 20 ? 'EMPIRE CONQUERED!' : 'HEIST COMPLETE!';
     ui.resCause.textContent = state.deathCause || 'Great heist!';
+
+    if (ui.nearMissStrip) {
+      if (state.nearMissText) {
+        ui.nearMissStrip.textContent = state.nearMissText;
+        ui.nearMissStrip.classList.remove('hidden');
+      } else {
+        ui.nearMissStrip.classList.add('hidden');
+      }
+    }
+
+    if (ui.revengeCard && ui.revengeText && ui.playAgainBtn) {
+      if (state.killedByName) {
+        ui.revengeText.textContent = `REVENGE ON ${state.killedByName.toUpperCase()}: 2× COINS ON NEXT SLICE!`;
+        ui.revengeCard.classList.remove('hidden');
+        ui.playAgainBtn.classList.add('revenge');
+        if (ui.playAgainLbl) ui.playAgainLbl.textContent = '⚡ REVENGE NOW!';
+      } else {
+        ui.revengeCard.classList.add('hidden');
+        ui.playAgainBtn.classList.remove('revenge');
+        if (ui.playAgainLbl) ui.playAgainLbl.textContent = '⚡ PLAY AGAIN';
+      }
+    }
+
     ui.resPeakPct.textContent = `${peak.toFixed(1)}%`;
     ui.resKills.textContent = String(kills);
     ui.resGold.textContent = `+${state.runGold.toLocaleString()}`;
@@ -2189,7 +2873,7 @@
 
     ui.rankBadge.textContent = `${rank.icon} ${rank.name}`;
     ui.turfVal.textContent = `${curPct.toFixed(1)}%`;
-    ui.goldVal.textContent = state.displayGold.toLocaleString();
+    ui.goldVal.textContent = state.displayCash.toLocaleString();
 
     if (p.shieldActive) {
       ui.shieldChip.textContent = '🛡️ SHIELD UP';
@@ -2201,6 +2885,37 @@
       ui.shieldChip.className = 'shield-chip down';
       ui.shieldBarFill.style.width = `${pctRegen}%`;
     }
+
+    // Fever Gauge Bar right beneath % OWNED pill
+    if (ui.feverBarWrap && ui.feverBarFill && ui.feverBarLbl) {
+      if (state.feverTimer > 0) {
+        const pct = Math.min(100, Math.max(0, (state.feverTimer / FEVER_DURATION) * 100));
+        ui.feverBarWrap.classList.add('active');
+        ui.feverBarFill.style.width = `${pct.toFixed(1)}%`;
+        ui.feverBarLbl.textContent = `🔥 HEIST FEVER! ${state.feverTimer.toFixed(1)}s`;
+      } else {
+        const pct = Math.min(100, Math.round(state.feverCharge));
+        ui.feverBarWrap.classList.remove('active');
+        ui.feverBarFill.style.width = `${pct}%`;
+        ui.feverBarLbl.textContent = `🔥 FEVER ${pct}%`;
+      }
+    }
+
+    // Animated Combo Badge
+    if (ui.comboBadge && ui.comboText && ui.comboBarFill) {
+      if (state.comboCount >= 2 && state.comboTimer > 0 && state.phase === 'PLAYING') {
+        ui.comboBadge.classList.remove('hidden');
+        ui.comboBadge.classList.toggle('frenzy', state.comboCount >= 5);
+        ui.comboText.textContent = state.comboCount >= 5
+          ? `🔥 x${state.comboCount} FRENZY!`
+          : `⚡ x${state.comboCount} COMBO`;
+        ui.comboBarFill.style.width = `${Math.max(0, (state.comboTimer / COMBO_DECAY) * 100).toFixed(1)}%`;
+      } else {
+        ui.comboBadge.classList.add('hidden');
+      }
+    }
+
+    updateMicroQuestUI();
 
     if (state.feverTimer > 0) {
       ui.feverTag.classList.remove('hidden');
@@ -2270,7 +2985,7 @@
     let html = '';
     if (state.turboStacks > 0) html += `<span class="buff-chip">⚡ TURBO x${state.turboStacks}</span>`;
     if (state.magnetStacks > 0) html += `<span class="buff-chip">🧲 MAGNET x${state.magnetStacks}</span>`;
-    if (state.feverTimer > 0) html += `<span class="buff-chip fever">💎 2x ${state.feverTimer.toFixed(1)}s</span>`;
+    if (state.feverTimer > 0) html += `<span class="buff-chip fever">🔥 FEVER 2x ${state.feverTimer.toFixed(1)}s</span>`;
     ui.buffStrip.innerHTML = html;
   }
 
@@ -2467,7 +3182,7 @@
       }
     }
 
-    // 4. ACTIVE EXPOSED TRAILS (Bold glowing ribbons)
+    // 4. ACTIVE EXPOSED TRAILS (Bold glowing ribbons + golden fever aura)
     const p = state.player;
     const playerShieldedTrail = p && (p.dashTimer > 0 || p.invulnTimer > 0);
     for (let gy = gy0; gy <= gy1; gy++) {
@@ -2481,13 +3196,28 @@
         const wx = gx * CELL;
         const pal = ent.palette;
 
-        ctx.fillStyle = (tId === 1 && playerShieldedTrail) ? 'rgba(56, 189, 248, 0.78)' : pal.trail;
+        if (tId === 1 && feverOn) {
+          const glowPulse = 0.32 + 0.2 * Math.sin(now * 14 + (gx + gy) * 0.7);
+          ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse})`;
+          roundRectPath(ctx, wx - 3, wy - 3, CELL + 6, CELL + 6, 11);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = (tId === 1 && playerShieldedTrail)
+          ? 'rgba(56, 189, 248, 0.78)'
+          : ((tId === 1 && feverOn) ? 'rgba(253, 224, 71, 0.92)' : pal.trail);
         roundRectPath(ctx, wx + 3, wy + 3, CELL - 6, CELL - 6, 8);
         ctx.fill();
 
+        if (tId === 1 && feverOn) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
         // Pulsing center core dot
         const pulse = 0.55 + 0.35 * Math.sin(now * 10 + (gx + gy) * 0.6);
-        ctx.fillStyle = `rgba(255, 255, 255, ${pulse * 0.65})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${pulse * (tId === 1 && feverOn ? 0.95 : 0.65)})`;
         ctx.fillRect(wx + CELL * 0.36, wy + CELL * 0.36, CELL * 0.28, CELL * 0.28);
       }
     }
@@ -2658,10 +3388,11 @@
     ctx.restore(); // End world space
 
     // ===== SCREEN-SPACE OVERLAYS =====
-    // 13. Edge-of-screen Vault Compass Pointers
+    // 13. Edge-of-screen Vault Compass Pointers & Active Bounty Target Arrow
     drawVaultCompasses(now);
+    drawBountyArrow(now);
 
-    // 14. Dash / 2x Fever Screen Vignette
+    // 14. Dash / Heist Fever Screen Vignette
     if (p && p.alive && p.dashTimer > 0) {
       const g = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 240, CANVAS_W * 0.5, CANVAS_H * 0.5, 680);
       g.addColorStop(0, 'rgba(56, 189, 248, 0)');
@@ -2669,15 +3400,19 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     } else if (state.feverTimer > 0) {
-      const pulse = 0.14 + 0.08 * Math.sin(now * 8);
-      const g = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 280, CANVAS_W * 0.5, CANVAS_H * 0.5, 690);
+      const pulse = 0.20 + 0.11 * Math.sin(now * 9.5);
+      const g = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 250, CANVAS_W * 0.5, CANVAS_H * 0.5, 690);
       g.addColorStop(0, 'rgba(250, 204, 21, 0)');
+      g.addColorStop(0.68, `rgba(245, 158, 11, ${pulse * 0.45})`);
       g.addColorStop(1, `rgba(250, 204, 21, ${pulse})`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     }
 
-    // 15. Impact Flash
+    // 15. Physical Flying HUD Coins & Arrival Sparks
+    drawFlyingHudCoins(now);
+
+    // 16. Impact Flash
     if (state.flashAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = state.flashAlpha;
@@ -2865,16 +3600,21 @@
     ctx.save();
     ctx.translate(ent.x, ent.y);
 
-    // Player glowing speed aura underneath (intensifies with dash, turbo stacks & evolution rank!)
+    // Player glowing speed aura underneath (intensifies with dash, Heist Fever, turbo & evolution rank)
     if (ent.isPlayer) {
       const dashBoost = ent.dashTimer > 0 ? 1 : 0;
-      const auraPulse = 0.09 * Math.sin(now * (dashBoost ? 18 : 7));
-      const auraR = sz * (1.02 + auraPulse + state.rankIdx * 0.08 + state.turboStacks * 0.05 + dashBoost * 0.24);
+      const feverBoost = state.feverTimer > 0 ? 1 : 0;
+      const auraPulse = 0.09 * Math.sin(now * (dashBoost || feverBoost ? 18 : 7));
+      const auraR = sz * (1.02 + auraPulse + state.rankIdx * 0.08 + state.turboStacks * 0.05 + dashBoost * 0.24 + feverBoost * 0.28);
       const g = ctx.createRadialGradient(0, 0, sz * 0.16, 0, 0, auraR);
       if (dashBoost) {
         g.addColorStop(0, 'rgba(125, 211, 252, 0.65)');
         g.addColorStop(0.5, 'rgba(56, 189, 248, 0.34)');
         g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else if (feverBoost) {
+        g.addColorStop(0, 'rgba(254, 240, 138, 0.88)');
+        g.addColorStop(0.5, 'rgba(245, 158, 11, 0.48)');
+        g.addColorStop(1, 'rgba(244, 63, 94, 0)');
       } else if (state.rankIdx >= 5) {
         g.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
         g.addColorStop(0.55, 'rgba(232, 121, 249, 0.30)');
@@ -2888,6 +3628,19 @@
       ctx.beginPath();
       ctx.arc(0, 0, auraR, 0, Math.PI * 2);
       ctx.fill();
+
+      if (feverBoost) {
+        ctx.save();
+        ctx.rotate(now * 4.2);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([10, 7]);
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 1.06, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
       // Emperor & Turf God fluttering golden wings underneath
       if (state.rankIdx >= 4) {
@@ -3160,15 +3913,41 @@
       }
     }
 
-    // Name tag under rivals
+    // Name tag under rivals + glowing Revenge Skull/Crown badge
     if (!ent.isPlayer) {
+      const isRevengeBot = Boolean(state.revengeTarget && ent.name === state.revengeTarget);
+      if (isRevengeBot) {
+        const pulse = 1 + 0.09 * Math.sin(now * 9);
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 2, sz * 0.96 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.translate(0, -sz * (rivalImg ? 1.24 : 1.04) + bounce);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = 'rgba(185, 28, 28, 0.94)';
+        roundRectPath(ctx, -64, -14, 128, 24, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = '900 11px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('⚔️ 2× REVENGE 💀', 0, -1);
+        ctx.restore();
+      }
+
       const nameY = rivalImg ? sz * 1.04 : sz * 0.82;
       ctx.font = '800 13px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.strokeText(ent.name, 0, nameY);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isRevengeBot ? '#fca5a5' : '#ffffff';
       ctx.fillText(ent.name, 0, nameY);
     }
 
@@ -3244,6 +4023,147 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(isCrown ? '👑' : '🔓', 0, 1);
+      ctx.restore();
+    }
+  }
+
+  function drawBountyArrow(now) {
+    if (state.phase !== 'PLAYING' || !state.player || !state.player.alive) return;
+    const target = selectBountyTarget();
+    if (!target) return;
+
+    const isRevenge = Boolean(state.revengeTarget && target.name === state.revengeTarget);
+    const pt = worldToScreen(target.x, target.y);
+    const sx = pt.x;
+    const sy = pt.y;
+    const onScreen = sx > 56 && sx < CANVAS_W - 56 && sy > 220 && sy < CANVAS_H - 196;
+    const pulse = 1 + 0.065 * Math.sin(now * 8);
+    const label = isRevenge ? '⚔️ 2× REVENGE' : '🎯 +$150';
+
+    if (onScreen) {
+      if (isRevenge) return;
+      const bob = Math.sin(now * 7) * 4;
+      ctx.save();
+      ctx.translate(sx, Math.max(216, sy - 58 + bob));
+      ctx.scale(pulse, pulse);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      roundRectPath(ctx, -46, -15, 92, 26, 13);
+      ctx.fill();
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.moveTo(-6, 11);
+      ctx.lineTo(6, 11);
+      ctx.lineTo(0, 19);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = '900 12px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(label, 0, -2);
+      ctx.restore();
+      return;
+    }
+
+    const padX = 64;
+    const padTop = 228;
+    const padBot = 214;
+    const ang = Math.atan2(sy - CANVAS_H * 0.5, sx - CANVAS_W * 0.5);
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const rx = (CANVAS_W * 0.5 - padX) / (Math.abs(dx) || 0.0001);
+    const ry = (dy < 0 ? (CANVAS_H * 0.5 - padTop) : (CANVAS_H * 0.5 - padBot)) / (Math.abs(dy) || 0.0001);
+    const t = Math.min(rx, ry);
+    const px = CANVAS_W * 0.5 + dx * t;
+    const py = CANVAS_H * 0.5 + dy * t;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(pulse, pulse);
+
+    // Directional bounty arrowhead
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.fillStyle = isRevenge ? '#ef4444' : '#f43f5e';
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(48, 0);
+    ctx.lineTo(31, -11);
+    ctx.lineTo(31, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const pillW = isRevenge ? 114 : 88;
+    ctx.fillStyle = isRevenge ? 'rgba(153, 27, 27, 0.94)' : 'rgba(15, 23, 42, 0.92)';
+    roundRectPath(ctx, -pillW * 0.5, -16, pillW, 32, 16);
+    ctx.fill();
+    ctx.strokeStyle = isRevenge ? '#fde047' : '#f43f5e';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.font = '900 13px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+  }
+
+  function drawFlyingHudCoins(now) {
+    if (state.flyingCoins.length === 0 && state.hudSparks.length === 0) return;
+
+    for (let i = 0; i < state.flyingCoins.length; i++) {
+      const fc = state.flyingCoins[i];
+      if (fc.age < 0) continue;
+      const u = Math.min(1, fc.age / fc.dur);
+      const t = u * u * (3 - 2 * u);
+      const omt = 1 - t;
+      const x = omt * omt * fc.sx + 2 * omt * t * fc.cx + t * t * fc.tx;
+      const y = omt * omt * fc.sy + 2 * omt * t * fc.cy + t * t * fc.ty;
+      const spinW = Math.max(0.28, Math.abs(Math.cos(fc.spin + now * 6)));
+      const s = 0.85 + 0.35 * Math.sin(u * Math.PI);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(spinW * s, s);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+      ctx.beginPath();
+      ctx.arc(0, 0, fc.size + 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(0, 0, fc.size, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, fc.size * 0.74, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-2, -fc.size * 0.45, 2.8, fc.size * 0.45);
+      ctx.restore();
+    }
+
+    for (let i = 0; i < state.hudSparks.length; i++) {
+      const sp = state.hudSparks[i];
+      const alpha = Math.max(0, sp.life / sp.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -3506,9 +4426,20 @@
       shieldChip: document.getElementById('shieldChip'),
       turfVal: document.getElementById('turfVal'),
       shieldBarFill: document.getElementById('shieldBarFill'),
+      feverBarWrap: document.getElementById('feverBarWrap'),
+      feverBarFill: document.getElementById('feverBarFill'),
+      feverBarLbl: document.getElementById('feverBarLbl'),
       goldPill: document.getElementById('goldPill'),
       goldVal: document.getElementById('goldVal'),
       feverTag: document.getElementById('feverTag'),
+      arenaTicker: document.getElementById('arenaTicker'),
+      arenaTickerText: document.getElementById('arenaTickerText'),
+      comboBadge: document.getElementById('comboBadge'),
+      comboText: document.getElementById('comboText'),
+      comboBarFill: document.getElementById('comboBarFill'),
+      microQuestBar: document.getElementById('microQuestBar'),
+      mqProgress: document.getElementById('mqProgress'),
+      mqText: document.getElementById('mqText'),
       liveLbRows: document.getElementById('liveLbRows'),
       muteBtn: document.getElementById('muteBtn'),
       killsPill: document.getElementById('killsPill'),
@@ -3524,6 +4455,9 @@
       resRankPill: document.getElementById('resRankPill'),
       resTitle: document.getElementById('resTitle'),
       resCause: document.getElementById('resCause'),
+      nearMissStrip: document.getElementById('nearMissStrip'),
+      revengeCard: document.getElementById('revengeCard'),
+      revengeText: document.getElementById('revengeText'),
       resPeakPct: document.getElementById('resPeakPct'),
       resKills: document.getElementById('resKills'),
       resGold: document.getElementById('resGold'),
@@ -3533,6 +4467,7 @@
       upgradeGrid: document.getElementById('upgradeGrid'),
       globalLbList: document.getElementById('globalLbList'),
       playAgainBtn: document.getElementById('playAgainBtn'),
+      playAgainLbl: document.getElementById('playAgainLbl'),
       shareBtn: document.getElementById('shareBtn'),
       shareStatus: document.getElementById('shareStatus'),
       shareOverlay: document.getElementById('shareOverlay'),
@@ -3643,13 +4578,24 @@
   }
 
   window.run = run;
-  // Expose internal flood-fill engine for dry-run verification (no external side effects)
+  // Expose internal engine for dry-run verification (no external side effects)
   window.__turfHeistEngine = {
     GRID,
     owner,
     trail,
+    state,
     runFloodFillCapture,
     gridIdx,
+    startNewRun,
+    stepSimulation,
+    render,
+    completeLoopCapture,
+    eliminateEntity,
+    crackVault,
+    registerComboHit,
+    addFeverCharge,
+    spawnFlyingCoins,
+    showResultScreen,
   };
 
   // Standalone browser fallback when Astrocade host is absent

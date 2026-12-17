@@ -100,16 +100,27 @@ window.gameConfig={"ballPower":1,"gravityScale":1,"coinMultiplier":1,"quakeStren
     haptics: { supported: false, play: () => {}, start: () => {}, stop: () => {} },
     motion: { onShake: () => () => {} },
     async saveUserGameState(state) {
-      safe(() => localStorage.setItem(SAVE_KEY, JSON.stringify(state)));
+      const str = JSON.stringify(state);
+      safe(() => localStorage.setItem(SAVE_KEY, str));
+      if (TARGET === 'crazygames' && root.CrazyGames?.SDK?.data) {
+        safe(() => root.CrazyGames.SDK.data.setItem(SAVE_KEY, str));
+      }
       return { success: true, state };
     },
     async getUserGameState() {
-      const raw = safe(() => localStorage.getItem(SAVE_KEY));
+      let raw = null;
+      if (TARGET === 'crazygames' && root.CrazyGames?.SDK?.data) {
+        raw = safe(() => root.CrazyGames.SDK.data.getItem(SAVE_KEY)) || null;
+      }
+      if (!raw) raw = safe(() => localStorage.getItem(SAVE_KEY));
       if (!raw) return { success: true, state: null };
       try { return { success: true, state: JSON.parse(raw) }; } catch (_) { return { success: true, state: null }; }
     },
     async deleteUserGameState() {
       safe(() => localStorage.removeItem(SAVE_KEY));
+      if (TARGET === 'crazygames' && root.CrazyGames?.SDK?.data) {
+        safe(() => root.CrazyGames.SDK.data.removeItem(SAVE_KEY));
+      }
       return { success: true };
     },
     async addPlayerScoreToLeaderboard(score) {

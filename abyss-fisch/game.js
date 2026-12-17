@@ -193,6 +193,38 @@
   ];
 
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
+  const STREAK_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+  const CHEST_BONUS_CHANCE = 0.12;
+  const ROULETTE_TILE_PITCH = 152;
+  const ROULETTE_VIEWPORT_CENTER = 290;
+
+  const MICRO_QUESTS = [
+    { id: 'gold_cast', label: '🎯 LAND 1 GOLD-ZONE CAST → 🎁 +$90 + 2× GLOW WORMS!', target: 1 },
+    { id: 'catch_2_row', label: '🎯 CATCH 2 FISH IN A ROW → 🧰 SUNKEN TREASURE CHEST!', target: 2 },
+    { id: 'streak_3', label: '🎯 REACH 3x STREAK → ⚡ INSTANT ABYSSAL SURGE (2× LUCK)!', target: 3 },
+    { id: 'catch_rare', label: '🎯 CATCH 1 RARE+ FISH → 🎁 +$250 + 2× STAR SHRIMP!', target: 1 },
+    { id: 'catch_mutated', label: '🎯 LAND A MUTATED CATCH → 🧰 MYTHIC CHEST + CHUM!', target: 1 },
+  ];
+
+  const CHEST_REWARDS = [
+    { id: 'cash_220', type: 'cash', amount: 220, icon: '💰', label: '+$220 CASH', sub: 'Instant Abyssal Cash Bonus!', tier: 't-cash', weight: 32, mythicWeight: 12 },
+    { id: 'worm_4', type: 'bait', baitId: 'worm', amount: 4, icon: '🪱', label: 'GLOW WORMS ×4', sub: '+35% Bite Speed & Rare Luck!', tier: 't-bait', weight: 24, mythicWeight: 8 },
+    { id: 'shrimp_3', type: 'bait', baitId: 'shrimp', amount: 3, icon: '🦐', label: 'STAR SHRIMP ×3', sub: '+80% Epic & Legendary Luck!', tier: 't-bait', weight: 20, mythicWeight: 24 },
+    { id: 'surge_2x', type: 'surge', amount: 1, icon: '⚡', label: 'ABYSSAL SURGE 2×', sub: 'Immediate 18s 2× Mythic Luck!', tier: 't-surge', weight: 16, mythicWeight: 22 },
+    { id: 'chum_3', type: 'bait', baitId: 'chum', amount: 3, icon: '✨', label: 'MYTHIC CHUM ×3', sub: '+220% Mythic & Mutation Luck!', tier: 't-jackpot', weight: 5, mythicWeight: 20 },
+    { id: 'jackpot_1000', type: 'cash', amount: 1000, icon: '💎', label: '$1,000 JACKPOT', sub: 'LEGENDARY TREASURE PAYDAY!', tier: 't-jackpot', weight: 3, mythicWeight: 14 },
+  ];
+
+  const SERVER_BROADCASTS = [
+    '🦈 [SERVER] Nova landed a 540kg ABYSSAL MEGALODON ($1.4M)!',
+    '✨ [SERVER] Kai_99 hooked a CELESTIAL KRAKEN!',
+    '👑 [SERVER] RiptideX landed a 1.8t GOLDEN SOLAR MEGALODON ($66K)!',
+    '🌌 [SERVER] Sora_Fisch caught a CELESTIAL STARLIGHT WHALE ($546K)!',
+    '⚡ [SERVER] Vortex_7 hooked a 280kg ABYSSAL ANGLER ($10.1K)!',
+    '🔥 [SERVER] MinaWave landed a 1.4t SHINY OBSIDIAN WYRM ($10.2K)!',
+    '💎 [SERVER] DracoDeep reeled in a 12t GALAXY KRAKEN ($46K)!',
+    '🌟 [SERVER] LunaTide hit a 5x STREAK + GOLDEN MANTA ($775)!',
+  ];
 
   // ===== CLOUD PERSISTENT STATE =====
   const cloudState = {
@@ -211,6 +243,9 @@
     bestiary: Object.create(null),
     claimedMilestones: [],
     soundOn: true,
+    hadMythicTease: false,
+    questIdx: 0,
+    questProgress: 0,
   };
 
   let booted = false;
@@ -218,6 +253,7 @@
   let ui = null;
   let ctx = null;
   let catchCtx = null;
+  let nearMissCtx = null;
   let dpr = 1;
 
   function getCfg() {
@@ -476,11 +512,43 @@
         tone(240, 0.14, 'sawtooth', 0.13, 680, 0);
         noise(0.16, 0.14, 1600, 0);
       },
-      reelClick() {
+      reelClick(progress, rarOrder) {
         const now = Date.now();
-        if (now - lastReelMs < 95) return;
+        const p = clamp(progress || 0, 0, 1);
+        const minGap = p > 0.8 ? 64 : 90;
+        if (now - lastReelMs < minGap) return;
         lastReelMs = now;
-        tone(760 + Math.random() * 140, 0.04, 'triangle', 0.055, 920, 0);
+        const climaxLift = p > 0.82 ? (p - 0.82) * 1100 : 0;
+        const baseFreq = 620 + p * 540 + climaxLift + (rarOrder || 0) * 32 + Math.random() * 55;
+        tone(baseFreq, 0.045, 'triangle', 0.06, baseFreq * 1.18, 0);
+        if (p >= 0.8) {
+          tone(baseFreq * 1.5, 0.05, 'sine', 0.04, baseFreq * 1.65, 0.01);
+        }
+      },
+      heartbeat(intensity) {
+        const vol = clamp(0.14 * (intensity || 1), 0.08, 0.24);
+        tone(65, 0.14, 'sine', vol, 36, 0);
+        tone(65, 0.10, 'triangle', vol * 0.45, 42, 0);
+        tone(58, 0.12, 'sine', vol * 0.72, 34, 0.13);
+      },
+      streakChord(streak) {
+        const idx = clamp((streak || 1) - 1, 0, STREAK_NOTES.length - 1);
+        const root = STREAK_NOTES[idx];
+        const pentIdx = Math.min(idx, PENTATONIC.length - 3);
+        const third = PENTATONIC[Math.min(pentIdx + 2, PENTATONIC.length - 1)];
+        const fifth = PENTATONIC[Math.min(pentIdx + 4, PENTATONIC.length - 1)];
+        tone(root, 0.22, 'triangle', 0.13, root * 1.02, 0);
+        tone(third, 0.22, 'sine', 0.11, third * 1.02, 0.045);
+        tone(fifth, 0.26, 'triangle', 0.12, fifth * 1.04, 0.09);
+      },
+      mythicBassDrop() {
+        tone(138, 0.62, 'sawtooth', 0.17, 34, 0);
+        tone(92, 0.74, 'sine', 0.22, 30, 0.02);
+        noise(0.55, 0.16, 420, 0);
+      },
+      rouletteTick(speedNorm) {
+        const f = 540 + clamp(speedNorm || 0.5, 0, 1) * 440;
+        tone(f, 0.032, 'triangle', 0.08, f * 0.82, 0);
       },
       lineCreak() {
         const now = Date.now();
@@ -634,10 +702,51 @@
     fishAiMode: 'glide',
     fishStageTimer: 0,
     reelProgress: 0.3,
+    reelPeakProgress: 0.3,
     reelInZone: true,
     reelElapsed: 0,
     reelSparkAccum: 0,
     reelHapticAccum: 0,
+
+    // Hot-Streak, Dynamic Camera Tension & Heartbeat
+    catchStreak: 0,
+    camZoom: 1.0,
+    camFocusX: CANVAS_W * 0.5,
+    camFocusY: WATERLINE_Y + 20,
+    heartbeatTimer: 0,
+    heartbeatFlash: 0,
+
+    // Scripted Cast #3 Mythic Tease & Near-Miss Hook
+    hadMythicTease: false,
+    isMythicTeaseCast: false,
+    lastNearMiss: null,
+
+    // Rolling Cash & Punching HUD Pill
+    displayCash: 0,
+    lastRenderedCash: -1,
+    cashPillScale: 1.0,
+
+    // Live [SERVER] Catch Ticker
+    tickerTimer: 4.5,
+    tickerText: '',
+    tickerSelf: false,
+    tickerCursor: 0,
+
+    // Micro-Quest & Sunken Treasure Chest Roulette
+    questCompleteFlash: 0,
+    pendingChest: null,
+    chestSpin: {
+      active: false,
+      elapsed: 0,
+      duration: 1.5,
+      items: [],
+      targetIdx: 22,
+      lastTickIdx: 0,
+      settleJitter: 0,
+      settled: false,
+      reward: null,
+      isMythic: false,
+    },
 
     // Leap Climax & Catch Result
     leapT: 0,
@@ -707,6 +816,347 @@
     }
   }
 
+  // ===== HOT-STREAK, TICKER, MICRO-QUEST & SUNKEN CHEST SYSTEMS =====
+  function getStreakMeta(streak) {
+    const s = Math.max(0, Math.floor(streak || 0));
+    if (s < 2) return { streak: s, luckPct: 0, luckMult: 1.0, label: '', tierClass: '' };
+    if (s === 2) return { streak: s, luckPct: 30, luckMult: 1.30, label: '🔥 2x +30% LUCK!', tierClass: '' };
+    if (s === 3) return { streak: s, luckPct: 60, luckMult: 1.60, label: '🔥 3x +60% LUCK!', tierClass: 'hot' };
+    if (s === 4) return { streak: s, luckPct: 100, luckMult: 2.00, label: '🔥 4x +100% LUCK!', tierClass: 'hot' };
+    const pct = s === 5 ? 150 : Math.min(250, 150 + (s - 5) * 25);
+    return {
+      streak: s,
+      luckPct: pct,
+      luckMult: 1 + pct / 100,
+      label: `🔥 ${s}x +${pct}% MYTHIC LUCK!`,
+      tierClass: 'blazing',
+    };
+  }
+
+  function punchCashPill(targetScale) {
+    state.cashPillScale = Math.max(state.cashPillScale, targetScale || 1.26);
+  }
+
+  function activateAbyssalSurge(customToast) {
+    state.surgeActive = true;
+    state.surgeTimer = SURGE_DURATION;
+    state.surgeCooldown = SURGE_INTERVAL;
+    triggerLightning();
+    SFX.surgeStart();
+    hapticMedium();
+    showToast(customToast || '⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!', 'mythic');
+    updateSurgeHud();
+  }
+
+  function setMythicAlertVisible(visible) {
+    if (!ui || !ui.mythicAlertBanner) return;
+    ui.mythicAlertBanner.classList.toggle('hidden', !visible);
+  }
+
+  function clearColossalShadowFlag() {
+    for (let i = 0; i < state.shadows.length; i++) {
+      state.shadows[i].isTeaseColossal = false;
+    }
+  }
+
+  function broadcastServerTicker(text, isSelf) {
+    state.tickerText = text;
+    state.tickerSelf = Boolean(isSelf);
+    state.tickerTimer = isSelf ? 16.5 : randRange(15.0, 17.0);
+    if (!ui || !ui.serverTicker || !ui.tickerText) return;
+    ui.tickerText.textContent = text;
+    ui.serverTicker.classList.remove('hidden', 'self-broadcast', 'slide-in');
+    void ui.serverTicker.offsetWidth;
+    if (isSelf) ui.serverTicker.classList.add('self-broadcast');
+    ui.serverTicker.classList.add('slide-in');
+  }
+
+  function getCurrentQuest() {
+    const idx = ((cloudState.questIdx || 0) % MICRO_QUESTS.length + MICRO_QUESTS.length) % MICRO_QUESTS.length;
+    return MICRO_QUESTS[idx];
+  }
+
+  function updateQuestHud() {
+    if (!ui || !ui.questBar || !ui.questText || !ui.questProg || !ui.questFill) return;
+    const q = getCurrentQuest();
+    const prog = clamp(cloudState.questProgress || 0, 0, q.target);
+    ui.questText.textContent = q.label;
+    ui.questProg.textContent = `${prog}/${q.target}`;
+    ui.questFill.style.width = `${Math.round((prog / q.target) * 100)}%`;
+    ui.questBar.classList.toggle('complete', state.questCompleteFlash > 0);
+  }
+
+  function grantBaitReward(baitId, qty) {
+    cloudState.baits[baitId] = (cloudState.baits[baitId] || 0) + qty;
+    if (!cloudState.activeBait || (cloudState.baits[cloudState.activeBait] || 0) <= 0) {
+      cloudState.activeBait = baitId;
+    }
+  }
+
+  function completeCurrentMicroQuest() {
+    const q = getCurrentQuest();
+    state.questCompleteFlash = 0.75;
+    SFX.upgrade();
+    hapticSuccess();
+
+    if (q.id === 'gold_cast') {
+      cloudState.cash += 90;
+      grantBaitReward('worm', 2);
+      spawnCoinFountain(360, 260, 18);
+      showToast('🎯 QUEST COMPLETE! +$90 + 2× GLOW WORMS!', 'gold');
+    } else if (q.id === 'catch_2_row') {
+      state.pendingChest = { isMythic: false, source: 'quest' };
+      showToast('🎯 QUEST COMPLETE! 🧰 SUNKEN TREASURE CHEST!', 'gold');
+    } else if (q.id === 'streak_3') {
+      activateAbyssalSurge('🎯 3x STREAK QUEST! ⚡ INSTANT ABYSSAL SURGE (2× LUCK)!');
+    } else if (q.id === 'catch_rare') {
+      cloudState.cash += 250;
+      grantBaitReward('shrimp', 2);
+      spawnCoinFountain(360, 260, 26);
+      showToast('🎯 QUEST COMPLETE! +$250 + 2× STAR SHRIMP!', 'gold');
+    } else if (q.id === 'catch_mutated') {
+      grantBaitReward('chum', 1);
+      state.pendingChest = { isMythic: true, source: 'quest' };
+      showToast('🎯 QUEST COMPLETE! 🧰 MYTHIC CHEST + MYTHIC CHUM!', 'mythic');
+    }
+
+    cloudState.questIdx = (cloudState.questIdx + 1) % MICRO_QUESTS.length;
+    cloudState.questProgress = 0;
+    saveCloudState();
+    updateHudUI();
+  }
+
+  function advanceMicroQuest(eventType, payload) {
+    const q = getCurrentQuest();
+    if (eventType === 'snap_or_miss') {
+      if (q.id === 'catch_2_row' || q.id === 'streak_3') {
+        cloudState.questProgress = 0;
+        saveCloudState();
+        updateQuestHud();
+      }
+      return;
+    }
+
+    if (eventType === 'gold_cast' && q.id === 'gold_cast') {
+      cloudState.questProgress = Math.min(q.target, (cloudState.questProgress || 0) + 1);
+      if (cloudState.questProgress >= q.target) completeCurrentMicroQuest();
+      else updateQuestHud();
+      return;
+    }
+
+    if (eventType === 'catch' && payload) {
+      let progressed = false;
+      if (q.id === 'catch_2_row') {
+        cloudState.questProgress = Math.min(q.target, (cloudState.questProgress || 0) + 1);
+        progressed = true;
+      } else if (q.id === 'streak_3') {
+        cloudState.questProgress = Math.min(q.target, payload.streak || 0);
+        progressed = true;
+      } else if (q.id === 'catch_rare' && RARITIES[payload.fish.rarity].order >= 2) {
+        cloudState.questProgress = Math.min(q.target, (cloudState.questProgress || 0) + 1);
+        progressed = true;
+      } else if (q.id === 'catch_mutated' && Boolean(payload.mutation)) {
+        cloudState.questProgress = Math.min(q.target, (cloudState.questProgress || 0) + 1);
+        progressed = true;
+      }
+      if (progressed) {
+        if (cloudState.questProgress >= q.target) completeCurrentMicroQuest();
+        else {
+          saveCloudState();
+          updateQuestHud();
+        }
+      }
+    }
+  }
+
+  function pickChestReward(isMythic) {
+    let total = 0;
+    for (let i = 0; i < CHEST_REWARDS.length; i++) {
+      total += isMythic ? CHEST_REWARDS[i].mythicWeight : CHEST_REWARDS[i].weight;
+    }
+    let r = Math.random() * total;
+    for (let i = 0; i < CHEST_REWARDS.length; i++) {
+      r -= isMythic ? CHEST_REWARDS[i].mythicWeight : CHEST_REWARDS[i].weight;
+      if (r <= 0) return CHEST_REWARDS[i];
+    }
+    return CHEST_REWARDS[0];
+  }
+
+  function openSunkenChest(isMythic) {
+    const chestMythic = Boolean(isMythic);
+    const reward = pickChestReward(chestMythic);
+    const targetIdx = 22;
+    const totalTiles = 28;
+    const items = [];
+    const chumTile = CHEST_REWARDS.find(x => x.id === 'chum_3') || CHEST_REWARDS[4];
+    const jackpotTile = CHEST_REWARDS.find(x => x.id === 'jackpot_1000') || CHEST_REWARDS[5];
+
+    for (let i = 0; i < totalTiles; i++) {
+      items.push(CHEST_REWARDS[Math.floor(Math.random() * CHEST_REWARDS.length)]);
+    }
+    items[targetIdx] = reward;
+    // Near-miss tease tiles directly adjacent to the landing slot
+    const flip = Math.random() < 0.5;
+    items[targetIdx - 1] = reward.id === 'jackpot_1000' ? chumTile : (flip ? jackpotTile : chumTile);
+    items[targetIdx + 1] = reward.id === 'chum_3' ? jackpotTile : (flip ? chumTile : jackpotTile);
+
+    state.chestSpin = {
+      active: true,
+      elapsed: 0,
+      duration: 1.5,
+      items,
+      targetIdx,
+      lastTickIdx: 1,
+      settleJitter: randRange(-26, 26),
+      settled: false,
+      reward,
+      isMythic: chestMythic,
+    };
+    state.pendingChest = null;
+    state.modalOpen = 'chest';
+    state.phase = 'REVEAL';
+
+    if (ui && ui.chestOverlay && ui.rouletteTrack) {
+      ui.chestBadge.textContent = chestMythic ? '✨ MYTHIC SUNKEN CHEST' : '🧰 SUNKEN TREASURE CHEST';
+      ui.chestBadge.classList.toggle('mythic', chestMythic);
+      ui.chestTitle.textContent = 'SPINNING ABYSSAL LOOT...';
+      ui.chestRewardBox.classList.add('hidden');
+      ui.chestCollectBtn.classList.add('hidden');
+      ui.rouletteTrack.innerHTML = '';
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const tile = document.createElement('div');
+        tile.className = 'roulette-tile ' + it.tier;
+        tile.dataset.idx = String(i);
+        tile.innerHTML = `<span class="rt-ico">${it.icon}</span><span class="rt-lbl">${it.label}</span>`;
+        ui.rouletteTrack.appendChild(tile);
+      }
+      const startX = ROULETTE_VIEWPORT_CENTER - (1 * ROULETTE_TILE_PITCH + 70);
+      ui.rouletteTrack.style.transform = `translate3d(${startX.toFixed(1)}px, 0, 0)`;
+      ui.chestOverlay.classList.remove('hidden');
+    }
+
+    SFX.unlock();
+    hapticMedium();
+  }
+
+  function applyChestReward(reward) {
+    if (!reward) return;
+    if (reward.type === 'cash') {
+      cloudState.cash += reward.amount;
+      spawnCoinFountain(360, 560, reward.amount >= 1000 ? 48 : 26);
+      showToast(`🧰 CHEST WIN: ${reward.label}!`, reward.amount >= 1000 ? 'mythic' : 'gold');
+    } else if (reward.type === 'bait') {
+      grantBaitReward(reward.baitId, reward.amount);
+      showToast(`🧰 CHEST WIN: ${reward.icon} ${reward.label}!`, reward.baitId === 'chum' ? 'mythic' : 'info');
+    } else if (reward.type === 'surge') {
+      activateAbyssalSurge('🧰 CHEST WIN! ⚡ ABYSSAL SURGE 2× ACTIVATED!');
+    }
+    saveCloudState();
+    updateHudUI();
+  }
+
+  function stepChestSpin(dt) {
+    const cs = state.chestSpin;
+    if (!cs.active || cs.settled) return;
+
+    cs.elapsed += dt;
+    const t = clamp(cs.elapsed / cs.duration, 0, 1);
+    const eased = 1 - Math.pow(1 - t, 3.6);
+    const startOffset = ROULETTE_VIEWPORT_CENTER - (1 * ROULETTE_TILE_PITCH + 70);
+    const endOffset = ROULETTE_VIEWPORT_CENTER - (cs.targetIdx * ROULETTE_TILE_PITCH + 70) + cs.settleJitter;
+    const curX = lerp(startOffset, endOffset, eased);
+
+    if (ui && ui.rouletteTrack) {
+      ui.rouletteTrack.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)`;
+    }
+
+    const curTileIdx = Math.round((ROULETTE_VIEWPORT_CENTER - 70 - curX) / ROULETTE_TILE_PITCH);
+    if (curTileIdx !== cs.lastTickIdx) {
+      cs.lastTickIdx = curTileIdx;
+      SFX.rouletteTick(1 - t);
+      hapticLight();
+    }
+
+    if (t >= 1) {
+      cs.settled = true;
+      cs.active = false;
+      const rew = cs.reward;
+      const isJackpot = rew.tier === 't-jackpot' || rew.type === 'surge';
+      applyChestReward(rew);
+      SFX.catchFanfare(isJackpot);
+      hapticSuccess();
+      if (isJackpot) hapticHeavy();
+
+      if (ui && ui.rouletteTrack) {
+        const winTile = ui.rouletteTrack.children[cs.targetIdx];
+        if (winTile) winTile.classList.add('winner');
+        ui.chestTitle.textContent = isJackpot ? '🌟 MASSIVE CHEST JACKPOT!' : '🎁 SUNKEN LOOT UNLOCKED!';
+        ui.chestRewardIco.textContent = rew.icon;
+        ui.chestRewardName.textContent = rew.label;
+        ui.chestRewardSub.textContent = rew.sub;
+        ui.chestRewardBox.classList.remove('hidden');
+        ui.chestCollectBtn.classList.remove('hidden');
+      }
+    }
+  }
+
+  function dismissChestModal() {
+    if (state.chestSpin.active && !state.chestSpin.settled) return;
+    if (ui && ui.chestOverlay) ui.chestOverlay.classList.add('hidden');
+    if (state.modalOpen === 'chest') state.modalOpen = null;
+    if (state.phase === 'REVEAL' || state.phase === 'LEAPING') {
+      state.phase = 'IDLE';
+    }
+    updateHudUI();
+  }
+
+  function showNearMissModal(peakPct) {
+    const clampedPeak = clamp(Math.round(peakPct || 30), 30, 99);
+    const nextRod = RODS[Math.min(cloudState.rodIdx + 1, RODS.length - 1)];
+    const recommendCarbon = cloudState.rodIdx === 0;
+    const upgradeLabel = recommendCarbon
+      ? '⬆️ UPGRADE TO CARBON CASTER ($180) TO LAND IT!'
+      : `⬆️ UPGRADE TO ${nextRod.name.toUpperCase()} (${formatMoney(nextRod.cost)}) TO LAND IT!`;
+    const headline = `SO CLOSE! PEAK ${clampedPeak}% — MYTHIC MEGALODON ($1,200+) BROKE FREE!`;
+
+    state.lastNearMiss = {
+      peakPct: clampedPeak,
+      headline,
+      upgradeLabel,
+      fishName: 'Reef Megalodon',
+      value: Math.max(1200, state.hookedValue || 1200),
+      nextRodIdx: Math.min(cloudState.rodIdx + 1, RODS.length - 1),
+    };
+
+    if (!ui || !ui.nearMissOverlay) return;
+    ui.nearMissTitle.textContent = headline;
+    ui.nearMissMeterFill.style.width = `${clampedPeak}%`;
+    ui.nearMissMeterLbl.textContent = `PEAK PROGRESS: ${clampedPeak}% / 100%`;
+    ui.nearMissUpgradeBtn.textContent = upgradeLabel;
+
+    if (nearMissCtx) {
+      nearMissCtx.clearRect(0, 0, 320, 150);
+      const mega = getFishById('reef_megalodon');
+      drawFishIllustration(nearMissCtx, mega, {
+        x: 168, y: 78, scale: 1.08, mutation: MUTATIONS[1], time: state.time, showGlow: true,
+      });
+    }
+
+    state.modalOpen = 'nearMiss';
+    ui.nearMissOverlay.classList.remove('hidden');
+  }
+
+  function dismissNearMissModal() {
+    if (ui && ui.nearMissOverlay) ui.nearMissOverlay.classList.add('hidden');
+    if (state.modalOpen === 'nearMiss') state.modalOpen = null;
+    if (state.phase === 'RECOVER') {
+      state.phase = 'IDLE';
+      state.recoverTimer = 0;
+    }
+    updateHudUI();
+  }
+
   // ===== FISH & MUTATION ROLLING =====
   function rollFishForCurrentWater() {
     const cfg = getCfg();
@@ -716,6 +1166,7 @@
     const perfectMult = state.castPerfect ? 1.4 : 1.0;
     const surgeMythicMult = state.surgeActive ? 2.0 : 1.0;
     const cfgMythicLuck = clamp(cfg.mythicLuck, 0.25, 5.0);
+    const streakBonus = getStreakMeta(state.catchStreak).luckPct / 100;
 
     const weights = [];
     let total = 0;
@@ -726,13 +1177,13 @@
       if (f.rarity === 'uncommon') {
         w *= Math.pow(rod.luck, 0.25);
       } else if (f.rarity === 'rare') {
-        w *= Math.pow(rod.luck, 0.65) * perfectMult * (bait ? bait.rareMult : 1.0);
+        w *= Math.pow(rod.luck, 0.65) * perfectMult * (bait ? bait.rareMult : 1.0) * (1 + streakBonus * 0.55);
       } else if (f.rarity === 'epic') {
-        w *= Math.pow(rod.luck, 0.95) * perfectMult * (bait ? bait.epicMult : 1.0);
+        w *= Math.pow(rod.luck, 0.95) * perfectMult * (bait ? bait.epicMult : 1.0) * (1 + streakBonus * 0.75);
       } else if (f.rarity === 'legendary') {
-        w *= Math.pow(rod.luck, 1.2) * perfectMult * (bait ? bait.epicMult : 1.0) * Math.sqrt(surgeMythicMult);
+        w *= Math.pow(rod.luck, 1.2) * perfectMult * (bait ? bait.epicMult : 1.0) * Math.sqrt(surgeMythicMult) * (1 + streakBonus * 0.9);
       } else if (f.rarity === 'mythic') {
-        w *= Math.pow(rod.luck, 1.45) * perfectMult * (bait ? bait.mythicMult : 1.0) * surgeMythicMult * cfgMythicLuck;
+        w *= Math.pow(rod.luck, 1.45) * perfectMult * (bait ? bait.mythicMult : 1.0) * surgeMythicMult * cfgMythicLuck * (1 + streakBonus);
       }
       weights.push(w);
       total += w;
@@ -754,7 +1205,7 @@
     const weight = Number((lerp(picked.wMin, picked.wMax, sizeRoll) * bonusWeight).toFixed(1));
 
     // Mutation roll
-    const mutLuck = rod.mutMult * (bait ? bait.mutMult : 1.0) * (state.surgeActive ? 1.85 : 1.0) * (state.castPerfect ? 1.25 : 1.0);
+    const mutLuck = rod.mutMult * (bait ? bait.mutMult : 1.0) * (state.surgeActive ? 1.85 : 1.0) * (state.castPerfect ? 1.25 : 1.0) * (1 + streakBonus * 0.35);
     let mutation = null;
     for (let i = 0; i < MUTATIONS.length; i++) {
       const m = MUTATIONS[i];
@@ -818,17 +1269,17 @@
   function spawnCoinFountain(originX, originY, count) {
     state.coinStep = 0;
     for (let i = 0; i < count; i++) {
-      const ang = randRange(-Math.PI * 0.88, -Math.PI * 0.12);
-      const spd = randRange(260, 620);
+      const ang = randRange(-Math.PI * 0.92, -Math.PI * 0.08);
+      const spd = randRange(220, 560);
       state.coins.push({
-        x: originX + randRange(-24, 24),
-        y: originY + randRange(-20, 20),
+        x: originX + randRange(-26, 26),
+        y: originY + randRange(-22, 22),
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         spin: randRange(0, Math.PI * 2),
-        delay: randRange(0.22, 0.65),
+        delay: randRange(0.10, 0.44),
         age: 0,
-        r: randRange(10, 14),
+        r: randRange(9.5, 13.5),
       });
     }
   }
@@ -899,6 +1350,10 @@
       updateHudUI();
     }
 
+    if (state.castPerfect) {
+      advanceMicroQuest('gold_cast');
+    }
+
     state.phase = 'WAITING';
     const biteSpeed = clamp(cfg.biteSpeed, 0.4, 2.5);
     const baitMult = bait ? bait.biteMult : 1.0;
@@ -906,6 +1361,70 @@
     const baseWait = randRange(2.0, 3.4);
     state.waitTimer = clamp(baseWait / (biteSpeed * baitMult * perfMult), 0.75, 4.5);
     state.nibbleTimer = Math.max(0.35, state.waitTimer * 0.52);
+
+    // Scripted Cast #3 Mythic Tease for new players
+    clearColossalShadowFlag();
+    state.isMythicTeaseCast = false;
+    setMythicAlertVisible(false);
+
+    if (cloudState.totalCaught >= 2 && !state.hadMythicTease) {
+      state.hadMythicTease = true;
+      cloudState.hadMythicTease = true;
+      state.isMythicTeaseCast = true;
+      saveCloudState();
+
+      const mega = getFishById('reef_megalodon');
+      const teaseWeight = Number(randRange(1220, 1940).toFixed(1));
+      const teaseVal = Math.max(1260, Math.round(mega.baseVal * clamp(teaseWeight / 1700, 0.72, 1.35)));
+      state.hookedFish = mega;
+      state.hookedWeight = teaseWeight;
+      state.hookedMutation = null;
+      state.hookedValue = teaseVal;
+      state.waitTimer = 2.35;
+      state.nibbleTimer = 1.05;
+
+      // Spawn colossal glowing golden-cyan Mythic Megalodon shadow swimming straight to bobber
+      for (let i = 0; i < state.shadows.length; i++) {
+        state.shadows[i].attracted = false;
+      }
+      let colossal = state.shadows.find(s => s.isMythic);
+      if (!colossal) {
+        colossal = {
+          x: CANVAS_W + 90,
+          y: WATERLINE_Y + 340,
+          baseY: WATERLINE_Y + 340,
+          dir: -1,
+          speed: 96,
+          size: 235,
+          phase: 0,
+          isMythic: true,
+          mythicSprite: 'fish_megalodon',
+          attracted: true,
+          alpha: 0.76,
+          isTeaseColossal: true,
+        };
+        state.shadows.push(colossal);
+      } else {
+        colossal.x = state.bobberX > 460 ? 70 : CANVAS_W - 60;
+        colossal.y = WATERLINE_Y + 310;
+        colossal.size = 235;
+        colossal.speed = 96;
+        colossal.mythicSprite = 'fish_megalodon';
+        colossal.attracted = true;
+        colossal.isTeaseColossal = true;
+      }
+
+      setMythicAlertVisible(true);
+      SFX.mythicBassDrop();
+      hapticHeavy();
+      hapticBiteRumble();
+      state.shake = 16;
+      state.screenFlash = 0.30;
+      state.screenFlashColor = '#22d3ee';
+      spawnRipple(state.bobberX, state.bobberY, 165, '#22d3ee', 190);
+      spawnSplash(state.bobberX, state.bobberY, 24, 340, '#fef08a');
+      return;
+    }
 
     // Pre-roll fish so underwater silhouette size matches suspense!
     const rolled = rollFishForCurrentWater();
@@ -936,11 +1455,12 @@
   function triggerBite() {
     state.phase = 'BITE';
     state.biteTimer = BITE_WINDOW;
-    state.shake = Math.max(state.shake, 10);
+    state.shake = Math.max(state.shake, state.isMythicTeaseCast ? 18 : 10);
     SFX.biteBell();
     hapticBiteRumble();
-    spawnSplash(state.bobberX, state.bobberY, 26, 360, '#e0f2fe');
-    spawnRipple(state.bobberX, state.bobberY, 130, '#fef08a', 210);
+    if (state.isMythicTeaseCast) hapticHeavy();
+    spawnSplash(state.bobberX, state.bobberY, state.isMythicTeaseCast ? 38 : 26, state.isMythicTeaseCast ? 440 : 360, '#e0f2fe');
+    spawnRipple(state.bobberX, state.bobberY, state.isMythicTeaseCast ? 170 : 130, '#fef08a', 210);
   }
 
   function attemptHookSet() {
@@ -951,6 +1471,7 @@
 
     state.phase = 'REELING';
     state.reelProgress = 0.30;
+    state.reelPeakProgress = 0.30;
     state.barPos = 0.50;
     state.barVel = 0;
     state.fishPos = 0.52;
@@ -961,12 +1482,14 @@
     state.fishStageTimer = 0.85;
     state.reelInZone = true;
     state.reelElapsed = 0;
-    state.shake = 14;
+    state.heartbeatTimer = 0.22;
+    state.heartbeatFlash = 0;
+    state.shake = state.isMythicTeaseCast ? 20 : 14;
     state.screenFlash = 0.22;
     state.screenFlashColor = RARITIES[state.hookedFish.rarity].color;
 
     spawnSplash(state.bobberX, state.bobberY, 32, 430, '#ffffff');
-    spawnFloatingText(360, 460, 'HOOKED!', '#fef08a', 42);
+    spawnFloatingText(360, 460, state.isMythicTeaseCast ? '⚠️ MYTHIC HOOKED!' : 'HOOKED!', '#fef08a', 42);
     updateHudUI();
   }
 
@@ -974,10 +1497,18 @@
     hapticStop();
     hapticError();
     SFX.lineSnap();
+    const prevStreak = state.catchStreak;
+    state.catchStreak = 0;
+    state.isMythicTeaseCast = false;
+    setMythicAlertVisible(false);
+    clearColossalShadowFlag();
+    advanceMicroQuest('snap_or_miss');
+
     state.phase = 'RECOVER';
     state.recoverTimer = 0.58;
     state.recoverLabel = 'ESCAPED! Too slow!';
     spawnFloatingText(state.bobberX, state.bobberY - 30, 'ESCAPED! Too slow!', '#fca5a5', 30);
+    if (prevStreak >= 2) showToast(`💔 ${prevStreak}x HOT STREAK LOST!`, 'danger');
     spawnSplash(state.bobberX, state.bobberY, 14, 210);
     updateHudUI();
   }
@@ -986,16 +1517,31 @@
     hapticStop();
     hapticError();
     SFX.lineSnap();
+    const prevStreak = state.catchStreak;
+    const peakPct = Math.round(clamp(state.reelPeakProgress, 0.30, 0.99) * 100);
+    const wasTease = state.isMythicTeaseCast;
+
+    state.catchStreak = 0;
+    state.isMythicTeaseCast = false;
+    setMythicAlertVisible(false);
+    clearColossalShadowFlag();
+    advanceMicroQuest('snap_or_miss');
+
     state.phase = 'RECOVER';
-    state.recoverTimer = 0.88;
+    state.recoverTimer = wasTease ? 0.35 : 0.88;
     state.recoverLabel = 'LINE SNAPPED! 💔';
     state.snapLineTimer = 0.45;
-    state.shake = 20;
-    state.screenFlash = 0.34;
+    state.shake = 22;
+    state.screenFlash = 0.36;
     state.screenFlashColor = '#ef4444';
     spawnSplash(state.bobberX, state.bobberY, 34, 420, '#fca5a5');
     spawnSparks(360, 860, 26, '#ef4444');
     spawnFloatingText(360, 620, 'LINE SNAPPED! 💔', '#f87171', 42);
+
+    if (prevStreak >= 2) showToast(`💔 ${prevStreak}x HOT STREAK SNAPPED!`, 'danger');
+    if (wasTease) {
+      showNearMissModal(peakPct);
+    }
     updateHudUI();
   }
 
@@ -1005,12 +1551,20 @@
     const isRarePlus = rar.order >= 2;
     const isBigJackpot = isRarePlus || Boolean(state.hookedMutation);
 
+    state.isMythicTeaseCast = false;
+    setMythicAlertVisible(false);
+    clearColossalShadowFlag();
+
+    state.catchStreak++;
+    const streakMeta = getStreakMeta(state.catchStreak);
+
     hapticStop();
     hapticSuccess();
-    if (isBigJackpot) hapticHeavy();
+    if (isBigJackpot || state.catchStreak >= 3) hapticHeavy();
     SFX.catchFanfare(isBigJackpot);
+    SFX.streakChord(state.catchStreak);
 
-    state.hitStopTimer = 0.09; // 90ms hit-stop climax!
+    state.hitStopTimer = 0.09;
     state.shake = rar.order >= 4 ? 22 : 13;
     state.screenFlash = rar.order >= 4 ? 0.42 : 0.24;
     state.screenFlashColor = rar.color;
@@ -1055,6 +1609,28 @@
       }
     }
 
+    // Micro-Quest progress + 12% bonus Sunken Treasure Chest catch
+    advanceMicroQuest('catch', {
+      fish,
+      mutation: state.hookedMutation,
+      streak: state.catchStreak,
+    });
+
+    if (!state.pendingChest && Math.random() < CHEST_BONUS_CHANCE) {
+      state.pendingChest = { isMythic: rar.order >= 4, source: 'bonus' };
+      showToast('🧰 BONUS SUNKEN TREASURE CHEST HOOKED!', 'gold');
+    }
+
+    // Immediate [SERVER] ticker broadcast for YOUR Rare+, Mutated, or Record catches
+    if (isRarePlus || Boolean(state.hookedMutation) || isNewRecord) {
+      const upperName = fish.name.toUpperCase();
+      const mutShort = state.hookedMutation ? state.hookedMutation.short : '';
+      const displayLabel = mutShort && !upperName.startsWith(mutShort)
+        ? `${mutShort} ${upperName}`
+        : upperName;
+      broadcastServerTicker(`🔥 [SERVER] YOU landed a ${displayLabel} (${formatMoney(state.hookedValue)})!`, true);
+    }
+
     saveCloudState();
 
     state.lastCatch = {
@@ -1066,6 +1642,7 @@
       rod: getEquippedRod(),
       isNewDiscovery,
       isNewRecord,
+      hasChest: Boolean(state.pendingChest),
     };
 
     state.phase = 'LEAPING';
@@ -1076,13 +1653,17 @@
     spawnSplash(state.bobberX, WATERLINE_Y + 12, 42, 520, '#ffffff');
     spawnRipple(state.bobberX, WATERLINE_Y + 18, 170, rar.color, 220);
     spawnSparks(360, 440, rar.order >= 4 ? 40 : 22, rar.color);
-    spawnCoinFountain(360, 430, 50);
+    const coinCount = clamp(18 + rar.order * 7 + (state.hookedMutation ? 14 : 0), 18, 56);
+    spawnCoinFountain(state.bobberX, WATERLINE_Y - 12, coinCount);
 
     const headline = rar.order >= 5
       ? `🌟 MYTHIC ${fish.name.toUpperCase()}!`
       : (state.hookedMutation ? `${state.hookedMutation.short} ${fish.name}!` : `${fish.name}!`);
     spawnFloatingText(360, 345, headline, rar.color, rar.order >= 4 ? 38 : 32);
     spawnFloatingText(360, 395, `+${formatMoney(state.hookedValue)}`, '#fef08a', 36);
+    if (streakMeta.label) {
+      spawnFloatingText(360, 442, streakMeta.label, '#fb923c', 26);
+    }
 
     updateHudUI(true);
   }
@@ -1091,7 +1672,11 @@
     state.phase = 'REVEAL';
     const c = state.lastCatch;
     if (!c || !ui || !ui.catchOverlay) {
-      state.phase = 'IDLE';
+      if (state.pendingChest) {
+        openSunkenChest(state.pendingChest.isMythic);
+      } else {
+        state.phase = 'IDLE';
+      }
       return;
     }
 
@@ -1125,6 +1710,15 @@
       ui.catchRecordBanner.classList.add('hidden');
     }
 
+    const hasPendingChest = Boolean(state.pendingChest);
+    if (ui.catchChestBanner) {
+      ui.catchChestBanner.classList.toggle('hidden', !hasPendingChest);
+    }
+    if (ui.castAgainBtn) {
+      ui.castAgainBtn.textContent = hasPendingChest ? '🧰 OPEN SUNKEN CHEST!' : '🎣 CAST AGAIN';
+      ui.castAgainBtn.classList.toggle('chest-ready', hasPendingChest);
+    }
+
     if (rar.order >= 3 || c.isNewRecord) {
       ui.catchShareBtn.classList.add('highlight');
     } else {
@@ -1147,6 +1741,10 @@
   function dismissCatchModal() {
     if (ui && ui.catchOverlay) ui.catchOverlay.classList.add('hidden');
     if (state.modalOpen === 'catch') state.modalOpen = null;
+    if (state.pendingChest) {
+      openSunkenChest(state.pendingChest.isMythic);
+      return;
+    }
     if (state.phase === 'REVEAL' || state.phase === 'LEAPING') {
       state.phase = 'IDLE';
     }
@@ -1233,7 +1831,7 @@
       state.reelProgress += rar.fillRate * rod.fillMult * dt;
       state.dangerVignette = Math.max(0, state.dangerVignette - dt * 3.0);
       state.rodBend = lerp(state.rodBend, 0.82, clamp(dt * 8, 0, 1));
-      SFX.reelClick();
+      SFX.reelClick(state.reelProgress, rar.order);
       state.reelSparkAccum += dt;
       if (state.reelSparkAccum > 0.085) {
         state.reelSparkAccum = 0;
@@ -1256,6 +1854,21 @@
       if (state.reelSparkAccum > 0.09) {
         state.reelSparkAccum = 0;
         spawnSparks(BOAT_X + 110, BOAT_Y - 72, 4, '#f87171');
+      }
+    }
+
+    state.reelPeakProgress = Math.max(state.reelPeakProgress, state.reelProgress);
+
+    // Pounding 65Hz heartbeat + escalating climax tension on Rare+ or near 85%->100%
+    if (rar.order >= 2 || state.isMythicTeaseCast || state.reelProgress >= 0.72) {
+      state.heartbeatTimer -= dt;
+      if (state.heartbeatTimer <= 0) {
+        const p = clamp(state.reelProgress, 0, 1);
+        state.heartbeatTimer = p >= 0.85 ? 0.28 : lerp(0.84, 0.36, p);
+        state.heartbeatFlash = 1.0;
+        const intensity = clamp(0.45 + p * 0.6 + (rar.order >= 4 ? 0.2 : 0), 0.45, 1.25);
+        SFX.heartbeat(intensity);
+        if (p >= 0.82) hapticLight();
       }
     }
 
@@ -1288,12 +1901,7 @@
     } else {
       state.surgeCooldown -= dt;
       if (state.surgeCooldown <= 0) {
-        state.surgeActive = true;
-        state.surgeTimer = SURGE_DURATION;
-        triggerLightning();
-        SFX.surgeStart();
-        hapticMedium();
-        showToast('⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!', 'mythic');
+        activateAbyssalSurge();
       }
     }
 
@@ -1331,8 +1939,76 @@
     state.shake *= Math.pow(0.001, dt);
     if (state.screenFlash > 0) state.screenFlash = Math.max(0, state.screenFlash - dt * 1.9);
     if (state.snapLineTimer > 0) state.snapLineTimer = Math.max(0, state.snapLineTimer - dt);
+    if (state.heartbeatFlash > 0) state.heartbeatFlash = Math.max(0, state.heartbeatFlash - dt * 3.8);
+    if (state.questCompleteFlash > 0) {
+      state.questCompleteFlash = Math.max(0, state.questCompleteFlash - dt);
+      if (state.questCompleteFlash <= 0) updateQuestHud();
+    }
     if (state.phase !== 'REELING') {
       state.dangerVignette = Math.max(0, state.dangerVignette - dt * 2.5);
+    }
+
+    // Dynamic Camera Zoom & Focus Tension
+    let targetZoom = 1.0;
+    let targetFocusX = CANVAS_W * 0.5;
+    let targetFocusY = WATERLINE_Y + 20;
+    if (state.phase === 'REELING' && state.hookedFish) {
+      const rar = RARITIES[state.hookedFish.rarity];
+      if (rar.order >= 2 || state.isMythicTeaseCast) {
+        const baseByRarity = [1.0, 1.0, 1.075, 1.095, 1.115, 1.13];
+        const climaxPush = clamp((state.reelProgress - 0.65) / 0.35, 0, 1) * 0.025;
+        targetZoom = clamp((baseByRarity[rar.order] || 1.13) + climaxPush, 1.0, 1.15);
+        targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.52), 255, 485);
+        targetFocusY = WATERLINE_Y + 12;
+      } else if (state.reelProgress >= 0.82) {
+        targetZoom = 1.035;
+        targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.48), 260, 470);
+      }
+    } else if (state.phase === 'BITE' && state.hookedFish && (RARITIES[state.hookedFish.rarity].order >= 2 || state.isMythicTeaseCast)) {
+      targetZoom = state.isMythicTeaseCast ? 1.075 : 1.045;
+      targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.55), 255, 485);
+    } else if (state.phase === 'LEAPING' && state.lastCatch && RARITIES[state.lastCatch.fish.rarity].order >= 2) {
+      targetZoom = 1.06;
+    }
+    state.camZoom = lerp(state.camZoom, targetZoom, clamp(dt * 3.8, 0, 1));
+    state.camFocusX = lerp(state.camFocusX, targetFocusX, clamp(dt * 4.2, 0, 1));
+    state.camFocusY = lerp(state.camFocusY, targetFocusY, clamp(dt * 4.2, 0, 1));
+
+    // Smooth Rolling Cash & Punch-Scaling Cash Pill
+    if (state.displayCash < cloudState.cash) {
+      const diff = cloudState.cash - state.displayCash;
+      const inc = Math.max(diff * 5.8, 38) * dt;
+      state.displayCash = Math.min(cloudState.cash, state.displayCash + inc);
+    } else if (state.displayCash > cloudState.cash) {
+      const diff = state.displayCash - cloudState.cash;
+      const dec = Math.max(diff * 9.5, 90) * dt;
+      state.displayCash = Math.max(cloudState.cash, state.displayCash - dec);
+    }
+    const roundedCash = Math.round(state.displayCash);
+    if (ui && ui.cashVal && roundedCash !== state.lastRenderedCash) {
+      state.lastRenderedCash = roundedCash;
+      ui.cashVal.textContent = formatMoney(roundedCash);
+    }
+    if (state.cashPillScale > 1.001) {
+      state.cashPillScale = lerp(state.cashPillScale, 1.0, clamp(dt * 15, 0, 1));
+      if (state.cashPillScale < 1.004) state.cashPillScale = 1.0;
+      if (ui && ui.cashPill) {
+        ui.cashPill.style.transform = state.cashPillScale > 1.001 ? `scale(${state.cashPillScale.toFixed(3)})` : '';
+        ui.cashPill.classList.toggle('punch', state.cashPillScale > 1.04);
+      }
+    }
+
+    // Live [SERVER] Catch Broadcast Ticker (~16s cadence)
+    state.tickerTimer -= dt;
+    if (state.tickerTimer <= 0) {
+      const msg = SERVER_BROADCASTS[state.tickerCursor % SERVER_BROADCASTS.length];
+      state.tickerCursor++;
+      broadcastServerTicker(msg, false);
+    }
+
+    // Sunken Treasure Chest Roulette Animation
+    if (state.chestSpin.active) {
+      stepChestSpin(dt);
     }
 
     updateStormSurge(dt);
@@ -1492,14 +2168,16 @@
         const dx = tx - c.x;
         const dy = ty - c.y;
         const d = Math.hypot(dx, dy);
-        if (d < 28) {
+        if (d < 30) {
           state.coins.splice(i, 1);
+          punchCashPill(1.26);
+          spawnSparks(96, 48, 2, '#fef08a');
           SFX.coin(state.coinStep++);
           continue;
         }
-        const pull = 1280 * dt;
-        c.vx = lerp(c.vx, (dx / d) * 1150, clamp(dt * 9, 0, 1));
-        c.vy = lerp(c.vy, (dy / d) * 1150, clamp(dt * 9, 0, 1));
+        const pull = 1380 * dt;
+        c.vx = lerp(c.vx, (dx / d) * 1240, clamp(dt * 10, 0, 1));
+        c.vy = lerp(c.vy, (dy / d) * 1240, clamp(dt * 10, 0, 1));
         c.x += c.vx * dt + (dx / d) * pull * 0.25;
         c.y += c.vy * dt + (dy / d) * pull * 0.25;
       }
@@ -1792,9 +2470,15 @@
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Camera Shake
+    // World Space Camera Shake + Dynamic Tension Zoom
+    ctx.save();
     if (state.shake > 0.3) {
       ctx.translate(randRange(-state.shake, state.shake), randRange(-state.shake, state.shake));
+    }
+    if (state.camZoom > 1.001) {
+      ctx.translate(state.camFocusX, state.camFocusY);
+      ctx.scale(state.camZoom, state.camZoom);
+      ctx.translate(-state.camFocusX, -state.camFocusY);
     }
 
     // 1. Sky Backdrop
@@ -1803,7 +2487,7 @@
     skyGrad.addColorStop(0.62, water.skyMid);
     skyGrad.addColorStop(1, water.skyHorizon);
     ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, CANVAS_W, WATERLINE_Y + 6);
+    ctx.fillRect(-48, -48, CANVAS_W + 96, WATERLINE_Y + 56);
 
     drawSkyBiomeDetails(water, t);
 
@@ -1830,7 +2514,7 @@
     oceanGrad.addColorStop(0.45, water.waterMid);
     oceanGrad.addColorStop(1, water.waterDeep);
     ctx.fillStyle = oceanGrad;
-    ctx.fillRect(0, WATERLINE_Y, CANVAS_W, CANVAS_H - WATERLINE_Y);
+    ctx.fillRect(-48, WATERLINE_Y, CANVAS_W + 96, CANVAS_H - WATERLINE_Y + 48);
 
     // Light shafts (caustics)
     ctx.save();
@@ -1857,13 +2541,13 @@
     // 3. Wave Surface Line
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, WATERLINE_Y);
-    for (let x = 0; x <= CANVAS_W; x += 18) {
+    ctx.moveTo(-48, WATERLINE_Y);
+    for (let x = -48; x <= CANVAS_W + 48; x += 18) {
       const wy = WATERLINE_Y + Math.sin(x * 0.022 + t * 2.8) * (state.surgeActive ? 8 : 4.5);
       ctx.lineTo(x, wy);
     }
-    ctx.lineTo(CANVAS_W, WATERLINE_Y + 26);
-    ctx.lineTo(0, WATERLINE_Y + 26);
+    ctx.lineTo(CANVAS_W + 48, WATERLINE_Y + 26);
+    ctx.lineTo(-48, WATERLINE_Y + 26);
     ctx.closePath();
     ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
     ctx.fill();
@@ -1871,9 +2555,9 @@
     ctx.strokeStyle = state.surgeActive ? 'rgba(254, 240, 138, 0.92)' : 'rgba(224, 242, 254, 0.78)';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    for (let x = 0; x <= CANVAS_W; x += 18) {
+    for (let x = -48; x <= CANVAS_W + 48; x += 18) {
       const wy = WATERLINE_Y + Math.sin(x * 0.022 + t * 2.8) * (state.surgeActive ? 8 : 4.5);
-      if (x === 0) ctx.moveTo(x, wy);
+      if (x === -48) ctx.moveTo(x, wy);
       else ctx.lineTo(x, wy);
     }
     ctx.stroke();
@@ -1885,18 +2569,26 @@
     // 5. Fishing Line & Bobber
     drawFishingLineAndBobber(rodTip, t);
 
-    // 6. Ripples, Leaping Fish, Particles & Coins
+    // 6. Ripples, Leaping Fish & World Particles
     drawRipples();
     drawLeapingFish(t);
     drawEditPreviewFish(t);
     drawParticles();
+
+    // Exit World Zoom Transform for Crisp Screen-Space HUD, Coins & Tension Effects
+    ctx.restore();
+
+    // 7. Pulsing Golden/Crimson Tension Radial Lines & Heartbeat Vignette
+    drawTensionEffects(t);
+
+    // 8. Physical Flying Coins to Top-Left Cash Pill
     drawCoins();
 
-    // 7. In-Canvas Interactive Phase Prompts & High-Tension Reel Bar
+    // 9. In-Canvas Interactive Phase Prompts & High-Tension Reel Bar
     drawPhaseOverlays(rod, t);
     drawFloatingTexts();
 
-    // 8. Danger Vignette & Screen Flash
+    // 10. Danger Vignette & Screen Flash
     if (state.dangerVignette > 0.02) {
       const vg = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 220, CANVAS_W * 0.5, CANVAS_H * 0.5, 740);
       vg.addColorStop(0, 'rgba(239, 68, 68, 0)');
@@ -1910,6 +2602,60 @@
       ctx.globalAlpha = Math.min(0.42, state.screenFlash);
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  function drawTensionEffects(t) {
+    if (state.phase !== 'REELING' || !state.hookedFish) return;
+    const rar = RARITIES[state.hookedFish.rarity];
+    if (rar.order < 2 && !state.isMythicTeaseCast && state.reelProgress < 0.72) return;
+
+    const p = clamp(state.reelProgress, 0, 1);
+    const pulse = state.heartbeatFlash * 0.45 + 0.5 + 0.25 * Math.sin(t * 14);
+    const losing = !state.reelInZone || p < 0.25;
+    const intensity = clamp((rar.order >= 2 ? 0.34 : 0.16) + Math.max(0, p - 0.45) * 0.72 + state.heartbeatFlash * 0.28, 0, 1);
+
+    ctx.save();
+
+    // Pulsing Golden or Crimson Screen-Edge Vignette
+    const vig = ctx.createRadialGradient(CANVAS_W * 0.5, WATERLINE_Y + 60, 230, CANVAS_W * 0.5, CANVAS_H * 0.5, 760);
+    if (losing) {
+      vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      vig.addColorStop(1, `rgba(220, 38, 38, ${(intensity * 0.48).toFixed(3)})`);
+    } else if (rar.order >= 5 || state.isMythicTeaseCast) {
+      vig.addColorStop(0, 'rgba(251, 191, 36, 0)');
+      vig.addColorStop(0.75, `rgba(244, 114, 182, ${(intensity * 0.18).toFixed(3)})`);
+      vig.addColorStop(1, `rgba(250, 204, 21, ${(intensity * 0.46).toFixed(3)})`);
+    } else {
+      vig.addColorStop(0, 'rgba(251, 191, 36, 0)');
+      vig.addColorStop(1, `rgba(245, 158, 11, ${(intensity * 0.38).toFixed(3)})`);
+    }
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Radial Tension Speed Lines around Screen Perimeter
+    const cx = CANVAS_W * 0.5;
+    const cy = WATERLINE_Y + 55;
+    const rayCount = 28;
+    const innerR = 315 - intensity * 42;
+    const outerR = 820;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < rayCount; i++) {
+      const ang = (i / rayCount) * Math.PI * 2 + Math.sin(t * 2.2 + i) * 0.03;
+      const flicker = 0.45 + 0.55 * Math.abs(Math.sin(t * 16 + i * 2.1));
+      const rStart = innerR + (i % 3) * 28 - pulse * 14;
+      ctx.strokeStyle = losing
+        ? `rgba(248, 113, 113, ${(intensity * flicker * 0.55).toFixed(3)})`
+        : (i % 2 === 0
+          ? `rgba(254, 240, 138, ${(intensity * flicker * 0.52).toFixed(3)})`
+          : `rgba(56, 189, 248, ${(intensity * flicker * 0.38).toFixed(3)})`);
+      ctx.lineWidth = 2.2 + (i % 2) * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rStart, cy + Math.sin(ang) * rStart);
+      ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -2063,22 +2809,30 @@
       ctx.scale(sh.dir, 1);
 
       if (sh.isMythic) {
-        const aura = ctx.createRadialGradient(0, 0, 14, 0, 0, sh.size * 0.92);
-        aura.addColorStop(0, state.surgeActive ? 'rgba(254, 240, 138, 0.5)' : 'rgba(244, 114, 182, 0.36)');
-        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        const isColossal = Boolean(sh.isTeaseColossal);
+        const auraR = sh.size * (isColossal ? 1.18 + Math.sin(t * 7) * 0.08 : 0.92);
+        const aura = ctx.createRadialGradient(0, 0, 14, 0, 0, auraR);
+        if (isColossal) {
+          aura.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+          aura.addColorStop(0.48, 'rgba(34, 211, 238, 0.52)');
+          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          aura.addColorStop(0, state.surgeActive ? 'rgba(254, 240, 138, 0.5)' : 'rgba(244, 114, 182, 0.36)');
+          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        }
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(0, 0, sh.size * 0.92, 0, Math.PI * 2);
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
         ctx.fill();
 
         const mythicImg = sh.mythicSprite ? getLoadedSprite(sh.mythicSprite) : null;
         if (mythicImg) {
           const aspect = mythicImg.naturalWidth / Math.max(1, mythicImg.naturalHeight);
-          const mh = sh.size * 0.72;
+          const mh = sh.size * (isColossal ? 0.85 : 0.72);
           const mw = mh * aspect;
-          ctx.globalAlpha = state.surgeActive ? 0.34 : 0.22;
-          ctx.shadowColor = state.surgeActive ? '#fde047' : '#f472b6';
-          ctx.shadowBlur = 18;
+          ctx.globalAlpha = isColossal ? 0.58 : (state.surgeActive ? 0.34 : 0.22);
+          ctx.shadowColor = isColossal ? '#22d3ee' : (state.surgeActive ? '#fde047' : '#f472b6');
+          ctx.shadowBlur = isColossal ? 32 : 18;
           ctx.drawImage(mythicImg, -mw * 0.5, -mh * 0.5, mw, mh);
           ctx.shadowBlur = 0;
           ctx.restore();
@@ -2087,8 +2841,12 @@
       }
 
       const wag = Math.sin(t * (sh.isMythic ? 3.2 : 6.4) + sh.phase) * (sh.size * 0.12);
-      ctx.globalAlpha = sh.isMythic && state.surgeActive ? 0.62 : sh.alpha;
-      ctx.fillStyle = sh.isMythic ? '#0f172a' : '#021226';
+      ctx.globalAlpha = sh.isTeaseColossal ? 0.82 : (sh.isMythic && state.surgeActive ? 0.62 : sh.alpha);
+      ctx.fillStyle = sh.isTeaseColossal ? '#082f49' : (sh.isMythic ? '#0f172a' : '#021226');
+      if (sh.isTeaseColossal) {
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 24;
+      }
 
       // Silhouette body
       ctx.beginPath();
@@ -2111,9 +2869,10 @@
       ctx.fill();
 
       if (sh.isMythic) {
-        ctx.fillStyle = state.surgeActive ? '#fde047' : '#f472b6';
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = sh.isTeaseColossal ? '#fef08a' : (state.surgeActive ? '#fde047' : '#f472b6');
         ctx.beginPath();
-        ctx.arc(sh.size * 0.34, -sh.size * 0.05, 4.5, 0, Math.PI * 2);
+        ctx.arc(sh.size * 0.34, -sh.size * 0.05, sh.isTeaseColossal ? 7 : 4.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -2224,16 +2983,12 @@
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Transform tip to canvas space with fallback
-    let tipCanvasX = BOAT_X + 114;
-    let tipCanvasY = BOAT_Y + bobY - 120 + state.rodBend * 48;
-    if (typeof ctx.getTransform === 'function') {
-      const m = ctx.getTransform();
-      if (m && typeof m.a === 'number') {
-        tipCanvasX = (m.a * tipLocalX + m.c * tipLocalY + m.e) / dpr;
-        tipCanvasY = (m.b * tipLocalX + m.d * tipLocalY + m.f) / dpr;
-      }
-    }
+    // Exact world-space rod tip coordinates independent of camera zoom/shake
+    const a2 = -0.35 - state.rodBend * 0.28;
+    const rx1 = tipLocalX * Math.cos(a2) - tipLocalY * Math.sin(a2) + 10;
+    const ry1 = tipLocalX * Math.sin(a2) + tipLocalY * Math.cos(a2) - 68;
+    const tipCanvasX = rx1 * Math.cos(tilt) - ry1 * Math.sin(tilt) + BOAT_X;
+    const tipCanvasY = rx1 * Math.sin(tilt) + ry1 * Math.cos(tilt) + (BOAT_Y + bobY);
 
     ctx.restore();
     ctx.restore();
@@ -2832,13 +3587,25 @@
     const rod = getEquippedRod();
     const bait = getActiveBaitDef();
     const water = getWaterDef(cloudState.activeWater);
+    const streakMeta = getStreakMeta(state.catchStreak);
 
-    ui.cashVal.textContent = formatMoney(cloudState.cash);
-    if (bumpCash && ui.cashPill) {
-      ui.cashPill.classList.remove('bump');
-      void ui.cashPill.offsetWidth;
-      ui.cashPill.classList.add('bump');
-      setTimeout(() => ui.cashPill.classList.remove('bump'), 200);
+    if (bumpCash) {
+      punchCashPill(1.26);
+    }
+    const shownCash = Math.round(state.displayCash);
+    if (ui.cashVal) {
+      ui.cashVal.textContent = formatMoney(shownCash);
+      state.lastRenderedCash = shownCash;
+    }
+
+    if (ui.streakBadge) {
+      if (streakMeta.label) {
+        ui.streakBadge.textContent = streakMeta.label;
+        ui.streakBadge.className = 'streak-badge' + (streakMeta.tierClass ? ' ' + streakMeta.tierClass : '');
+        ui.streakBadge.classList.remove('hidden');
+      } else {
+        ui.streakBadge.classList.add('hidden');
+      }
     }
 
     ui.rodPill.textContent = `${rod.icon} ${rod.name}`;
@@ -2877,6 +3644,7 @@
 
     renderWaterDock();
     updateSurgeHud();
+    updateQuestHud();
   }
 
   function renderWaterDock() {
@@ -3210,7 +3978,9 @@
     ui.bestiaryOverlay.classList.add('hidden');
     ui.leaderboardOverlay.classList.add('hidden');
     ui.shareOverlay.classList.add('hidden');
-    if (state.modalOpen !== 'catch') state.modalOpen = null;
+    if (state.modalOpen !== 'catch' && state.modalOpen !== 'chest' && state.modalOpen !== 'nearMiss') {
+      state.modalOpen = null;
+    }
   }
 
   // ===== CLOUD PERSISTENCE & LEADERBOARD =====
@@ -3249,6 +4019,9 @@
           cloudState.claimedMilestones = d.claimedMilestones.slice();
         }
         if (typeof d.soundOn === 'boolean') cloudState.soundOn = d.soundOn;
+        if (typeof d.hadMythicTease === 'boolean') cloudState.hadMythicTease = d.hadMythicTease;
+        if (typeof d.questIdx === 'number') cloudState.questIdx = Math.max(0, Math.floor(d.questIdx)) % MICRO_QUESTS.length;
+        if (typeof d.questProgress === 'number') cloudState.questProgress = Math.max(0, Math.floor(d.questProgress));
       }
     } catch (_) {}
 
@@ -3256,6 +4029,9 @@
     if (cloudState.totalCaught === 0 && cloudState.cash < cfg.startingCash) {
       cloudState.cash = Math.floor(cfg.startingCash);
     }
+
+    state.displayCash = cloudState.cash;
+    state.hadMythicTease = Boolean(cloudState.hadMythicTease);
 
     await refreshGlobalLeaderboard();
     spawnUnderwaterShadows();
@@ -3281,6 +4057,9 @@
         bestiary: Object.assign({}, cloudState.bestiary),
         claimedMilestones: cloudState.claimedMilestones,
         soundOn: cloudState.soundOn,
+        hadMythicTease: cloudState.hadMythicTease,
+        questIdx: cloudState.questIdx,
+        questProgress: cloudState.questProgress,
       });
     } catch (_) {}
   }
@@ -3348,6 +4127,14 @@
           dismissCatchModal();
           return;
         }
+        if (state.modalOpen === 'nearMiss') {
+          dismissNearMissModal();
+          return;
+        }
+        if (state.modalOpen === 'chest') {
+          if (state.chestSpin.settled) dismissChestModal();
+          return;
+        }
         if (!state.spaceDown) {
           state.spaceDown = true;
           handlePressDown();
@@ -3405,6 +4192,50 @@
     };
     ui.closeShareBtn.addEventListener('click', closeShare);
     ui.closeShareDoneBtn.addEventListener('click', closeShare);
+
+    // Near-Miss Hook Card buttons
+    if (ui.nearMissUpgradeBtn) {
+      ui.nearMissUpgradeBtn.addEventListener('click', () => {
+        SFX.unlock();
+        hapticMedium();
+        const targetIdx = state.lastNearMiss ? state.lastNearMiss.nextRodIdx : Math.min(cloudState.rodIdx + 1, RODS.length - 1);
+        const targetRod = RODS[targetIdx];
+        dismissNearMissModal();
+        if (targetRod && targetIdx > cloudState.rodIdx && cloudState.cash >= targetRod.cost) {
+          buyOrEquipRod(targetIdx);
+        } else {
+          openModal('rods');
+        }
+      });
+    }
+    if (ui.nearMissRetryBtn) {
+      ui.nearMissRetryBtn.addEventListener('click', () => {
+        SFX.unlock();
+        SFX.click();
+        hapticLight();
+        dismissNearMissModal();
+      });
+    }
+    if (ui.nearMissOverlay) {
+      ui.nearMissOverlay.addEventListener('click', e => {
+        if (e.target === ui.nearMissOverlay) dismissNearMissModal();
+      });
+    }
+
+    // Sunken Treasure Chest Roulette buttons
+    if (ui.chestCollectBtn) {
+      ui.chestCollectBtn.addEventListener('click', () => {
+        SFX.unlock();
+        SFX.click();
+        hapticLight();
+        dismissChestModal();
+      });
+    }
+    if (ui.chestOverlay) {
+      ui.chestOverlay.addEventListener('click', e => {
+        if (e.target === ui.chestOverlay && state.chestSpin.settled) dismissChestModal();
+      });
+    }
   }
 
   // ===== FRAME LOOP =====
@@ -3423,6 +4254,7 @@
       canvas: document.getElementById('gameCanvas'),
       cashPill: document.getElementById('cashPill'),
       cashVal: document.getElementById('cashVal'),
+      streakBadge: document.getElementById('streakBadge'),
       rodPill: document.getElementById('rodPill'),
       baitPill: document.getElementById('baitPill'),
       recordPill: document.getElementById('recordPill'),
@@ -3432,9 +4264,16 @@
       muteBtn: document.getElementById('muteBtn'),
       muteIcon: document.getElementById('muteIcon'),
       waterTag: document.getElementById('waterTag'),
+      questBar: document.getElementById('questBar'),
+      questFill: document.getElementById('questFill'),
+      questText: document.getElementById('questText'),
+      questProg: document.getElementById('questProg'),
+      serverTicker: document.getElementById('serverTicker'),
+      tickerText: document.getElementById('tickerText'),
       surgeBanner: document.getElementById('surgeBanner'),
       surgeText: document.getElementById('surgeText'),
       surgeTimer: document.getElementById('surgeTimer'),
+      mythicAlertBanner: document.getElementById('mythicAlertBanner'),
       toastStack: document.getElementById('toastStack'),
       hudBottom: document.getElementById('hudBottom'),
       waterDock: document.getElementById('waterDock'),
@@ -3455,6 +4294,7 @@
       catchWeight: document.getElementById('catchWeight'),
       catchValue: document.getElementById('catchValue'),
       catchRecordBanner: document.getElementById('catchRecordBanner'),
+      catchChestBanner: document.getElementById('catchChestBanner'),
       castAgainBtn: document.getElementById('castAgainBtn'),
       catchShareBtn: document.getElementById('catchShareBtn'),
       catchShareStatus: document.getElementById('catchShareStatus'),
@@ -3481,6 +4321,24 @@
       sharePreviewImg: document.getElementById('sharePreviewImg'),
       closeShareBtn: document.getElementById('closeShareBtn'),
       closeShareDoneBtn: document.getElementById('closeShareDoneBtn'),
+      nearMissOverlay: document.getElementById('nearMissOverlay'),
+      nearMissCard: document.getElementById('nearMissCard'),
+      nearMissCanvas: document.getElementById('nearMissCanvas'),
+      nearMissTitle: document.getElementById('nearMissTitle'),
+      nearMissMeterFill: document.getElementById('nearMissMeterFill'),
+      nearMissMeterLbl: document.getElementById('nearMissMeterLbl'),
+      nearMissUpgradeBtn: document.getElementById('nearMissUpgradeBtn'),
+      nearMissRetryBtn: document.getElementById('nearMissRetryBtn'),
+      chestOverlay: document.getElementById('chestOverlay'),
+      chestCard: document.getElementById('chestCard'),
+      chestBadge: document.getElementById('chestBadge'),
+      chestTitle: document.getElementById('chestTitle'),
+      rouletteTrack: document.getElementById('rouletteTrack'),
+      chestRewardBox: document.getElementById('chestRewardBox'),
+      chestRewardIco: document.getElementById('chestRewardIco'),
+      chestRewardName: document.getElementById('chestRewardName'),
+      chestRewardSub: document.getElementById('chestRewardSub'),
+      chestCollectBtn: document.getElementById('chestCollectBtn'),
     };
 
     dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
@@ -3491,6 +4349,9 @@
     }
     if (ui.catchFishCanvas) {
       catchCtx = ui.catchFishCanvas.getContext('2d');
+    }
+    if (ui.nearMissCanvas) {
+      nearMissCtx = ui.nearMissCanvas.getContext('2d');
     }
   }
 
@@ -3538,6 +4399,7 @@
                 cfg.startingCash = Math.max(0, Math.round(Number(val) || 0));
                 if (cloudState.totalCaught === 0) {
                   cloudState.cash = cfg.startingCash;
+                  state.displayCash = cloudState.cash;
                   updateHudUI();
                 }
               },
@@ -3585,12 +4447,19 @@
     WATERS,
     RODS,
     BAITS,
+    MICRO_QUESTS,
+    CHEST_REWARDS,
     stepSimulation,
     render,
     startCastCharge,
     releaseCast,
     attemptHookSet,
     dismissCatchModal,
+    dismissNearMissModal,
+    dismissChestModal,
+    openSunkenChest,
+    getStreakMeta,
+    broadcastServerTicker,
     buyOrEquipRod,
     buyBaitPack,
     selectOrUnlockWater,

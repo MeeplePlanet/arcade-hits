@@ -150,6 +150,27 @@
   const SCARECROW_ZAP_CDS = [9999, 11.0, 8.5, 6.5, 5.0];
   const SCARECROW_SLOW = [0, 0.18, 0.32, 0.46, 0.60];
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+  const COMBO_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+  const CASH_PILL_TARGET = { x: 92, y: 38 };
+
+  const CRATE_REWARDS = [
+    { id: 'starfruit', weight: 34 },
+    { id: 'lotus',     weight: 28 },
+    { id: 'dragon',    weight: 20 },
+    { id: 'galaxy',    weight: 18 },
+  ];
+  const CRATE_STRIP_POOL = ['carrot', 'starfruit', 'lotus', 'dragon', 'galaxy', 'void'];
+
+  const SERVER_FLEX_FEED = [
+    '☄️ [SERVER] Kai_99 harvested a CELESTIAL Galaxy Pumpkin ($2.40M)!',
+    '⚡ [SERVER] LunaBloom harvested a SHOCKED Dragon Melon ($420K)!',
+    '🌌 [SERVER] PixelFarmer pulled a GALAXY PUMPKIN from a Mystery Crate!',
+    '🌙 [SERVER] Nova_77 banked a 2.7x TITANIC Void Orchard ($1.80M)!',
+    '🌟 [SERVER] Mochi_X hit x5 HARVEST FRENZY! ($95K)',
+    '🌈 [SERVER] AstroKid harvested a RAINBOW Crystal Lotus ($260K)!',
+    '🔥 [SERVER] Vex_Storm summoned a MEGA METEOR SHOWER!',
+    '⚖️ [SERVER] ZaraPlots harvested a 2.6x TITANIC Dragon Melon ($780K)!',
+  ];
 
   const SPRITE_IDS = ['crop_dragon', 'crop_galaxy'];
   const AUDIO_IDS = ['bgm_garden', 'sfx_mutate', 'sfx_jackpot'];
@@ -314,6 +335,7 @@
   let audioCtx = null;
   let coinStep = 0;
   let lastCoinSoundTime = 0;
+  let lastArriveSoundTime = 0;
 
   function ensureAudioCtx() {
     if (audioCtx) return audioCtx;
@@ -369,6 +391,62 @@
       coinStep++;
       this.tone('sine', freq, freq * 1.03, 0.15, 0.11);
       this.tone('triangle', freq * 2, freq * 2.02, 0.10, 0.045, 0.015);
+    },
+
+    comboCoin(stepIdx) {
+      const idx = clamp(stepIdx, 0, COMBO_SCALE.length - 1);
+      const freq = COMBO_SCALE[idx];
+      this.tone('sine', freq, freq * 1.04, 0.18, 0.13);
+      this.tone('triangle', freq * 1.5, freq * 1.52, 0.12, 0.06, 0.015);
+      if (idx >= 4) {
+        this.tone('sine', freq * 2, freq * 2.04, 0.22, 0.075, 0.04);
+      }
+    },
+
+    coinArrive(nowSec) {
+      if (nowSec - lastArriveSoundTime < 0.065) return;
+      lastArriveSoundTime = nowSec;
+      this.tone('sine', 1318.5, 1760, 0.065, 0.055);
+    },
+
+    crateTick(progress) {
+      const f = lerp(380, 1240, clamp(progress, 0, 1));
+      this.tone('triangle', f, f * 0.88, 0.045, 0.09);
+      this.tone('sine', f * 1.5, f * 1.4, 0.03, 0.04, 0.005);
+    },
+
+    stormAnticipation(secLeft) {
+      const base = secLeft === 1 ? 659.25 : (secLeft === 2 ? 523.25 : 440.0);
+      this.tone('sawtooth', 68, 96, 0.32, 0.055);
+      this.tone('sine', base, base * 1.08, 0.14, 0.08);
+    },
+
+    thunderCrack() {
+      if (!state.soundOn || document.hidden) return;
+      this.tone('sine', 118, 36, 0.44, 0.16);
+      this.tone('sawtooth', 86, 38, 0.34, 0.08, 0.03);
+      const ac = ensureAudioCtx();
+      if (!ac) return;
+      try {
+        const len = Math.floor(ac.sampleRate * 0.22);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+        }
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const filt = ac.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 1150;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.16, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.22);
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(ac.destination);
+        src.start();
+      } catch (_) {}
     },
 
     swat() {
@@ -450,6 +528,8 @@
   const state = {
     time: 0,
     cash: 120,
+    displayCash: 120,
+    cashPillPunch: 0,
     bestCropValue: 0,
     bestCropInfo: null,
     totalHarvested: 0,
@@ -458,6 +538,9 @@
     selectedSeedId: 'carrot',
     upgrades: { scythe: 1, sprinkler: 1, scarecrow: 1 },
     seedStock: Object.create(null),
+    freeSeeds: Object.create(null),
+    spotlightSeedId: null,
+    spotlightTimer: 0,
     shopRestockTimer: 45,
     plots: Array.from({ length: 9 }, (_, i) => createPlot(i)),
 
@@ -470,6 +553,38 @@
     blightSpawnTimer: 4.5,
     scarecrowZapCd: 4.0,
     sprinklerAngle: 0,
+    lastAnticipationSec: 0,
+    pendingStrikes: [],
+
+    stormCharge: 0,
+    megaStormCount: 0,
+
+    questIndex: 0,
+    questProgress: 0,
+    questFlashTimer: 0,
+
+    crate: {
+      active: false,
+      phase: 'idle',
+      elapsed: 0,
+      spinDur: 1.7,
+      holdDur: 0.95,
+      winnerId: null,
+      tiles: [],
+      winIdx: 26,
+      lastTickIdx: -1,
+      offsetPx: 0,
+      startPx: 0,
+      targetPx: 0,
+      rewardSummary: '',
+    },
+    crateQueue: [],
+
+    tickerTimer: 7.5,
+    tickerIdx: 0,
+    tickerText: SERVER_FLEX_FEED[0],
+    tickerIsYou: false,
+    tickerDirty: true,
 
     skyRgbTop: [24, 114, 178],
     skyRgbBot: [110, 204, 186],
@@ -479,16 +594,23 @@
     hasHarvestedOnce: false,
     harvestCombo: 0,
     harvestComboTimer: 0,
+    comboPop: 0,
+    hitStopTimer: 0,
+    camZoom: 1.0,
+    camFocusX: 360,
+    camFocusY: 576,
     shake: 0,
     screenFlash: 0,
     screenFlashColor: '#ffffff',
 
     scytheTrail: [],
     particles: [],
+    flyingCoins: [],
     floatingTexts: [],
     bolts: [],
     meteors: [],
     rainDrops: [],
+    windStreaks: [],
     fireflies: [],
     shockwaves: [],
 
@@ -506,6 +628,7 @@
     shopDirty: true,
     upgDirty: true,
     lastCashStr: '',
+    lastAuthCash: -1,
     lastBestStr: '',
   };
 
@@ -560,6 +683,7 @@
   function isSeedInStock(seedId) {
     const seed = SEED_MAP[seedId];
     if (!seed) return false;
+    if ((state.freeSeeds[seedId] || 0) > 0) return true;
     if (seed.stockMode === 'infinite') return true;
     return (state.seedStock[seedId] || 0) > 0;
   }
@@ -567,8 +691,17 @@
   function getSeedEffectiveCost(seedId) {
     const seed = SEED_MAP[seedId];
     if (!seed) return 0;
+    if ((state.freeSeeds[seedId] || 0) > 0) return 0;
     if (seedId === 'carrot' && state.cash < seed.cost) return 0;
     return seed.cost;
+  }
+
+  function getComboMultiplier(combo) {
+    if (combo >= 5) return 2.0;
+    if (combo === 4) return 1.75;
+    if (combo === 3) return 1.5;
+    if (combo === 2) return 1.25;
+    return 1.0;
   }
 
   function resolvePlantableSeedId() {
@@ -641,12 +774,23 @@
     setupStarter(5, 'moonberry', 1.50, []);
 
     state.cash = 120;
+    state.displayCash = 120;
     state.selectedSeedId = 'carrot';
     state.weatherId = 'sunny';
     state.nextStormIdx = 0;
     state.weatherDuration = 7.0;
     state.weatherTimer = 7.0;
     state.blightSpawnTimer = 5.2;
+    state.stormCharge = 0;
+    state.megaStormCount = 0;
+    state.questIndex = 0;
+    state.questProgress = 0;
+    state.freeSeeds = Object.create(null);
+    state.flyingCoins.length = 0;
+    state.pendingStrikes.length = 0;
+    state.crateQueue.length = 0;
+    state.crate.active = false;
+    state.crate.phase = 'idle';
     rollShopStock(true);
   }
 
@@ -670,6 +814,16 @@
         speed: randRange(520, 820),
         len: randRange(16, 30),
         hue: randInt(0, 360),
+      });
+    }
+    state.windStreaks.length = 0;
+    for (let i = 0; i < 26; i++) {
+      state.windStreaks.push({
+        x: randRange(0, CANVAS_W),
+        y: randRange(110, 850),
+        len: randRange(64, 148),
+        speed: randRange(640, 1180),
+        alpha: randRange(0.22, 0.56),
       });
     }
   }
@@ -734,6 +888,356 @@
     state.shockwaves.push({ x, y, r: 14, maxR, color, width, life: 0.42, maxLife: 0.42 });
   }
 
+  function triggerCashPillPunch() {
+    state.cashPillPunch = 0.14;
+    if (ui && ui.cashPill) {
+      ui.cashPill.classList.add('bump');
+    }
+  }
+
+  function spawnFlyingCoins(x, y, totalAmount, count = 7) {
+    const n = clamp(Math.round(count), 3, 16);
+    const perCoin = totalAmount > 0 ? totalAmount / n : 0;
+    for (let i = 0; i < n; i++) {
+      const side = (i % 2 === 0 ? 1 : -1) * randRange(95, 225);
+      const sx = x + randRange(-24, 24);
+      const sy = y + randRange(-14, 14);
+      const mx = lerp(sx, CASH_PILL_TARGET.x, 0.45) + side;
+      const my = lerp(sy, CASH_PILL_TARGET.y, 0.35) - randRange(40, 140);
+      state.flyingCoins.push({
+        x0: sx,
+        y0: sy,
+        cx: mx,
+        cy: my,
+        tx: CASH_PILL_TARGET.x,
+        ty: CASH_PILL_TARGET.y,
+        x: sx,
+        y: sy,
+        t: 0,
+        delay: i * 0.032,
+        dur: randRange(0.46, 0.66),
+        amount: perCoin,
+        size: randRange(7.5, 10.5),
+        phase: randRange(0, Math.PI * 2),
+      });
+    }
+    if (state.flyingCoins.length > 48) {
+      const removed = state.flyingCoins.splice(0, state.flyingCoins.length - 48);
+      for (let i = 0; i < removed.length; i++) {
+        state.displayCash = Math.min(state.cash, state.displayCash + removed[i].amount);
+      }
+    }
+  }
+
+  function pushServerTicker(text, isYou = false) {
+    state.tickerText = text;
+    state.tickerIsYou = isYou;
+    state.tickerDirty = true;
+    state.tickerTimer = isYou ? 15.5 : 16.0;
+  }
+
+  function addStormCharge(amount) {
+    const prev = state.stormCharge;
+    state.stormCharge = clamp(state.stormCharge + amount, 0, 100);
+    if (prev < 100 && state.stormCharge >= 100) {
+      SFX.upgrade();
+      hapticSuccess();
+      showToast('⚡ STORM CHARGE 100%! TAP TO TRIGGER MEGA STORM!', 'storm', 2.6);
+    }
+  }
+
+  function triggerMegaStorm() {
+    if (state.stormCharge < 100) return false;
+    state.stormCharge = 0;
+    let stormId = state.megaStormCount % 2 === 0 ? 'meteor' : 'rainbow';
+    if (state.weatherId === 'meteor') stormId = 'rainbow';
+    else if (state.weatherId === 'rainbow') stormId = 'meteor';
+    state.megaStormCount++;
+    triggerWeather(stormId, true);
+    const w = WEATHERS[stormId];
+    pushServerTicker(`${w.icon} [SERVER] YOU triggered a MEGA ${w.name}!`, true);
+    return true;
+  }
+
+  // ===== MICRO-QUEST ENGINE =====
+  function getActiveQuest() {
+    const step = state.questIndex % 5;
+    const cycle = Math.floor(state.questIndex / 5);
+    if (step === 0) {
+      const target = 3 + cycle * 2;
+      const cash = cycle > 0 ? cycle * 1200 : 0;
+      return {
+        type: 'harvest',
+        target,
+        text: `🎯 HARVEST ${target} CROPS`,
+        rewardLabel: cash > 0 ? `🎁 CRATE + ${formatMoney(cash)}!` : '🎁 FREE MYSTERY CRATE!',
+        reward: { crate: true, cash },
+      };
+    }
+    if (step === 1) {
+      const target = 1 + cycle;
+      const cash = cycle === 0 ? 600 : 600 * (cycle + 1) * 2;
+      return {
+        type: 'mutated_harvest',
+        target,
+        text: target === 1 ? '🎯 HARVEST 1 MUTATED CROP' : `🎯 HARVEST ${target} MUTATED`,
+        rewardLabel: `🎁 CRATE + ${formatMoney(cash)}!`,
+        reward: { crate: true, cash },
+      };
+    }
+    if (step === 2) {
+      const target = 1 + Math.min(3, cycle);
+      return {
+        type: 'swat',
+        target,
+        text: target === 1 ? '🎯 SWAT 1 BLIGHT PEST' : `🎯 SWAT ${target} BLIGHT PESTS`,
+        rewardLabel: cycle > 0 ? '🌈 RAIN + 🎁 CRATE!' : '🌈 INSTANT RAINBOW RAIN!',
+        reward: { weather: 'rainbow', crate: cycle > 0 },
+      };
+    }
+    if (step === 3) {
+      const target = Math.min(5, 3 + cycle);
+      const cash = Math.round(1500 * Math.pow(2, cycle));
+      return {
+        type: 'combo',
+        target,
+        text: `🎯 REACH ${target}x HARVEST COMBO`,
+        rewardLabel: `🎁 CRATE + ${formatMoney(cash)}!`,
+        reward: { crate: true, cash },
+      };
+    }
+    const target = Math.round(15000 * Math.pow(2.5, cycle));
+    return {
+      type: 'single_value',
+      target,
+      text: `🎯 BANK ${formatMoney(target)} SINGLE HARVEST`,
+      rewardLabel: cycle > 0 ? '☄️ METEOR + 🎁 CRATE!' : '☄️ SUMMON METEOR SHOWER!',
+      reward: { weather: 'meteor', crate: cycle > 0 },
+    };
+  }
+
+  function advanceQuest(eventType, amount) {
+    const q = getActiveQuest();
+    if (q.type !== eventType) return false;
+    if (eventType === 'combo' || eventType === 'single_value') {
+      state.questProgress = Math.max(state.questProgress, amount);
+    } else {
+      state.questProgress += amount;
+    }
+    if (state.questProgress < q.target) return false;
+
+    state.questIndex++;
+    state.questProgress = 0;
+    state.questFlashTimer = 0.75;
+    SFX.upgrade();
+    hapticSuccess();
+
+    let triggeredCrate = false;
+    if (q.reward.cash && q.reward.cash > 0) {
+      state.cash += q.reward.cash;
+      spawnFlyingCoins(360, 175, q.reward.cash, 9);
+      showToast(`🎯 GOAL COMPLETE! +${formatMoney(q.reward.cash)}!`, 'mythic', 2.2);
+    }
+    if (q.reward.weather) {
+      triggerWeather(q.reward.weather, true);
+    }
+    if (q.reward.crate) {
+      queueMysteryCrate('🎯 QUEST REWARD CRATE!');
+      triggeredCrate = true;
+    }
+    markSaveDirty(true);
+    return triggeredCrate;
+  }
+
+  // ===== ROBLOX NEAR-MISS MYSTERY SEED CRATE ROULETTE =====
+  function rollCrateWinnerId() {
+    let total = 0;
+    for (let i = 0; i < CRATE_REWARDS.length; i++) total += CRATE_REWARDS[i].weight;
+    let r = Math.random() * total;
+    for (let i = 0; i < CRATE_REWARDS.length; i++) {
+      r -= CRATE_REWARDS[i].weight;
+      if (r <= 0) return CRATE_REWARDS[i].id;
+    }
+    return 'dragon';
+  }
+
+  function queueMysteryCrate(reason = '🎁 MYSTERY SEED CRATE!', forcedWinnerId = null) {
+    if (state.crate.active) {
+      if (state.crateQueue.length < 3) state.crateQueue.push({ reason, forcedWinnerId });
+      return false;
+    }
+    return startMysteryCrate(reason, forcedWinnerId);
+  }
+
+  function startMysteryCrate(reason = '🎁 MYSTERY SEED CRATE!', forcedWinnerId = null) {
+    const winnerId = forcedWinnerId && SEED_MAP[forcedWinnerId] ? forcedWinnerId : rollCrateWinnerId();
+    const winIdx = 26;
+    const totalTiles = 34;
+    const tiles = [];
+    for (let i = 0; i < totalTiles; i++) {
+      let pick = CRATE_STRIP_POOL[randInt(0, CRATE_STRIP_POOL.length - 1)];
+      if (i > 0 && pick === tiles[i - 1]) {
+        pick = CRATE_STRIP_POOL[(CRATE_STRIP_POOL.indexOf(pick) + 1) % CRATE_STRIP_POOL.length];
+      }
+      tiles.push(pick);
+    }
+    tiles[winIdx] = winnerId;
+    if (winnerId !== 'galaxy') {
+      tiles[winIdx - 1] = 'galaxy';
+      tiles[winIdx + 1] = winnerId === 'dragon' ? 'void' : 'dragon';
+    } else {
+      tiles[winIdx - 1] = 'dragon';
+      tiles[winIdx + 1] = 'void';
+    }
+
+    const stride = 130;
+    const viewportHalf = 316;
+    const startPx = viewportHalf - (2 * stride + 60);
+    const nearMissBias = winnerId !== 'galaxy' ? randRange(24, 38) : randRange(-14, 14);
+    const targetPx = viewportHalf - (winIdx * stride + 60) + nearMissBias;
+
+    const c = state.crate;
+    c.active = true;
+    c.phase = 'spinning';
+    c.elapsed = 0;
+    c.spinDur = 1.7;
+    c.holdDur = 0.95;
+    c.winnerId = winnerId;
+    c.tiles = tiles;
+    c.winIdx = winIdx;
+    c.lastTickIdx = 2;
+    c.startPx = startPx;
+    c.targetPx = targetPx;
+    c.offsetPx = startPx;
+    c.rewardSummary = '';
+
+    if (ui && ui.crateOverlay && ui.crateTrack) {
+      ui.crateTrack.innerHTML = '';
+      for (let i = 0; i < tiles.length; i++) {
+        const s = SEED_MAP[tiles[i]] || SEEDS[0];
+        const tierCls = s.id === 'galaxy' ? 'tier-galaxy' : (s.tier === 'mythic' ? 'tier-mythic' : (s.tier === 'rare' ? 'tier-rare' : ''));
+        const tile = document.createElement('div');
+        tile.className = `crate-tile ${tierCls}`;
+        tile.dataset.idx = String(i);
+        const tierText = s.id === 'galaxy' ? 'JACKPOT' : s.tier.toUpperCase();
+        tile.innerHTML =
+          `<span class="crate-tile-tier">${tierText}</span>` +
+          `<span class="crate-tile-ico">${s.icon}</span>` +
+          `<span class="crate-tile-name">${s.name}</span>`;
+        ui.crateTrack.appendChild(tile);
+      }
+      ui.crateTrack.style.transform = `translate3d(${startPx.toFixed(1)}px, 0, 0)`;
+      if (ui.crateSub) ui.crateSub.textContent = reason;
+      if (ui.crateResult) {
+        ui.crateResult.className = 'crate-result';
+        ui.crateResult.textContent = '✨ ROLLING PAST GALAXY PUMPKIN...';
+      }
+      if (ui.cratePanel) ui.cratePanel.classList.remove('jackpot-hit');
+      ui.crateOverlay.classList.remove('hidden');
+    }
+
+    SFX.click();
+    hapticMedium();
+    return true;
+  }
+
+  function awardCrateWinner(seedId) {
+    const seed = SEED_MAP[seedId] || SEEDS[3];
+    const c = state.crate;
+
+    SFX.jackpot();
+    hapticSuccess();
+    state.shake = Math.max(state.shake, seedId === 'galaxy' ? 11 : 6.5);
+    state.screenFlash = Math.max(state.screenFlash, 0.36);
+    state.screenFlashColor = seed.color;
+
+    const plotOrder = [4, 3, 5, 1, 7, 0, 2, 6, 8];
+    let emptyIdx = -1;
+    for (let i = 0; i < plotOrder.length; i++) {
+      const p = state.plots[plotOrder[i]];
+      if (p && !p.seedId && p.wiltedTimer <= 0) {
+        emptyIdx = plotOrder[i];
+        break;
+      }
+    }
+
+    if (emptyIdx >= 0) {
+      plantPlot(emptyIdx, seedId, true);
+      const p = state.plots[emptyIdx];
+      p.popAnim = 0.7;
+      p.flashAnim = 0.75;
+      p.flashColor = '#fde047';
+      spawnShockwave(p.cx, p.cy, 138, seed.color, 7);
+      spawnShockwave(p.cx, p.cy, 84, '#ffffff', 5);
+      spawnParticles(p.cx, p.cy, seed.color, 26, 290, 160);
+      spawnFloatingText(p.cx, p.cy - 54, `🎁 FREE ${seed.name.toUpperCase()}!`, '#fde047', 1.24);
+      c.rewardSummary = `🎉 WON ${seed.icon} ${seed.name.toUpperCase()} — AUTO-PLANTED FREE!`;
+    } else {
+      state.freeSeeds[seedId] = (state.freeSeeds[seedId] || 0) + 1;
+      state.selectedSeedId = seedId;
+      state.spotlightSeedId = seedId;
+      state.spotlightTimer = 8.0;
+      state.shopDirty = true;
+      c.rewardSummary = `🎉 WON +1 FREE ${seed.icon} ${seed.name.toUpperCase()} IN SHOP!`;
+      showToast(`🎁 +1 FREE ${seed.icon} ${seed.name.toUpperCase()} READY TO PLANT!`, 'jackpot', 2.8);
+    }
+
+    pushServerTicker(`🎁 [SERVER] YOU pulled a ${seed.icon} ${seed.name.toUpperCase()} from a Mystery Crate!`, true);
+
+    if (ui && ui.crateTrack) {
+      const winEl = ui.crateTrack.children[c.winIdx];
+      if (winEl) winEl.classList.add('winner-locked');
+      if (ui.cratePanel) ui.cratePanel.classList.add('jackpot-hit');
+      if (ui.crateResult) {
+        ui.crateResult.className = 'crate-result won';
+        ui.crateResult.textContent = c.rewardSummary;
+      }
+    }
+    markSaveDirty(true);
+  }
+
+  function closeMysteryCrate() {
+    const c = state.crate;
+    c.active = false;
+    c.phase = 'idle';
+    if (ui && ui.crateOverlay) {
+      ui.crateOverlay.classList.add('hidden');
+    }
+    if (state.crateQueue.length > 0) {
+      const next = state.crateQueue.shift();
+      startMysteryCrate(next.reason, next.forcedWinnerId);
+    }
+  }
+
+  function updateMysteryCrate(dt) {
+    const c = state.crate;
+    if (!c.active) return;
+    c.elapsed += dt;
+    if (c.phase === 'spinning') {
+      const u = clamp(c.elapsed / c.spinDur, 0, 1);
+      const eased = 1 - Math.pow(1 - u, 3.8);
+      c.offsetPx = lerp(c.startPx, c.targetPx, eased);
+      const curIdx = Math.floor((316 - c.offsetPx) / 130);
+      if (curIdx !== c.lastTickIdx) {
+        c.lastTickIdx = curIdx;
+        SFX.crateTick(u);
+        if (u > 0.62) hapticLight();
+      }
+      if (ui && ui.crateTrack) {
+        ui.crateTrack.style.transform = `translate3d(${c.offsetPx.toFixed(1)}px, 0, 0)`;
+      }
+      if (u >= 1) {
+        c.phase = 'reveal';
+        c.elapsed = 0;
+        awardCrateWinner(c.winnerId);
+      }
+    } else if (c.phase === 'reveal') {
+      if (c.elapsed >= c.holdDur) {
+        closeMysteryCrate();
+      }
+    }
+  }
+
   function spawnLightningBolt(x1, y1, x2, y2, color) {
     const pts = [{ x: x1, y: y1 }];
     const segs = 7;
@@ -781,21 +1285,29 @@
   }
 
   // ===== CORE GAMEPLAY ACTIONS =====
-  function plantPlot(idx, forcedSeedId = null) {
+  function plantPlot(idx, forcedSeedId = null, isCrateAutoPlant = false) {
     const plot = state.plots[idx];
     if (!plot || plot.seedId || plot.wiltedTimer > 0) return false;
 
     const seedId = forcedSeedId || resolvePlantableSeedId();
     const seed = SEED_MAP[seedId];
     if (!seed) return false;
-    if (!isSeedInStock(seedId)) return false;
 
-    const cost = getSeedEffectiveCost(seedId);
-    if (state.cash < cost) return false;
-
-    state.cash -= cost;
-    if (seed.stockMode !== 'infinite') {
-      state.seedStock[seedId] = Math.max(0, (state.seedStock[seedId] || 0) - 1);
+    const usingFreeCredit = !isCrateAutoPlant && (state.freeSeeds[seedId] || 0) > 0;
+    let cost = 0;
+    if (!isCrateAutoPlant && !usingFreeCredit) {
+      if (!isSeedInStock(seedId)) return false;
+      cost = getSeedEffectiveCost(seedId);
+      if (state.cash < cost) return false;
+      state.cash -= cost;
+      if (seed.stockMode !== 'infinite') {
+        state.seedStock[seedId] = Math.max(0, (state.seedStock[seedId] || 0) - 1);
+      }
+    } else if (usingFreeCredit) {
+      state.freeSeeds[seedId] = Math.max(0, (state.freeSeeds[seedId] || 0) - 1);
+      if (state.spotlightSeedId === seedId && state.freeSeeds[seedId] === 0) {
+        state.spotlightSeedId = null;
+      }
     }
 
     plot.seedId = seedId;
@@ -816,10 +1328,14 @@
     spawnParticles(plot.cx, plot.cy + 14, '#a16207', 8, 120, 360);
     spawnParticles(plot.cx, plot.cy, '#4ade80', 6, 110, 180);
 
-    if (cost === 0 && seedId === 'carrot') {
-      spawnFloatingText(plot.cx, plot.cy - 26, '🌱 FREE CARROT!', '#6ee7b7', 0.95);
-    } else {
-      spawnFloatingText(plot.cx, plot.cy - 24, `${seed.icon} -${formatMoney(cost)}`, '#fef08a', 0.9);
+    if (!isCrateAutoPlant) {
+      if (usingFreeCredit) {
+        spawnFloatingText(plot.cx, plot.cy - 26, `🎁 FREE ${seed.icon}!`, '#fde047', 1.02);
+      } else if (cost === 0 && seedId === 'carrot') {
+        spawnFloatingText(plot.cx, plot.cy - 26, '🌱 FREE CARROT!', '#6ee7b7', 0.95);
+      } else {
+        spawnFloatingText(plot.cx, plot.cy - 24, `${seed.icon} -${formatMoney(cost)}`, '#fef08a', 0.9);
+      }
     }
 
     state.shopDirty = true;
@@ -848,8 +1364,8 @@
 
     plot.mutations.push(mutationId);
     const mut = MUTATIONS[mutationId];
-    plot.popAnim = 0.55;
-    plot.flashAnim = 0.55;
+    plot.popAnim = 0.6;
+    plot.flashAnim = 0.6;
     plot.flashColor = mut.color;
 
     SFX.mutate();
@@ -859,13 +1375,14 @@
       hapticMedium();
     }
 
-    state.shake = Math.max(state.shake, mutationId === 'celestial' ? 11 : 6.5);
-    state.screenFlash = Math.max(state.screenFlash, 0.38);
+    state.shake = Math.max(state.shake, mutationId === 'celestial' ? 12 : 7.5);
+    state.screenFlash = Math.max(state.screenFlash, 0.42);
     state.screenFlashColor = mut.color;
 
-    spawnShockwave(plot.cx, plot.cy, 118, mut.color, 7);
-    spawnParticles(plot.cx, plot.cy, mut.color, 20, 260, 120);
-    spawnFloatingText(plot.cx, plot.cy - 52, `${mut.icon} ${mut.label} ×${mut.mult}!`, mut.color, 1.2);
+    spawnShockwave(plot.cx, plot.cy, 128, mut.color, 7);
+    spawnShockwave(plot.cx, plot.cy, 76, '#ffffff', 5);
+    spawnParticles(plot.cx, plot.cy, mut.color, 24, 280, 120);
+    spawnFloatingText(plot.cx, plot.cy - 54, `${mut.icon} ${mut.label} ×${mut.mult}!!`, mut.color, 1.38);
 
     markSaveDirty(false);
     return true;
@@ -899,14 +1416,20 @@
     } else {
       SFX.swat();
       hapticMedium();
-      state.shake = Math.max(state.shake, 5);
-      spawnFloatingText(plot.cx, plot.cy - 46, bounty > 0 ? `💥 SWATTED! +${formatMoney(bounty)}` : '💥 SWATTED!', '#4ade80', 1.15);
+      state.shake = Math.max(state.shake, 5.5);
+      spawnFloatingText(plot.cx, plot.cy - 46, bounty > 0 ? `💥 SWATTED! +${formatMoney(bounty)}` : '💥 SWATTED!', '#4ade80', 1.18);
     }
 
     const splatColor = pest.type === 'frost' ? '#38bdf8' : '#a3e635';
     spawnShockwave(plot.cx, plot.cy, 88, splatColor, 5);
     spawnParticles(plot.cx, plot.cy, splatColor, 18, 240, 200);
-    if (bounty > 0) spawnCoinBurst(plot.cx, plot.cy - 10, 6);
+    if (bounty > 0) {
+      spawnCoinBurst(plot.cx, plot.cy - 10, 5);
+      spawnFlyingCoins(plot.cx, plot.cy - 10, bounty, 5);
+    }
+
+    addStormCharge(byTesla ? 8 : 18);
+    advanceQuest('swat', 1);
 
     state.shopDirty = true;
     state.upgDirty = true;
@@ -950,8 +1473,14 @@
     }
     if (plot.swatLockTimer > 0) return 0;
 
+    if (state.harvestComboTimer > 0) state.harvestCombo++;
+    else state.harvestCombo = 1;
+    state.harvestComboTimer = 4.5;
+    state.comboPop = 1.0;
+
     const seed = SEED_MAP[plot.seedId];
-    const value = getPlotValue(plot);
+    const comboMult = getComboMultiplier(state.harvestCombo);
+    const value = Math.max(1, Math.round(getPlotValue(plot) * comboMult));
     const snapshot = {
       seedId: plot.seedId,
       weight: plot.weight,
@@ -963,13 +1492,13 @@
     state.totalHarvested++;
     state.hasHarvestedOnce = true;
 
-    if (state.harvestComboTimer > 0) state.harvestCombo++;
-    else state.harvestCombo = 1;
-    state.harvestComboTimer = 1.6;
-
     const isMutated = snapshot.mutations.length > 0;
-    const isMega = value >= 500 || isMutated;
+    const isGiant = snapshot.weight >= 1.8;
+    const isTitanic = snapshot.weight >= 2.3;
+    const isMega = value >= 500 || isMutated || isGiant;
     const isCelestial = snapshot.mutations.includes('celestial') || value >= 25000;
+    const topMut = isMutated ? MUTATIONS[snapshot.mutations[snapshot.mutations.length - 1]] : null;
+    const ringColor = topMut ? topMut.color : (isGiant ? '#fde047' : '#6ee7b7');
 
     plot.seedId = null;
     plot.growProgress = 0;
@@ -980,30 +1509,47 @@
     plot.overripeTimer = 0;
     plot.pest = null;
     plot.bountyCount = 0;
-    plot.popAnim = 0.4;
-    plot.flashAnim = 0.45;
+    plot.popAnim = 0.45;
+    plot.flashAnim = 0.5;
     plot.flashColor = isMega ? '#fde047' : '#6ee7b7';
 
     SFX.slash();
-    SFX.coin(state.time);
+    SFX.comboCoin(state.harvestCombo - 1);
+    if (isMutated || isGiant) {
+      state.hitStopTimer = 0.055;
+      state.camZoom = 1.07;
+      state.camFocusX = lerp(360, plot.cx, 0.45);
+      state.camFocusY = lerp(576, plot.cy, 0.45);
+    }
+
     if (isMega) {
       SFX.jackpot();
       hapticSuccess();
-      state.shake = Math.max(state.shake, isCelestial ? 11 : 6);
-      state.screenFlash = Math.max(state.screenFlash, isCelestial ? 0.35 : 0.18);
-      state.screenFlashColor = isCelestial ? '#e879f9' : '#fde047';
+      state.shake = Math.max(state.shake, isCelestial ? 12 : 7);
+      state.screenFlash = Math.max(state.screenFlash, isCelestial ? 0.38 : 0.22);
+      state.screenFlashColor = isCelestial ? '#e879f9' : ringColor;
     } else {
       hapticLight();
     }
 
-    spawnCoinBurst(plot.cx, plot.cy - 14, isCelestial ? 26 : (isMega ? 16 : 9));
-    spawnParticles(plot.cx, plot.cy, seed ? seed.color : '#fde047', isMega ? 22 : 12, isMega ? 280 : 180, 220);
-    spawnShockwave(plot.cx, plot.cy, isMega ? 124 : 74, isMega ? '#fde047' : '#6ee7b7', isMega ? 6 : 4);
-    spawnFloatingText(plot.cx, plot.cy - 42, `+${formatMoney(value)}!`, isMega ? '#fde047' : '#a7f3d0', isMega ? 1.32 : 1.05);
+    spawnCoinBurst(plot.cx, plot.cy - 14, isCelestial ? 22 : (isMega ? 14 : 7));
+    spawnFlyingCoins(plot.cx, plot.cy - 14, value, isCelestial ? 14 : (isMega ? 10 : 6));
+    spawnParticles(plot.cx, plot.cy, seed ? seed.color : '#fde047', isMega ? 24 : 12, isMega ? 290 : 180, 220);
+    spawnShockwave(plot.cx, plot.cy, isMega ? 136 : 78, ringColor, isMega ? 7 : 4);
+    if (isMutated || isGiant) {
+      spawnShockwave(plot.cx, plot.cy, 86, '#ffffff', 5);
+    }
 
-    if (ui && ui.cashPill) {
-      ui.cashPill.classList.add('bump');
-      setTimeout(() => { if (ui && ui.cashPill) ui.cashPill.classList.remove('bump'); }, 120);
+    const comboTag = state.harvestCombo >= 2 ? ` · ${state.harvestCombo}x!` : '!';
+    spawnFloatingText(plot.cx, plot.cy - 42, `+${formatMoney(value)}${comboTag}`, isMega ? '#fde047' : '#a7f3d0', isMega ? 1.35 : 1.08);
+    if (isTitanic) {
+      spawnFloatingText(plot.cx, plot.cy - 78, `⚖️ ${snapshot.weight.toFixed(1)}x TITANIC!!`, '#fef08a', 1.32);
+    } else if (isGiant) {
+      spawnFloatingText(plot.cx, plot.cy - 74, `⚖️ ${snapshot.weight.toFixed(1)}x GIANT!!`, '#fde047', 1.18);
+    }
+
+    if (state.harvestCombo === 5) {
+      showToast('🌟 x5 HARVEST FRENZY! 2.0x VALUE BOOST!', 'jackpot', 2.4);
     }
 
     let beatRecord = false;
@@ -1021,6 +1567,25 @@
       showToast(`${label} ${formatMoney(value)}!`, 'jackpot', 3.6, snapshot);
     } else if (beatRecord && value >= 1000) {
       showToast(`🏆 NEW RECORD CROP! ${formatMoney(value)}!`, 'jackpot', 3.2, snapshot);
+    }
+
+    if (isMutated || isGiant || value >= 300 || state.harvestCombo >= 5) {
+      const prefix = topMut ? topMut.label + ' ' : (isTitanic ? `${snapshot.weight.toFixed(1)}x TITANIC ` : (isGiant ? `${snapshot.weight.toFixed(1)}x GIANT ` : ''));
+      const leadIco = topMut ? topMut.icon : (isGiant ? '⚖️' : '🔥');
+      pushServerTicker(`${leadIco} [SERVER] YOU harvested a ${prefix}${seed ? seed.name : 'Crop'} (${formatMoney(value)})!`, true);
+    }
+
+    addStormCharge(isMutated || isGiant ? 22 : 14);
+
+    let questCrate = false;
+    if (advanceQuest('harvest', 1)) questCrate = true;
+    if (isMutated && advanceQuest('mutated_harvest', 1)) questCrate = true;
+    if (advanceQuest('combo', state.harvestCombo)) questCrate = true;
+    if (advanceQuest('single_value', value)) questCrate = true;
+
+    const goldenDropChance = snapshot.mutations.includes('gold') ? 0.16 : 0.10;
+    if (!questCrate && state.totalHarvested >= 4 && Math.random() < goldenDropChance) {
+      queueMysteryCrate('✨ GOLDEN HARVEST CRATE DROP!');
     }
 
     state.shopDirty = true;
@@ -1067,7 +1632,7 @@
   }
 
   // ===== WEATHER & BLIGHT SYSTEMS =====
-  function triggerWeather(weatherId) {
+  function triggerWeather(weatherId, fromMegaStorm = false) {
     const cfg = getCfg();
     const cycle = Math.max(10, cfg.weatherCycleSec);
     const prevWasStorm = state.weatherId !== 'sunny';
@@ -1089,18 +1654,26 @@
     }
 
     state.weatherId = weatherId;
+    state.lastAnticipationSec = 0;
     const isStorm = weatherId !== 'sunny';
     const dur = isStorm ? Math.max(6, cycle * 0.52) : Math.max(5, cycle * 0.48);
     state.weatherDuration = dur;
     state.weatherTimer = dur;
-    state.stormStrikeTimer = isStorm ? 0.9 : 99;
+    state.stormStrikeTimer = isStorm ? 2.2 : 99;
 
     const w = WEATHERS[weatherId] || WEATHERS.sunny;
     if (isStorm) {
-      hapticMedium();
-      state.screenFlash = Math.max(state.screenFlash, 0.25);
+      SFX.thunderCrack();
+      hapticHeavy();
+      state.shake = Math.max(state.shake, fromMegaStorm ? 11 : 8.5);
+      state.screenFlash = Math.max(state.screenFlash, 0.54);
       state.screenFlashColor = w.accent;
-      showToast(`${w.icon} ${w.name}! ${w.bonusText}`, 'storm', 2.8);
+      showToast(`${fromMegaStorm ? '⚡ MEGA ' : ''}${w.icon} ${w.name}! ${w.bonusText}`, 'storm', 2.9);
+
+      const strikeCount = (fromMegaStorm || weatherId === 'meteor') ? 3 : 2;
+      for (let k = 0; k < strikeCount; k++) {
+        state.pendingStrikes.push({ delay: 0.14 + k * 0.42 });
+      }
     } else {
       showToast('☀️ SUNNY BLOOM! 1.35x FAST GROWTH!', 'mythic', 2.0);
     }
@@ -1213,6 +1786,32 @@
     const cfg = getCfg();
     state.time += dt;
 
+    updateMysteryCrate(dt);
+
+    if (state.cashPillPunch > 0) {
+      state.cashPillPunch = Math.max(0, state.cashPillPunch - dt);
+      if (state.cashPillPunch === 0 && ui && ui.cashPill) {
+        ui.cashPill.classList.remove('bump');
+      }
+    }
+    if (state.questFlashTimer > 0) state.questFlashTimer = Math.max(0, state.questFlashTimer - dt);
+    if (state.spotlightTimer > 0) {
+      state.spotlightTimer = Math.max(0, state.spotlightTimer - dt);
+      if (state.spotlightTimer === 0) {
+        state.spotlightSeedId = null;
+        state.shopDirty = true;
+      }
+    }
+
+    if (state.hitStopTimer > 0) {
+      state.hitStopTimer = Math.max(0, state.hitStopTimer - dt);
+      return;
+    }
+
+    state.camZoom = lerp(state.camZoom, 1.0, Math.min(1, dt * 11));
+    if (Math.abs(state.camZoom - 1.0) < 0.001) state.camZoom = 1.0;
+    if (state.comboPop > 0) state.comboPop = Math.max(0, state.comboPop - dt * 5.2);
+
     if (state.harvestComboTimer > 0) {
       state.harvestComboTimer = Math.max(0, state.harvestComboTimer - dt);
       if (state.harvestComboTimer === 0) state.harvestCombo = 0;
@@ -1230,15 +1829,43 @@
       state.meadowRgbBot[c] = lerp(state.meadowRgbBot[c], wDef.meadowBot[c], blend);
     }
 
-    // Weather cycle
+    // Weather cycle & final 3-second anticipation
     state.weatherTimer -= dt;
+    if (state.weatherId === 'sunny' && state.weatherTimer > 0 && state.weatherTimer <= 3.0) {
+      const secLeft = Math.ceil(state.weatherTimer);
+      if (secLeft >= 1 && secLeft <= 3 && secLeft !== state.lastAnticipationSec) {
+        state.lastAnticipationSec = secLeft;
+        SFX.stormAnticipation(secLeft);
+        hapticLight();
+      }
+      const windIntensity = 1 + (3.0 - state.weatherTimer) * 0.6;
+      for (let i = 0; i < state.windStreaks.length; i++) {
+        const ws = state.windStreaks[i];
+        ws.x -= ws.speed * windIntensity * dt;
+        ws.y += ws.speed * 0.14 * dt;
+        if (ws.x + ws.len < -20 || ws.y > 870) {
+          ws.x = CANVAS_W + randRange(10, 140);
+          ws.y = randRange(100, 810);
+        }
+      }
+    }
+
     if (state.weatherTimer <= 0) {
       if (state.weatherId === 'sunny') {
         const nextStorm = STORM_ORDER[state.nextStormIdx % STORM_ORDER.length];
         state.nextStormIdx = (state.nextStormIdx + 1) % STORM_ORDER.length;
-        triggerWeather(nextStorm);
+        triggerWeather(nextStorm, false);
       } else {
-        triggerWeather('sunny');
+        triggerWeather('sunny', false);
+      }
+    }
+
+    // Staggered storm opening beams
+    for (let i = state.pendingStrikes.length - 1; i >= 0; i--) {
+      state.pendingStrikes[i].delay -= dt;
+      if (state.pendingStrikes[i].delay <= 0) {
+        state.pendingStrikes.splice(i, 1);
+        triggerStormStrike();
       }
     }
 
@@ -1249,6 +1876,13 @@
         triggerStormStrike();
         state.stormStrikeTimer = randRange(2.1, 2.9);
       }
+    }
+
+    // Live [SERVER] flex ticker rotation
+    state.tickerTimer -= dt;
+    if (state.tickerTimer <= 0) {
+      state.tickerIdx = (state.tickerIdx + 1) % SERVER_FLEX_FEED.length;
+      pushServerTicker(SERVER_FLEX_FEED[state.tickerIdx], false);
     }
 
     if (state.postStormSurgeTimer > 0) {
@@ -1419,6 +2053,44 @@
     for (let i = state.meteors.length - 1; i >= 0; i--) {
       state.meteors[i].life -= dt;
       if (state.meteors[i].life <= 0) state.meteors.splice(i, 1);
+    }
+
+    // Physical flying coins arching to top-left $CASH pill
+    let pendingAirCash = 0;
+    for (let i = state.flyingCoins.length - 1; i >= 0; i--) {
+      const fc = state.flyingCoins[i];
+      if (fc.delay > 0) {
+        fc.delay -= dt;
+        pendingAirCash += fc.amount;
+        continue;
+      }
+      fc.t += dt / fc.dur;
+      if (fc.t >= 1) {
+        state.displayCash = Math.min(state.cash, state.displayCash + fc.amount);
+        triggerCashPillPunch();
+        SFX.coinArrive(state.time);
+        spawnParticles(fc.tx, fc.ty, '#fde047', 3, 95, 120);
+        state.flyingCoins.splice(i, 1);
+        continue;
+      }
+      const u = fc.t * fc.t * (3 - 2 * fc.t);
+      const inv = 1 - u;
+      fc.x = inv * inv * fc.x0 + 2 * inv * u * fc.cx + u * u * fc.tx;
+      fc.y = inv * inv * fc.y0 + 2 * inv * u * fc.cy + u * u * fc.ty;
+      pendingAirCash += fc.amount;
+    }
+
+    // Smooth rolling displayCash convergence
+    const rollTarget = Math.max(0, state.cash - pendingAirCash);
+    if (state.displayCash > state.cash) {
+      state.displayCash = lerp(state.displayCash, state.cash, Math.min(1, dt * 22));
+      if (Math.abs(state.displayCash - state.cash) < 1) state.displayCash = state.cash;
+    } else if (state.displayCash < rollTarget) {
+      state.displayCash = lerp(state.displayCash, rollTarget, Math.min(1, dt * 14));
+      if (Math.abs(rollTarget - state.displayCash) < 1) state.displayCash = rollTarget;
+    }
+    if (state.flyingCoins.length === 0 && Math.abs(state.cash - state.displayCash) < 1.5) {
+      state.displayCash = state.cash;
     }
 
     state.shake *= Math.pow(0.002, dt);
@@ -2324,6 +2996,46 @@
       g.fill();
     }
 
+    // Dramatic 3-second storm anticipation wind & darkening clouds
+    if (state.weatherId === 'sunny' && state.weatherTimer > 0 && state.weatherTimer <= 3.0) {
+      const intensity = clamp((3.0 - state.weatherTimer) / 3.0, 0.1, 1);
+      const upcoming = WEATHERS[STORM_ORDER[state.nextStormIdx % STORM_ORDER.length]];
+      g.save();
+      const darkGrad = g.createLinearGradient(0, 120, 0, 440);
+      darkGrad.addColorStop(0, `rgba(10, 16, 36, ${0.46 * intensity})`);
+      darkGrad.addColorStop(1, 'rgba(10, 16, 36, 0)');
+      g.fillStyle = darkGrad;
+      g.fillRect(0, 120, CANVAS_W, 320);
+
+      g.lineWidth = 2.4;
+      g.lineCap = 'round';
+      for (let i = 0; i < state.windStreaks.length; i++) {
+        const ws = state.windStreaks[i];
+        g.strokeStyle = `rgba(224, 242, 254, ${ws.alpha * (0.4 + 0.6 * intensity)})`;
+        g.beginPath();
+        g.moveTo(ws.x, ws.y);
+        g.lineTo(ws.x + ws.len, ws.y - ws.len * 0.14);
+        g.stroke();
+      }
+
+      const secLeft = Math.max(1, Math.ceil(state.weatherTimer));
+      const pulse = 1 + (state.weatherTimer % 1) * 0.14;
+      g.translate(360, 244);
+      g.scale(pulse, pulse);
+      g.fillStyle = 'rgba(12, 18, 36, 0.88)';
+      drawRoundedRect(g, -172, -20, 344, 40, 20);
+      g.fill();
+      g.strokeStyle = upcoming ? upcoming.accent : '#38bdf8';
+      g.lineWidth = 2.5;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.font = '900 17px Inter, system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(`${upcoming ? upcoming.icon : '⚡'} INCOMING ${secLeft}..`, 0, 1);
+      g.restore();
+    }
+
     // Rain / Rainbow Rain streaks
     if (state.weatherId === 'thunder' || state.weatherId === 'rainbow') {
       g.save();
@@ -2474,6 +3186,76 @@
       g.restore();
     }
 
+    // Physical flying coins arching directly to top-left $CASH pill
+    for (let i = 0; i < state.flyingCoins.length; i++) {
+      const fc = state.flyingCoins[i];
+      if (fc.delay > 0) continue;
+      g.save();
+      const spin = 0.45 + 0.55 * Math.abs(Math.sin(state.time * 22 + fc.phase));
+      const glow = g.createRadialGradient(fc.x, fc.y, 1, fc.x, fc.y, fc.size * 2.1);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+      glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(fc.x, fc.y, fc.size * 2.1, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#facc15';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.ellipse(fc.x, fc.y, fc.size, fc.size * spin, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+
+    // Harvest Chain Combo HUD badge
+    if (state.harvestCombo >= 2 && state.harvestComboTimer > 0) {
+      const isFrenzy = state.harvestCombo >= 5;
+      const mult = getComboMultiplier(state.harvestCombo);
+      const pop = 1 + state.comboPop * 0.24;
+      const label = isFrenzy
+        ? `🌟 x${state.harvestCombo} HARVEST FRENZY! (${mult.toFixed(1)}x)`
+        : `🔥 x${state.harvestCombo} COMBO! (${mult.toFixed(2).replace(/0$/, '')}x)`;
+      const bw = isFrenzy ? 344 : 254;
+      const bh = 38;
+      g.save();
+      g.translate(360, 276);
+      g.scale(pop, pop);
+      const bgGrad = g.createLinearGradient(-bw * 0.5, 0, bw * 0.5, 0);
+      if (isFrenzy) {
+        bgGrad.addColorStop(0, 'rgba(234, 88, 12, 0.94)');
+        bgGrad.addColorStop(0.5, 'rgba(219, 39, 119, 0.96)');
+        bgGrad.addColorStop(1, 'rgba(124, 58, 237, 0.94)');
+      } else {
+        bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.92)');
+        bgGrad.addColorStop(1, 'rgba(30, 41, 59, 0.94)');
+      }
+      g.fillStyle = bgGrad;
+      drawRoundedRect(g, -bw * 0.5, -bh * 0.5, bw, bh, 19);
+      g.fill();
+      g.strokeStyle = isFrenzy ? '#fef08a' : '#fbbf24';
+      g.lineWidth = 2.5;
+      g.stroke();
+
+      g.fillStyle = isFrenzy ? '#ffffff' : '#fef08a';
+      g.font = '900 15px Inter, system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(label, 0, -2);
+
+      const barW = bw - 32;
+      const frac = clamp(state.harvestComboTimer / 4.5, 0, 1);
+      g.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      drawRoundedRect(g, -barW * 0.5, 10, barW, 4, 2);
+      g.fill();
+      g.fillStyle = isFrenzy ? '#fef08a' : '#34d399';
+      drawRoundedRect(g, -barW * 0.5, 10, Math.max(4, barW * frac), 4, 2);
+      g.fill();
+      g.restore();
+    }
+
     // Screen flash
     if (state.screenFlash > 0) {
       g.save();
@@ -2488,6 +3270,12 @@
     if (!ctx) return;
     ctx.save();
     ctx.scale(dpr, dpr);
+
+    if (state.camZoom > 1.001) {
+      ctx.translate(state.camFocusX, state.camFocusY);
+      ctx.scale(state.camZoom, state.camZoom);
+      ctx.translate(-state.camFocusX, -state.camFocusY);
+    }
 
     if (state.shake > 0.2) {
       ctx.translate(randRange(-state.shake, state.shake), randRange(-state.shake, state.shake));
@@ -2673,6 +3461,28 @@
     ui.closeShareBtn.addEventListener('click', closeShare);
     ui.closeShareDoneBtn.addEventListener('click', closeShare);
 
+    if (ui.stormChargeBtn) {
+      ui.stormChargeBtn.addEventListener('click', () => {
+        SFX.unlock();
+        if (state.stormCharge >= 100) {
+          triggerMegaStorm();
+        } else {
+          SFX.click();
+          hapticLight();
+          showToast(`⚡ STORM CHARGE ${Math.floor(state.stormCharge)}% — HARVEST & SWAT TO FILL!`, 'storm', 1.8);
+        }
+      });
+    }
+
+    if (ui.crateOverlay) {
+      ui.crateOverlay.addEventListener('click', () => {
+        if (state.crate.active && state.crate.phase === 'reveal') {
+          SFX.click();
+          closeMysteryCrate();
+        }
+      });
+    }
+
     document.addEventListener('visibilitychange', () => {
       syncBgmPlayback();
       if (document.hidden) saveCloudState();
@@ -2709,23 +3519,29 @@
     ui.seedGrid.innerHTML = '';
     for (let i = 0; i < SEEDS.length; i++) {
       const s = SEEDS[i];
+      const freeCount = state.freeSeeds[s.id] || 0;
       const stock = s.stockMode === 'infinite' ? 999 : (state.seedStock[s.id] || 0);
-      const soldOut = stock <= 0;
+      const soldOut = freeCount <= 0 && stock <= 0;
       const effCost = getSeedEffectiveCost(s.id);
       const canAfford = !soldOut && state.cash >= effCost;
       const isSelected = state.selectedSeedId === s.id;
       const isMythicLive = s.tier === 'mythic' && !soldOut;
+      const isSpotlight = freeCount > 0 || state.spotlightSeedId === s.id;
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'seed-card' +
         (isSelected ? ' selected' : '') +
         (isMythicLive ? ' mythic-live' : '') +
+        (isSpotlight ? ' free-spotlight' : '') +
         (soldOut ? ' sold-out' : (!canAfford ? ' unaffordable' : ''));
 
       let stockLabel = '∞';
       let stockClass = 'seed-stock';
-      if (s.stockMode !== 'infinite') {
+      if (freeCount > 0) {
+        stockLabel = `🎁 FREE x${freeCount}`;
+        stockClass = 'seed-stock free-tag';
+      } else if (s.stockMode !== 'infinite') {
         if (soldOut) {
           stockLabel = 'SOLD OUT';
           stockClass = 'seed-stock out';
@@ -2783,10 +3599,13 @@
   function updateHudDOM(activePestCount) {
     if (!ui) return;
 
-    const cashStr = formatMoney(state.cash);
+    const cashStr = formatMoney(state.displayCash);
     if (cashStr !== state.lastCashStr) {
       state.lastCashStr = cashStr;
       ui.cashVal.textContent = cashStr;
+    }
+    if (state.lastAuthCash !== Math.floor(state.cash)) {
+      state.lastAuthCash = Math.floor(state.cash);
       state.shopDirty = true;
       state.upgDirty = true;
     }
@@ -2806,7 +3625,11 @@
     const secsLeft = Math.max(1, Math.ceil(state.weatherTimer));
     if (state.weatherId === 'sunny') {
       const upcoming = WEATHERS[STORM_ORDER[state.nextStormIdx % STORM_ORDER.length]];
-      ui.weatherNext.textContent = `${upcoming.icon} ${upcoming.name} IN ${secsLeft}s!`;
+      if (state.weatherTimer <= 3.0) {
+        ui.weatherNext.textContent = `${upcoming.icon} INCOMING ${secsLeft}..`;
+      } else {
+        ui.weatherNext.textContent = `${upcoming.icon} ${upcoming.name} IN ${secsLeft}s!`;
+      }
       ui.weatherNext.classList.toggle('urgent', secsLeft <= 5);
     } else {
       ui.weatherNext.textContent = `ACTIVE · ${secsLeft}s LEFT`;
@@ -2815,6 +3638,41 @@
 
     const pct = clamp((1 - state.weatherTimer / Math.max(1, state.weatherDuration)) * 100, 3, 100);
     ui.weatherFill.style.width = `${pct.toFixed(1)}%`;
+
+    // Micro-Quest Bar
+    if (ui.questBar) {
+      const q = getActiveQuest();
+      ui.questBar.classList.toggle('complete', state.questFlashTimer > 0);
+      ui.questText.textContent = q.text;
+      const curProg = Math.min(q.target, state.questProgress);
+      ui.questProg.textContent = q.type === 'single_value'
+        ? `${formatMoney(curProg)}/${formatMoney(q.target)}`
+        : (q.type === 'combo' ? `${curProg}x/${q.target}x` : `${curProg}/${q.target}`);
+      ui.questReward.textContent = q.rewardLabel;
+      const qPct = clamp((curProg / Math.max(1, q.target)) * 100, 0, 100);
+      ui.questFill.style.width = `${qPct.toFixed(1)}%`;
+    }
+
+    // Live [SERVER] Flex Ticker
+    if (state.tickerDirty && ui.serverTicker && ui.tickerText) {
+      state.tickerDirty = false;
+      ui.serverTicker.classList.toggle('you-flex', state.tickerIsYou);
+      ui.tickerText.textContent = state.tickerText;
+      ui.tickerText.classList.remove('flash-in');
+      void ui.tickerText.offsetWidth;
+      ui.tickerText.classList.add('flash-in');
+    }
+
+    // Storm Charge Bar / Mega Storm Trigger Button
+    if (ui.stormChargeBtn && ui.stormChargeFill && ui.stormChargeText) {
+      const charge = Math.floor(clamp(state.stormCharge, 0, 100));
+      const ready = charge >= 100;
+      ui.stormChargeBtn.classList.toggle('ready', ready);
+      ui.stormChargeFill.style.width = `${charge}%`;
+      ui.stormChargeText.textContent = ready
+        ? '⚡ TRIGGER MEGA STORM! (RAINBOW / METEOR)'
+        : `⚡ STORM CHARGE ${charge}% · HARVEST & SWAT TO FILL`;
+    }
 
     const restockSecs = Math.max(1, Math.ceil(state.shopRestockTimer));
     ui.restockPill.textContent = `🔄 RESTOCK ${restockSecs}s`;
@@ -2862,6 +3720,10 @@
         },
         selectedSeedId: state.selectedSeedId,
         seedStock: Object.assign({}, state.seedStock),
+        freeSeeds: Object.assign({}, state.freeSeeds),
+        questIndex: state.questIndex,
+        questProgress: state.questProgress,
+        stormCharge: Math.floor(state.stormCharge),
         plots: state.plots.map(p => p.seedId ? {
           seedId: p.seedId,
           plantedAt: p.plantedAt,
@@ -2943,7 +3805,19 @@
       if (!d || typeof d.cash !== 'number') return;
 
       state.cash = Math.max(0, Math.floor(d.cash));
+      state.displayCash = state.cash;
       if (typeof d.bestCropValue === 'number') state.bestCropValue = Math.max(0, Math.floor(d.bestCropValue));
+      if (typeof d.questIndex === 'number') state.questIndex = Math.max(0, Math.floor(d.questIndex));
+      if (typeof d.questProgress === 'number') state.questProgress = Math.max(0, Math.floor(d.questProgress));
+      if (typeof d.stormCharge === 'number') state.stormCharge = clamp(Math.floor(d.stormCharge), 0, 100);
+      if (d.freeSeeds && typeof d.freeSeeds === 'object') {
+        for (let i = 0; i < SEEDS.length; i++) {
+          const id = SEEDS[i].id;
+          if (typeof d.freeSeeds[id] === 'number' && d.freeSeeds[id] > 0) {
+            state.freeSeeds[id] = clamp(Math.floor(d.freeSeeds[id]), 0, 20);
+          }
+        }
+      }
       if (d.bestCropInfo && typeof d.bestCropInfo === 'object') state.bestCropInfo = d.bestCropInfo;
       if (typeof d.totalHarvested === 'number') {
         state.totalHarvested = Math.max(0, Math.floor(d.totalHarvested));
@@ -3200,6 +4074,21 @@
       weatherBonus: document.getElementById('weatherBonus'),
       weatherNext: document.getElementById('weatherNext'),
       weatherFill: document.getElementById('weatherFill'),
+      questBar: document.getElementById('questBar'),
+      questText: document.getElementById('questText'),
+      questProg: document.getElementById('questProg'),
+      questReward: document.getElementById('questReward'),
+      questFill: document.getElementById('questFill'),
+      serverTicker: document.getElementById('serverTicker'),
+      tickerText: document.getElementById('tickerText'),
+      stormChargeBtn: document.getElementById('stormChargeBtn'),
+      stormChargeFill: document.getElementById('stormChargeFill'),
+      stormChargeText: document.getElementById('stormChargeText'),
+      crateOverlay: document.getElementById('crateOverlay'),
+      cratePanel: document.getElementById('cratePanel'),
+      crateSub: document.getElementById('crateSub'),
+      crateTrack: document.getElementById('crateTrack'),
+      crateResult: document.getElementById('crateResult'),
       bannerStack: document.getElementById('bannerStack'),
       selectedHint: document.getElementById('selectedHint'),
       restockPill: document.getElementById('restockPill'),
@@ -3338,6 +4227,11 @@
     selectSeed,
     triggerWeather,
     triggerStormStrike,
+    triggerMegaStorm,
+    startMysteryCrate,
+    queueMysteryCrate,
+    getActiveQuest,
+    getComboMultiplier,
     spawnBlightWave,
     applyOfflineProgress,
     getPlotValue,

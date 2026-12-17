@@ -39,7 +39,7 @@ html, body, #app {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 18px 26px;
+  padding: 12px 16px 26px;
 }
 
 .hud-top {
@@ -52,7 +52,7 @@ html, body, #app {
 .hud-left {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 5px;
   align-items: flex-start;
 }
 
@@ -65,8 +65,8 @@ html, body, #app {
 }
 
 .hero-pill {
-  min-width: 232px;
-  padding: 10px 14px 10px;
+  min-width: 222px;
+  padding: 7px 12px 7px;
   border-color: rgba(251, 191, 36, 0.55);
   transition: transform 0.14s ease;
 }
@@ -80,7 +80,7 @@ html, body, #app {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .rank-badge {
@@ -124,7 +124,7 @@ html, body, #app {
 }
 
 .turf-val {
-  font-size: 38px;
+  font-size: 34px;
   line-height: 1;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -141,9 +141,9 @@ html, body, #app {
 }
 
 .shield-bar-track {
-  margin-top: 7px;
+  margin-top: 5px;
   width: 100%;
-  height: 6px;
+  height: 5px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
@@ -157,13 +157,68 @@ html, body, #app {
   transition: width 0.16s ease;
 }
 
+/* Fever Overdrive Gauge Bar */
+.fever-bar-wrap {
+  position: relative;
+  width: 222px;
+  height: 20px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(251, 146, 60, 0.55);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fever-bar-track {
+  position: absolute;
+  inset: 0;
+}
+
+.fever-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f97316 0%, #facc15 65%, #fef08a 100%);
+  transition: width 0.12s ease;
+}
+
+.fever-bar-wrap.active {
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.75);
+  animation: feverBarPulse 0.45s ease-in-out infinite alternate;
+}
+
+.fever-bar-wrap.active .fever-bar-fill {
+  background: linear-gradient(90deg, #f43f5e 0%, #f59e0b 50%, #fef08a 100%);
+}
+
+@keyframes feverBarPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+
+.fever-bar-lbl {
+  position: relative;
+  z-index: 1;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+
 .gold-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 6px 14px;
   border-color: rgba(250, 204, 21, 0.55);
-  transition: transform 0.12s ease;
+  transform-origin: left center;
+  will-change: transform;
 }
 
 .gold-pill.bump {
@@ -312,10 +367,164 @@ html, body, #app {
   color: #fecaca;
 }
 
+/* Top-Center Live Arena Ticker */
+.arena-ticker {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 248px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 5;
+  overflow: hidden;
+}
+
+.arena-ticker.fever {
+  border-color: rgba(250, 204, 21, 0.85);
+  background: rgba(124, 45, 18, 0.82);
+}
+
+.arena-ticker.kill {
+  border-color: rgba(248, 113, 113, 0.75);
+}
+
+.arena-ticker.tick-pop {
+  animation: tickerPop 0.28s ease;
+}
+
+@keyframes tickerPop {
+  0% { transform: translateX(-50%) scale(0.92); opacity: 0.7; }
+  60% { transform: translateX(-50%) scale(1.05); opacity: 1; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+.ticker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  flex-shrink: 0;
+}
+
+.ticker-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Punchy Animated Combo Badge */
+.combo-badge {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 146px;
+  padding: 6px 14px 7px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.94), rgba(234, 88, 12, 0.94));
+  border: 2px solid #fef08a;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.55);
+  text-align: center;
+  z-index: 7;
+  will-change: transform;
+}
+
+.combo-badge.frenzy {
+  background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%);
+  border-color: #ffffff;
+  box-shadow: 0 0 26px rgba(244, 63, 94, 0.85), 0 6px 18px rgba(245, 158, 11, 0.6);
+}
+
+.combo-text {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+.combo-bar-track {
+  margin-top: 4px;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+}
+
+.combo-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: #fef08a;
+}
+
+/* Compact 1-Line Micro-Quest Strip */
+.micro-quest-bar {
+  position: absolute;
+  top: 170px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 444px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(251, 191, 36, 0.58);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.38);
+  backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  z-index: 5;
+  transition: transform 0.16s ease, border-color 0.2s ease;
+}
+
+.micro-quest-bar.cleared {
+  border-color: #4ade80;
+  box-shadow: 0 0 20px rgba(74, 222, 128, 0.75);
+  transform: translateX(-50%) scale(1.07);
+}
+
+.mq-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.22), rgba(250, 204, 21, 0.42));
+  transition: width 0.18s ease;
+}
+
+.mq-text {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #fef9c3;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+}
+
 /* Dynamic Center Banners */
 .banner-stack {
   position: absolute;
-  top: 204px;
+  top: 212px;
   left: 50%;
   transform: translateX(-50%);
   width: 640px;
@@ -359,6 +568,12 @@ html, body, #app {
 .heist-banner.evo {
   background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
   border-color: #f5d0fe;
+}
+
+.heist-banner.fever {
+  background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 52%, #eab308 100%);
+  border-color: #fef08a;
+  box-shadow: 0 0 30px rgba(250, 204, 21, 0.7);
 }
 
 .heist-banner.fade-out {
@@ -673,6 +888,51 @@ html, body, #app {
   font-size: 15px;
   font-weight: 700;
   color: #94a3b8;
+}
+
+.near-miss-strip {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.24), rgba(249, 115, 22, 0.2));
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  color: #fef08a;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.revenge-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.34), rgba(245, 158, 11, 0.24));
+  border: 2px solid rgba(248, 113, 113, 0.85);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.35);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.revenge-ico {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.btn-play-again.revenge {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 7px 0 #7f1d1d, 0 12px 26px rgba(239, 68, 68, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.38);
+}
+
+.btn-play-again.revenge:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #7f1d1d;
 }
 
 .res-stats {

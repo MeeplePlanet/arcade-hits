@@ -15,9 +15,12 @@
     <div id="hudLayer" class="hud-layer">
       <div class="hud-top">
         <div class="hud-left">
-          <div class="glass-pill cash-pill" id="cashPill">
-            <span class="cash-ico">🪙</span>
-            <span class="cash-val" id="cashVal">$0</span>
+          <div class="cash-row">
+            <div class="glass-pill cash-pill" id="cashPill">
+              <span class="cash-ico">🪙</span>
+              <span class="cash-val" id="cashVal">$0</span>
+            </div>
+            <div class="streak-badge hidden" id="streakBadge">🔥 2x +30% LUCK!</div>
           </div>
           <div class="gear-row">
             <div class="mini-pill rod-pill" id="rodPill">🎣 Bamboo Rod</div>
@@ -42,9 +45,20 @@
 
       <div class="status-banner-wrap">
         <div class="water-tag" id="waterTag">🏝️ SUNNY REEF</div>
+        <div class="quest-bar" id="questBar">
+          <div class="quest-fill" id="questFill"></div>
+          <span class="quest-text" id="questText">🎯 LAND 1 GOLD-ZONE CAST → 🎁 +$90 + 2× GLOW WORMS!</span>
+          <span class="quest-prog" id="questProg">0/1</span>
+        </div>
+        <div class="server-ticker hidden" id="serverTicker">
+          <span class="ticker-text" id="tickerText"></span>
+        </div>
         <div class="surge-banner hidden" id="surgeBanner">
           <span class="surge-text" id="surgeText">⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!</span>
           <span class="surge-timer" id="surgeTimer">18s</span>
+        </div>
+        <div class="mythic-alert-banner hidden" id="mythicAlertBanner">
+          ⚠️ COLOSSAL MYTHIC SHADOW APPROACHING!!
         </div>
       </div>
 
@@ -96,6 +110,7 @@
           </div>
         </div>
         <div class="catch-record-banner hidden" id="catchRecordBanner">🏆 NEW BIGGEST CATCH RECORD!</div>
+        <div class="catch-chest-banner hidden" id="catchChestBanner">🧰 BONUS SUNKEN TREASURE CHEST FOUND!</div>
         <div class="catch-actions">
           <button class="btn-primary" id="castAgainBtn" type="button">🎣 CAST AGAIN</button>
           <button class="btn-share" id="catchShareBtn" type="button">📸 SHARE</button>
@@ -169,6 +184,44 @@
         </div>
         <img id="sharePreviewImg" alt="Abyss Fisch Trophy Card" />
         <button class="btn-primary" id="closeShareDoneBtn" type="button">BACK TO FISHING</button>
+      </div>
+    </div>
+
+    <div id="nearMissOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="nearmiss-card" id="nearMissCard">
+        <div class="nearmiss-tag">⚠️ LINE SNAPPED! 💔</div>
+        <div class="nearmiss-art-wrap">
+          <canvas id="nearMissCanvas" width="320" height="150"></canvas>
+        </div>
+        <h2 class="nearmiss-title" id="nearMissTitle">SO CLOSE! PEAK 75% — MYTHIC MEGALODON ($1,200+) BROKE FREE!</h2>
+        <div class="nearmiss-meter">
+          <div class="nearmiss-meter-fill" id="nearMissMeterFill"></div>
+          <span class="nearmiss-meter-lbl" id="nearMissMeterLbl">PEAK PROGRESS: 75%</span>
+        </div>
+        <button class="btn-upgrade-cta" id="nearMissUpgradeBtn" type="button">
+          ⬆️ UPGRADE TO CARBON CASTER ($180) TO LAND IT!
+        </button>
+        <button class="btn-secondary" id="nearMissRetryBtn" type="button">
+          🎣 ONE MORE CAST
+        </button>
+      </div>
+    </div>
+
+    <div id="chestOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="chest-card" id="chestCard">
+        <div class="chest-badge" id="chestBadge">🧰 SUNKEN TREASURE CHEST</div>
+        <h2 class="chest-title" id="chestTitle">ROLLING ABYSSAL LOOT...</h2>
+        <div class="roulette-viewport">
+          <div class="roulette-pointer">▼</div>
+          <div class="roulette-track" id="rouletteTrack"></div>
+          <div class="roulette-vignette"></div>
+        </div>
+        <div class="chest-reward-box hidden" id="chestRewardBox">
+          <div class="chest-reward-ico" id="chestRewardIco">💰</div>
+          <div class="chest-reward-name" id="chestRewardName">+$220 CASH!</div>
+          <div class="chest-reward-sub" id="chestRewardSub">Added straight to your stash!</div>
+        </div>
+        <button class="btn-primary chest-collect-btn hidden" id="chestCollectBtn" type="button">🎣 COLLECT &amp; CAST</button>
       </div>
     </div>
   </div>

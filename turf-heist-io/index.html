@@ -29,6 +29,13 @@
             </div>
           </div>
 
+          <div class="fever-bar-wrap" id="feverBarWrap">
+            <div class="fever-bar-track">
+              <div class="fever-bar-fill" id="feverBarFill"></div>
+            </div>
+            <span class="fever-bar-lbl" id="feverBarLbl">🔥 FEVER 0%</span>
+          </div>
+
           <div class="pill gold-pill" id="goldPill">
             <span class="gold-icon">🪙</span>
             <span class="gold-val" id="goldVal">0</span>
@@ -46,6 +53,23 @@
           </div>
           <div class="kills-pill hidden" id="killsPill">💀 <span id="killsVal">0</span></div>
         </div>
+      </div>
+
+      <div class="arena-ticker" id="arenaTicker">
+        <span class="ticker-dot"></span>
+        <span class="ticker-text" id="arenaTickerText">🔥 ARENA LIVE · LOOP VAULTS &amp; SLICE RIVALS!</span>
+      </div>
+
+      <div class="combo-badge hidden" id="comboBadge">
+        <div class="combo-text" id="comboText">⚡ x2 COMBO</div>
+        <div class="combo-bar-track">
+          <div class="combo-bar-fill" id="comboBarFill"></div>
+        </div>
+      </div>
+
+      <div class="micro-quest-bar" id="microQuestBar">
+        <div class="mq-progress" id="mqProgress"></div>
+        <span class="mq-text" id="mqText">🎯 CLAIM 3% TURF → 🎁 +$150</span>
       </div>
 
       <div class="banner-stack" id="bannerStack"></div>
@@ -84,6 +108,12 @@
           <div class="res-crown-pill" id="resRankPill">👑 RAIDER</div>
           <h1 class="res-title" id="resTitle">HEIST COMPLETE!</h1>
           <div class="res-cause" id="resCause">Trail sliced by Viper</div>
+        </div>
+
+        <div class="near-miss-strip hidden" id="nearMissStrip"></div>
+        <div class="revenge-card hidden" id="revengeCard">
+          <span class="revenge-ico">⚔️</span>
+          <span class="revenge-text" id="revengeText">REVENGE ON VIPER: 2× COINS ON NEXT SLICE!</span>
         </div>
 
         <div class="res-stats">
@@ -128,7 +158,7 @@
 
         <div class="res-actions">
           <button class="btn-play-again" id="playAgainBtn" type="button">
-            <span>⚡ PLAY AGAIN</span>
+            <span id="playAgainLbl">⚡ PLAY AGAIN</span>
           </button>
           <button class="btn-share" id="shareBtn" type="button">
             <span>📸 SHARE EMPIRE</span>

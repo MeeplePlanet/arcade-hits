@@ -48,11 +48,34 @@
             <div class="weather-fill" id="weatherFill"></div>
           </div>
         </div>
+
+        <div class="quest-bar" id="questBar">
+          <div class="quest-main">
+            <span class="quest-text" id="questText">🎯 HARVEST 3 CROPS</span>
+            <div class="quest-right">
+              <span class="quest-prog" id="questProg">0/3</span>
+              <span class="quest-reward" id="questReward">🎁 FREE CRATE!</span>
+            </div>
+          </div>
+          <div class="quest-track">
+            <div class="quest-fill" id="questFill"></div>
+          </div>
+        </div>
+
+        <div class="server-ticker" id="serverTicker">
+          <span class="ticker-dot"></span>
+          <span class="ticker-text" id="tickerText">☄️ [SERVER] Kai_99 harvested a CELESTIAL Galaxy Pumpkin ($2.40M)!</span>
+        </div>
       </div>
 
       <div class="banner-stack" id="bannerStack"></div>
 
       <div class="bottom-dock" id="bottomDock">
+        <button class="storm-charge-btn" id="stormChargeBtn" type="button">
+          <div class="storm-charge-fill" id="stormChargeFill"></div>
+          <span class="storm-charge-text" id="stormChargeText">⚡ STORM CHARGE 0% · HARVEST &amp; SWAT TO FILL</span>
+        </button>
+
         <div class="dock-head">
           <div class="dock-title">
             <span>🌱 SEED SHOP</span>
@@ -69,6 +92,20 @@
         </div>
 
         <div class="upgrade-row" id="upgradeRow"></div>
+      </div>
+    </div>
+
+    <div id="crateOverlay" class="crate-overlay hidden" role="dialog" aria-modal="true">
+      <div class="crate-panel" id="cratePanel">
+        <div class="crate-head">
+          <span class="crate-badge">🎁 MYSTERY SEED CRATE</span>
+          <span class="crate-sub" id="crateSub">ROLLING HIGH-TIER SEED...</span>
+        </div>
+        <div class="crate-viewport" id="crateViewport">
+          <div class="crate-needle" id="crateNeedle"></div>
+          <div class="crate-track" id="crateTrack"></div>
+        </div>
+        <div class="crate-result" id="crateResult">✨ NEAR-MISS MYTHIC ODDS ACTIVE!</div>
       </div>
     </div>
 
