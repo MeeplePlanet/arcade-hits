@@ -1,4 +1,4 @@
-window.gameConfig={"botCount":6,"roundDuration":65,"bossDuration":15,"gameSpeed":1,"propDensity":"high"};
+window.gameConfig={"matchSeconds":60,"bossSeconds":15,"botCount":5,"moveSpeed":1,"propDensity":"high"};
 // Browser + adsense adapter for Astrocade lib.* runtime contract (QA-compliant).
 (function (root) {
   const TARGET = "adsense";
