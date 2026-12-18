@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>GATE RUSH: MOB CANNON</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script async data-ad-client="ca-pub-3794716967484102" data-ad-frequency-hint="90s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <!-- TOP HUD BAND: STRICTLY ABOVE y=210px, ZERO OVERLAP -->
+      <div class="hud-top-band">
+        <div class="hud-row-main">
+          <div class="hud-group-left">
+            <div class="hud-pill cash-pill" id="cashPill">
+              <span class="pill-ico">🪙</span>
+              <span class="cash-val" id="cashVal">$0</span>
+            </div>
+            <div class="hud-pill stage-pill" id="stagePill">
+              <span class="stage-lbl" id="stageLbl">STAGE 1</span>
+              <span class="boss-tag hidden" id="bossTag">BOSS</span>
+            </div>
+            <div class="hud-pill best-pill" id="bestPill">
+              <span class="best-lbl">BEST</span>
+              <span class="best-val" id="bestVal">STG 1</span>
+            </div>
+          </div>
+
+          <div class="hud-group-right">
+            <div class="hud-pill shield-pill" id="shieldPill" aria-label="Base Shields">
+              <span class="shield-icons" id="shieldIcons">🛡️🛡️🛡️</span>
+            </div>
+            <button class="icon-btn" id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+            <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+          </div>
+        </div>
+
+        <!-- 1-LINE CYCLING 20s MICRO-QUEST BAR -->
+        <div class="quest-bar" id="questBar">
+          <div class="quest-progress" id="questProgress"></div>
+          <span class="quest-text" id="questText">🎯 MULTIPLY 30 TROOPS (0/30) → 🎁 +$250</span>
+          <span class="quest-timer" id="questTimer">20s</span>
+        </div>
+
+        <!-- 1-LINE [SERVER] LIVE RAID TICKER -->
+        <div class="server-ticker" id="serverTicker">
+          <span class="ticker-dot"></span>
+          <span class="ticker-text" id="serverTickerText">🔥 [SERVER] Alex_07 crushed Stage 12 Fortress with 420x Swarm!</span>
+        </div>
+
+        <!-- COMBO & RAID BANNERS (y=138..204px) -->
+        <div class="hud-alert-row">
+          <div class="combo-pill hidden" id="comboPill">
+            <span class="combo-text" id="comboText">⚡ 3× GATE COMBO!</span>
+          </div>
+          <div class="banner-stack" id="bannerStack"></div>
+        </div>
+      </div>
+
+      <!-- BOTTOM CONTROLS TRAY (y=1110..1268px) -->
+      <div class="hud-bottom-band">
+        <div class="bottom-info-col">
+          <div class="combat-chips">
+            <div class="swarm-chip" id="swarmChip">
+              <span class="swarm-dot"></span>
+              <span class="swarm-lbl">SWARM</span>
+              <span class="swarm-val" id="swarmVal">0</span>
+            </div>
+            <div class="rapid-chip" id="rapidChip">⚡ 2× RAPID</div>
+            <div class="fury-chip hidden" id="furyChip">🔥 +25% FURY</div>
+          </div>
+          <div class="slide-hint" id="slideHint">
+            <span class="hint-arrow">◀</span>
+            <span>SLIDE CANNON · HOLD FOR 2× FIRE</span>
+            <span class="hint-arrow">▶</span>
+          </div>
+        </div>
+
+        <button class="titan-btn" id="titanBtn" type="button" aria-label="Launch Golden Titan">
+          <div class="titan-fill-track">
+            <div class="titan-fill" id="titanFill"></div>
+          </div>
+          <div class="titan-content">
+            <span class="titan-title" id="titanTitle">⚡ GOLDEN TITAN</span>
+            <span class="titan-sub" id="titanSub">0% CHARGING</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- VICTORY + 1.5s ROULETTE + 3-OPTION UPGRADE SHOP -->
+    <div id="victoryOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card victory-card">
+        <div class="modal-head">
+          <div class="modal-badge gold" id="vicStageBadge">🏰 STAGE 1 SHATTERED!</div>
+          <h1 class="modal-title" id="vicTitle">FORTRESS CRUSHED!</h1>
+          <div class="modal-sub" id="vicSub">Peak Swarm 48 · Fortress Shattered!</div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile gold">
+            <div class="st-lbl">STAGE LOOT</div>
+            <div class="st-val" id="vicLootVal">+$240</div>
+          </div>
+          <div class="stat-tile cyan">
+            <div class="st-lbl">PEAK SWARM</div>
+            <div class="st-val" id="vicSwarmVal">48</div>
+          </div>
+          <div class="stat-tile amber">
+            <div class="st-lbl">TOTAL CASH</div>
+            <div class="st-val" id="vicCashVal">$240</div>
+          </div>
+        </div>
+
+        <!-- 1.5s NEAR-MISS BONUS ROULETTE -->
+        <div class="roulette-box" id="rouletteBox">
+          <div class="roulette-top">
+            <span class="roulette-lbl">🎰 BONUS LOOT ROULETTE</span>
+            <span class="roulette-mult" id="rouletteMult">3.0× BONUS!</span>
+          </div>
+          <div class="roulette-track">
+            <div class="r-seg s15">1.5×</div>
+            <div class="r-seg s20">2×</div>
+            <div class="r-seg s30">3×</div>
+            <div class="r-seg s50">5×</div>
+            <div class="r-seg s30">3×</div>
+            <div class="r-seg s20">2×</div>
+            <div class="r-seg s15">1.5×</div>
+            <div class="roulette-needle" id="rouletteNeedle"></div>
+          </div>
+          <button class="btn-roulette" id="rouletteLockBtn" type="button">🎰 LOCK BONUS NOW!</button>
+        </div>
+
+        <!-- 3-CARD UPGRADE SHOP + SHIELD REPAIR -->
+        <div class="shop-section">
+          <div class="shop-head">
+            <span>⚔️ RAID UPGRADE SHOP</span>
+            <span class="shop-cash" id="vicShopCash">🪙 $240</span>
+          </div>
+          <div class="upgrade-grid" id="vicUpgradeGrid"></div>
+          <button class="shield-repair-bar" id="vicShieldBtn" type="button"></button>
+        </div>
+
+        <button class="btn-cta green" id="nextRaidBtn" type="button">⚔️ NEXT RAID (STAGE 2)</button>
+      </div>
+    </div>
+
+    <!-- NEAR-MISS DEFEAT OVERLAY -->
+    <div id="defeatOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card defeat-card">
+        <div class="modal-head">
+          <div class="modal-badge red" id="defStageBadge">💥 STAGE 1 BREACHED</div>
+          <h1 class="modal-title">DEFENSE BROKEN!</h1>
+        </div>
+
+        <div class="near-miss-box" id="nearMissBox">
+          <div class="nm-headline" id="nmHeadline">🔥 SO CLOSE! FORTRESS AT 18% HP!</div>
+          <div class="nm-hp-track">
+            <div class="nm-hp-fill" id="nmHpFill"></div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-tile gold">
+            <div class="st-lbl">STAGE EARNED</div>
+            <div class="st-val" id="defLootVal">+$120</div>
+          </div>
+          <div class="stat-tile cyan">
+            <div class="st-lbl">PEAK SWARM</div>
+            <div class="st-val" id="defSwarmVal">36</div>
+          </div>
+          <div class="stat-tile amber">
+            <div class="st-lbl">TOTAL CASH</div>
+            <div class="st-val" id="defCashVal">$120</div>
+          </div>
+        </div>
+
+        <div class="shop-section">
+          <div class="shop-head">
+            <span>⚡ POWER UP FOR REVENGE</span>
+            <span class="shop-cash" id="defShopCash">🪙 $120</span>
+          </div>
+          <div class="upgrade-grid" id="defUpgradeGrid"></div>
+          <button class="shield-repair-bar" id="defShieldBtn" type="button"></button>
+        </div>
+
+        <button class="btn-cta fury" id="furyRetryBtn" type="button">🔥 +25% FREE FURY BOOST ON RETRY!</button>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="leaderboardOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card lb-modal-card">
+        <div class="lb-modal-head">
+          <span>🏆 GLOBAL RAID LEADERBOARD</span>
+          <button class="close-btn" id="closeLbBtn" type="button" aria-label="Close Leaderboard">✕</button>
+        </div>
+        <div class="lb-my-best" id="lbMyBest">YOUR BEST: STAGE 1 · SCORE 0</div>
+        <div class="lb-list" id="globalLbList"></div>
+        <button class="btn-cta blue" id="closeLbDoneBtn" type="button">BACK TO BATTLE</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

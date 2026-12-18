@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>ONEBLOCK: LUCKY SKYBRAWL</title>
+  <link rel="stylesheet" href="styles.css" />
+  
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="top-row">
+          <div class="stats-group">
+            <div class="glass-pill cash-pill" id="cashPill">
+              <span class="cash-ico">💎</span>
+              <span class="cash-val" id="cashVal">$100</span>
+            </div>
+            <div class="glass-pill island-pill" id="islandPill">
+              <span class="pill-lbl">ISLAND</span>
+              <span class="pill-val" id="islandVal">LV 1</span>
+            </div>
+            <div class="glass-pill best-pill" id="bestPill">
+              <span class="pill-lbl">BEST</span>
+              <span class="pill-val" id="bestVal">$0</span>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <button class="icon-btn" id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
+            <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+          </div>
+        </div>
+
+        <div class="void-bar" id="voidBar">
+          <div class="void-main">
+            <div class="void-left">
+              <span class="void-ico" id="voidIco">🌋</span>
+              <div class="void-text">
+                <div class="void-title" id="voidTitle">RISING VOID STORM</div>
+                <div class="void-sub" id="voidSub">TIER 1 · RED WOOL BED · 1× PAYOUT</div>
+              </div>
+            </div>
+            <div class="void-right">
+              <span class="streak-pill hidden" id="streakPill">🔥 x2</span>
+              <span class="void-timer" id="voidTimer">VOID 45s</span>
+            </div>
+          </div>
+          <div class="void-track">
+            <div class="void-fill" id="voidFill"></div>
+          </div>
+        </div>
+
+        <div class="quest-bar" id="questBar">
+          <div class="quest-main">
+            <span class="quest-text" id="questText">🎯 BREAK 5 LUCKY BLOCKS</span>
+            <div class="quest-right">
+              <span class="quest-timer" id="questTimer">20s</span>
+              <span class="quest-prog" id="questProg">0/5</span>
+              <span class="quest-reward" id="questReward">🎁 +$250!</span>
+            </div>
+          </div>
+          <div class="quest-track">
+            <div class="quest-fill" id="questFill"></div>
+          </div>
+        </div>
+
+        <div class="server-ticker" id="serverTicker">
+          <span class="ticker-dot"></span>
+          <span class="ticker-text" id="tickerText">🌈 [SERVER] SkyCraft_99 pulled COSMIC PICKAXE from Rainbow Block!</span>
+        </div>
+      </div>
+
+      <div class="banner-stack" id="bannerStack"></div>
+
+      <div class="bottom-dock" id="bottomDock">
+        <div class="action-row">
+          <button class="power-btn raid-btn" id="raidBtn" type="button">
+            <div class="power-fill raid-fill" id="raidFill"></div>
+            <span class="power-text" id="raidText">⚔️ RAID BED · 0%</span>
+          </button>
+          <button class="power-btn fever-btn" id="feverBtn" type="button">
+            <div class="power-fill fever-fill" id="feverFill"></div>
+            <span class="power-text" id="feverText">⚡ FEVER · 0%</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row" id="upgradeRow"></div>
+      </div>
+    </div>
+
+    <div id="rouletteOverlay" class="roulette-overlay hidden" role="dialog" aria-modal="true">
+      <div class="roulette-panel" id="roulettePanel">
+        <div class="roulette-head">
+          <span class="roulette-badge">🌈 MYTHIC RAINBOW BLOCK!</span>
+          <span class="roulette-sub" id="rouletteSub">10TH BLOCK GRAND SPIN</span>
+        </div>
+        <div class="roulette-viewport" id="rouletteViewport">
+          <div class="roulette-needle" id="rouletteNeedle"></div>
+          <div class="roulette-track" id="rouletteTrack"></div>
+        </div>
+        <div class="roulette-result" id="rouletteResult">✨ ROLLING PAST COSMIC PICKAXE...</div>
+      </div>
+    </div>
+
+    <div id="defeatOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card defeat-card">
+        <div class="modal-badge danger-badge" id="defeatBadge">🌋 ENGULFED BY THE VOID!</div>
+        <h2 class="modal-title" id="defeatHeadline">SO CLOSE! ENEMY BED AT 18% HP!</h2>
+        <div class="defeat-bed-meter">
+          <div class="defeat-bed-fill" id="defeatBedFill"></div>
+          <span class="defeat-bed-lbl" id="defeatBedLbl">🛏️ ENEMY BED: 18% HP LEFT</span>
+        </div>
+        <div class="defeat-stats" id="defeatStats"></div>
+        <button class="primary-btn" id="retryBoostBtn" type="button">🎁 FREE IRON PICKAXE + RETRY!</button>
+      </div>
+    </div>
+
+    <div id="lbOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card lb-modal">
+        <div class="modal-head">
+          <span>🏆 TOP SKYBRAWL CHAMPIONS</span>
+          <button class="close-btn" id="closeLbBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="lb-your-best" id="lbYourBest">YOUR BEST RUN: $0</div>
+        <div class="lb-list" id="lbList"></div>
+        <button class="primary-btn compact" id="closeLbDoneBtn" type="button">BACK TO SKY ISLAND</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>BLACK HOLE.io: CITY SWALLOW</title>
+  <link rel="stylesheet" href="styles.css" />
+  
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+
+    <div id="hudLayer" class="hud-layer">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="pill hero-pill" id="sizePill">
+            <div class="hero-top-row">
+              <span class="lv-badge" id="lvBadge">LV 1 · TINY</span>
+              <span class="ammo-chip" id="ammoChip">📦 0</span>
+            </div>
+            <div class="size-row">
+              <span class="size-val" id="sizeVal">2.4m</span>
+              <span class="size-lbl" id="sizeLbl">NEXT LV 2</span>
+            </div>
+            <div class="lv-bar-track">
+              <div class="lv-bar-fill" id="lvBarFill"></div>
+            </div>
+          </div>
+
+          <div class="frenzy-gauge-wrap" id="frenzyGaugeWrap">
+            <div class="frenzy-gauge-track">
+              <div class="frenzy-gauge-fill" id="frenzyGaugeFill"></div>
+            </div>
+            <span class="frenzy-gauge-lbl" id="frenzyGaugeLbl">🔥 FRENZY 0%</span>
+          </div>
+
+          <div class="pill cash-pill" id="cashPill">
+            <span class="cash-icon">🪙</span>
+            <span class="cash-val" id="cashVal">$0</span>
+            <span class="frenzy-tag hidden" id="frenzyTag">2×</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="lb-card">
+            <div class="lb-head">
+              <span class="lb-title">TOP HOLES</span>
+              <button class="mute-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+            </div>
+            <div class="lb-rows" id="liveLbRows"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase-timer-pill" id="phaseTimerPill">
+        <span class="timer-ico" id="timerIco">⏱</span>
+        <span class="timer-val" id="timerVal">1:05</span>
+      </div>
+
+      <div class="server-ticker" id="serverTicker">
+        <span class="ticker-dot"></span>
+        <span class="ticker-text" id="serverTickerText">[SERVER] CITY SWALLOW LIVE!</span>
+      </div>
+
+      <div class="combo-badge hidden" id="comboBadge">
+        <div class="combo-text" id="comboText">⚡ x2 SWALLOW</div>
+        <div class="combo-bar-track">
+          <div class="combo-bar-fill" id="comboBarFill"></div>
+        </div>
+      </div>
+
+      <div class="quest-bar" id="questBar">
+        <div class="quest-progress" id="questProgress"></div>
+        <span class="quest-text" id="questText">🎯 REACH LV 2 · 20s → +$150</span>
+      </div>
+
+      <div class="boss-hud-bar hidden" id="bossHudBar">
+        <div class="boss-hud-head">
+          <span class="boss-name">🤖 GIANT MECH BOSS</span>
+          <span class="boss-hp-pct" id="bossHpPct">100% HP</span>
+        </div>
+        <div class="boss-hp-track">
+          <div class="boss-hp-fill" id="bossHpFill"></div>
+        </div>
+        <div class="boss-ammo-sub" id="bossAmmoSub">HOLD / TAP ANYWHERE TO RAPID-FIRE AMMO!</div>
+      </div>
+
+      <div class="banner-stack" id="bannerStack"></div>
+
+      <div class="respawn-strip hidden" id="respawnStrip">
+        <div class="respawn-title" id="respawnTitle">SWALLOWED BY VORTEX_X!</div>
+        <div class="respawn-sub" id="respawnSub">RESPAWNING IN 2.5s · ⚔️ 2× REVENGE LOCKED!</div>
+      </div>
+
+      <div class="steer-hint" id="steerHint">
+        <span class="hint-dot"></span>
+        <span id="steerHintText">DRAG TO STEER · SWALLOW THE CITY!</span>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="bottom-left">
+          <div class="minimap-wrap" id="minimapWrap">
+            <canvas id="minimapCanvas" width="116" height="116"></canvas>
+            <div class="minimap-lbl">CITY</div>
+          </div>
+        </div>
+
+        <button class="frenzy-btn charging" id="frenzyBtn" type="button" aria-label="Frenzy Suction">
+          <svg class="frenzy-ring" viewBox="0 0 132 132" width="132" height="132" aria-hidden="true">
+            <circle class="frenzy-ring-bg" cx="66" cy="66" r="59"></circle>
+            <circle class="frenzy-ring-fg" id="frenzyRingFg" cx="66" cy="66" r="59"></circle>
+          </svg>
+          <div class="frenzy-inner">
+            <span class="frenzy-ico" id="frenzyIco">🌀</span>
+            <span class="frenzy-lbl" id="frenzyLbl">FRENZY</span>
+            <span class="frenzy-sub" id="frenzySub">0%</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="result-card">
+        <div class="res-header">
+          <div class="res-rank-pill" id="resRankPill">🏆 #1 CITY TITAN</div>
+          <h1 class="res-title" id="resTitle">CITY DEVOURED!</h1>
+          <div class="res-sub" id="resSub">Peak LV 5 · 42 Objects Swallowed</div>
+        </div>
+
+        <div class="near-miss-strip" id="nearMissStrip">🔥 #2 — ONLY 14 PTS FROM #1!</div>
+
+        <div class="revenge-card hidden" id="revengeCard">
+          <span class="revenge-ico">⚔️</span>
+          <span class="revenge-text" id="revengeText">2× REVENGE TARGET: VORTEX_X!</span>
+        </div>
+
+        <div class="res-stats">
+          <div class="stat-box purple">
+            <div class="stat-lbl">PEAK SIZE</div>
+            <div class="stat-val" id="resPeakSize">2.4m</div>
+          </div>
+          <div class="stat-box cyan">
+            <div class="stat-lbl">SWALLOWED</div>
+            <div class="stat-val" id="resSwallowed">0</div>
+          </div>
+          <div class="stat-box gold">
+            <div class="stat-lbl">CASH EARNED</div>
+            <div class="stat-val" id="resCash">+$0</div>
+          </div>
+          <div class="stat-box pink">
+            <div class="stat-lbl">SCORE</div>
+            <div class="stat-val" id="resScore">0</div>
+          </div>
+        </div>
+
+        <div class="global-rank-strip">
+          <span class="gr-left" id="resBestScore">🏆 BEST: 0</span>
+          <span class="gr-right" id="resBankCash">🪙 BANK: $0</span>
+        </div>
+
+        <div class="upgrade-section">
+          <div class="sec-head">
+            <span>PERMANENT HOLE UPGRADES</span>
+            <span class="sec-hint">CLOUD SAVED</span>
+          </div>
+          <div class="upgrade-grid" id="upgradeGrid"></div>
+        </div>
+
+        <div class="global-lb-section">
+          <div class="sec-head">
+            <span>GLOBAL TOP 5</span>
+            <span class="sec-hint">ALL-TIME</span>
+          </div>
+          <div class="global-lb-list" id="globalLbList"></div>
+        </div>
+
+        <div class="res-actions">
+          <button class="btn-play-again" id="playAgainBtn" type="button">
+            <span id="playAgainLbl">⚡ PLAY AGAIN</span>
+          </button>
+          <button class="btn-share" id="shareBtn" type="button">
+            <span>📸 SHARE</span>
+          </button>
+        </div>
+        <div class="share-status" id="shareStatus"></div>
+      </div>
+    </div>
+
+    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="share-modal">
+        <div class="share-modal-head">
+          <span>CITY SWALLOW CARD (720×1080)</span>
+          <button class="close-share-btn" id="closeShareBtn" type="button">✕</button>
+        </div>
+        <img id="sharePreviewImg" alt="Black Hole City Swallow Share Card" />
+        <button class="btn-play-again compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
