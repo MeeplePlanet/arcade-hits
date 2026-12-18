@@ -10,175 +10,231 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
 
     <div id="hudLayer" class="hud-layer">
-      <div class="hud-top">
-        <div class="hud-left">
-          <div class="pill hero-pill" id="turfPill">
-            <div class="hero-top-row">
-              <span class="rank-badge" id="rankBadge">ROOKIE</span>
-              <span class="shield-chip ready" id="shieldChip">🛡️ SHIELD</span>
-            </div>
-            <div class="turf-row">
-              <span class="turf-val" id="turfVal">0.5%</span>
-              <span class="turf-lbl">OWNED</span>
-            </div>
-            <div class="shield-bar-track" id="shieldBarTrack">
-              <div class="shield-bar-fill" id="shieldBarFill"></div>
-            </div>
+      <!-- Top-Left: Editorial Italic Turf Telemetry + Sleek Fever Strip + Floating Coin Counter -->
+      <div class="hud-top-left">
+        <div class="turf-telemetry" id="turfTelemetry">
+          <div class="turf-head-row">
+            <span class="turf-pct" id="turfVal">1.2%</span>
+            <span class="shield-badge ready" id="shieldBadge" title="Golden Shield">
+              <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+                <path d="M10 2.2 16.5 4.8v4.6c0 4.2-2.7 7.1-6.5 8.4-3.8-1.3-6.5-4.2-6.5-8.4V4.8L10 2.2z" fill="currentColor" />
+              </svg>
+              <span id="shieldText">SHIELD</span>
+            </span>
           </div>
-
-          <div class="fever-bar-wrap" id="feverBarWrap">
-            <div class="fever-bar-track">
-              <div class="fever-bar-fill" id="feverBarFill"></div>
-            </div>
-            <span class="fever-bar-lbl" id="feverBarLbl">🔥 FEVER 0%</span>
+          <div class="turf-sub-row">
+            <span class="turf-accent-bar"></span>
+            <span class="turf-lbl" id="rankLabel">ROOKIE · OWNED</span>
           </div>
-
-          <div class="pill gold-pill" id="goldPill">
-            <span class="gold-icon">🪙</span>
-            <span class="gold-val" id="goldVal">0</span>
-            <span class="fever-tag hidden" id="feverTag">2x</span>
+          <div class="fever-strip" id="feverStrip">
+            <div class="fever-track">
+              <div class="fever-fill" id="feverFill"></div>
+            </div>
+            <span class="fever-tag" id="feverLbl">FEVER 0%</span>
           </div>
         </div>
 
-        <div class="hud-right">
-          <div class="lb-card">
-            <div class="lb-head">
-              <span class="lb-title">TOP TURF</span>
-              <button class="mute-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
-            </div>
-            <div class="lb-rows" id="liveLbRows"></div>
-          </div>
-          <div class="kills-pill hidden" id="killsPill">💀 <span id="killsVal">0</span></div>
-        </div>
-      </div>
-
-      <div class="arena-ticker" id="arenaTicker">
-        <span class="ticker-dot"></span>
-        <span class="ticker-text" id="arenaTickerText">🔥 ARENA LIVE · LOOP VAULTS &amp; SLICE RIVALS!</span>
-      </div>
-
-      <div class="combo-badge hidden" id="comboBadge">
-        <div class="combo-text" id="comboText">⚡ x2 COMBO</div>
-        <div class="combo-bar-track">
-          <div class="combo-bar-fill" id="comboBarFill"></div>
-        </div>
-      </div>
-
-      <div class="micro-quest-bar" id="microQuestBar">
-        <div class="mq-progress" id="mqProgress"></div>
-        <span class="mq-text" id="mqText">🎯 CLAIM 3% TURF → 🎁 +$150</span>
-      </div>
-
-      <div class="banner-stack" id="bannerStack"></div>
-
-      <div class="steer-hint" id="steerHint">
-        <span class="hint-dot"></span>
-        <span>DRAG TO STEER · LOOP COINS &amp; VAULTS!</span>
-      </div>
-
-      <div class="hud-bottom">
-        <div class="bottom-left">
-          <div class="buff-strip" id="buffStrip"></div>
-          <div class="minimap-wrap">
-            <canvas id="minimapCanvas" width="116" height="116"></canvas>
-            <div class="minimap-lbl">MAP</div>
-          </div>
-        </div>
-
-        <button class="dash-btn ready" id="dashBtn" type="button" aria-label="Dash Shield">
-          <svg class="dash-ring" viewBox="0 0 132 132" width="132" height="132" aria-hidden="true">
-            <circle class="dash-ring-bg" cx="66" cy="66" r="59"></circle>
-            <circle class="dash-ring-fg" id="dashRingFg" cx="66" cy="66" r="59"></circle>
+        <div class="coin-float" id="coinFloat" aria-label="Cash">
+          <svg class="coin-svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+            <defs>
+              <linearGradient id="rivCoin" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff4b8" />
+                <stop offset="52%" stop-color="#f7b731" />
+                <stop offset="100%" stop-color="#d97706" />
+              </linearGradient>
+            </defs>
+            <circle cx="16" cy="17" r="12.5" fill="#92400e" opacity="0.4" />
+            <circle cx="16" cy="15.5" r="12.5" fill="url(#rivCoin)" stroke="#fffdf5" stroke-width="2" />
+            <circle cx="16" cy="15.5" r="8.2" fill="none" stroke="#f59e0b" stroke-width="1.5" />
+            <path d="M16 10.6v9.8M18.4 12.6c0-1-1-1.7-2.4-1.7s-2.4.7-2.4 1.7c0 1.1 1 1.5 2.4 1.9 1.4.4 2.4.8 2.4 2 0 1.1-1 1.8-2.5 1.8s-2.5-.7-2.5-1.8" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round" />
           </svg>
-          <div class="dash-inner">
-            <span class="dash-ico" id="dashIco">⚡🛡️</span>
-            <span class="dash-lbl" id="dashLbl">DASH</span>
-            <span class="dash-sub" id="dashSub">READY</span>
+          <span class="coin-val" id="coinVal">$0</span>
+          <span class="coin-mult hidden" id="coinMult">2×</span>
+        </div>
+      </div>
+
+      <!-- Top-Center: Single Minimal Floating Goal Chip + Combo Badge -->
+      <div class="hud-top-center">
+        <div class="goal-chip" id="goalChip">
+          <span class="goal-dot"></span>
+          <span class="goal-text" id="goalText">Claim 3% Turf → +$150</span>
+          <div class="goal-bar-track">
+            <div class="goal-bar-fill" id="goalBarFill"></div>
           </div>
-        </button>
+        </div>
+
+        <div class="combo-chip hidden" id="comboChip">
+          <span class="combo-text" id="comboText">×2 COMBO</span>
+          <div class="combo-track">
+            <div class="combo-fill" id="comboFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Frosted Circular Trophy & Sound Buttons + Ultra-Clean Top-4 Rank List -->
+      <div class="hud-top-right">
+        <div class="icon-btn-row">
+          <button class="frosted-btn" id="trophyBtn" type="button" aria-label="Leaderboard">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="#e69a28" />
+              <path d="M7 6H4.6A1.6 1.6 0 0 0 3 7.6c0 2.1 1.6 3.9 4 4.2M17 6h2.4A1.6 1.6 0 0 1 21 7.6c0 2.1-1.6 3.9-4 4.2" fill="none" stroke="#b86b14" stroke-width="2" stroke-linecap="round" />
+              <path d="M12 14v4M8.5 20h7" fill="none" stroke="#b86b14" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="frosted-btn" id="soundBtn" type="button" aria-label="Toggle Sound">
+            <svg id="soundOnSvg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 9.5h4.2L13.5 5v14l-5.3-4.5H4z" fill="#231942" />
+              <path d="M16.8 8.6a4.8 4.8 0 0 1 0 6.8M19.3 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="#231942" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <svg id="soundOffSvg" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 9.5h4.2L13.5 5v14l-5.3-4.5H4z" fill="#7c6f94" />
+              <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="rank-card" id="rankCard">
+          <div class="rank-rows" id="liveLbRows"></div>
+        </div>
+      </div>
+
+      <!-- Subtle Editorial Event Toast -->
+      <div class="toast-slot" id="toastSlot"></div>
+
+      <!-- Bottom-Right: Tactile Glossy Amber-Gold DASH Button with SVG Cooldown Ring -->
+      <button class="dash-btn ready" id="dashBtn" type="button" aria-label="Dash Shield">
+        <svg class="dash-ring" viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">
+          <circle class="dash-ring-track" cx="50" cy="50" r="44"></circle>
+          <circle class="dash-ring-arc" id="dashRingArc" cx="50" cy="50" r="44"></circle>
+        </svg>
+        <div class="dash-core">
+          <svg class="dash-bolt" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path d="M13.6 2.5 5.4 13.4h6.1l-1.1 8.1 8.2-10.9h-6.1l1.1-8.1z" fill="currentColor" />
+          </svg>
+          <span class="dash-lbl" id="dashLbl">DASH</span>
+          <span class="dash-sub" id="dashSub">READY</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Transparent Riviera Start Overlay (dismisses on first drag/key/tap) -->
+    <div id="startOverlay" class="start-overlay">
+      <div class="start-brand">
+        <div class="start-eyebrow">MONACO NEON RIVIERA</div>
+        <div class="start-title">TURF HEIST<span class="start-io">.io</span></div>
+      </div>
+      <div class="start-prompt">
+        <span class="start-dot"></span>
+        <span>DRAG TO STEER · LOOP VAULTS &amp; SLICE RIVALS</span>
       </div>
     </div>
 
-    <div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+    <!-- Frosted Alabaster Global Leaderboard Modal -->
+    <div id="lbModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="editorial-modal">
+        <div class="modal-head">
+          <span class="modal-title">GLOBAL TOP 5</span>
+          <button class="modal-close" id="closeLbBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="#2b1e4a" stroke-width="2.3" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="modal-lb-list" id="modalLbList"></div>
+      </div>
+    </div>
+
+    <!-- Bespoke Warm-Champagne Result Card -->
+    <div id="resultOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="result-card">
-        <div class="res-header">
-          <div class="res-crown-pill" id="resRankPill">👑 RAIDER</div>
-          <h1 class="res-title" id="resTitle">HEIST COMPLETE!</h1>
+        <div class="res-head">
+          <div class="res-rank-pill" id="resRankPill">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path d="M2.5 14.5 4 6.5l4.2 3.6L10 4.5l1.8 5.6L16 6.5l1.5 8H2.5z" fill="currentColor" />
+            </svg>
+            <span id="resRankText">RAIDER</span>
+          </div>
+          <h1 class="res-title" id="resTitle">HEIST COMPLETE</h1>
           <div class="res-cause" id="resCause">Trail sliced by Viper</div>
         </div>
 
         <div class="near-miss-strip hidden" id="nearMissStrip"></div>
-        <div class="revenge-card hidden" id="revengeCard">
-          <span class="revenge-ico">⚔️</span>
-          <span class="revenge-text" id="revengeText">REVENGE ON VIPER: 2× COINS ON NEXT SLICE!</span>
+        <div class="revenge-banner hidden" id="revengeBanner">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path d="M4 16l4-4M14 3l3 3-8.5 8.5-3-3L14 3zM3 6l3-3 3.5 3.5-3 3L3 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="revengeText">REVENGE ON VIPER: 2× COINS!</span>
         </div>
 
         <div class="res-stats">
-          <div class="stat-box gold">
-            <div class="stat-lbl">PEAK TURF</div>
-            <div class="stat-val" id="resPeakPct">0.0%</div>
+          <div class="stat-tile accent-gold">
+            <span class="stat-lbl">PEAK TURF</span>
+            <span class="stat-val" id="resPeakPct">0.0%</span>
           </div>
-          <div class="stat-box red">
-            <div class="stat-lbl">ELIMINATIONS</div>
-            <div class="stat-val" id="resKills">0</div>
+          <div class="stat-tile accent-coral">
+            <span class="stat-lbl">SLICES</span>
+            <span class="stat-val" id="resKills">0</span>
           </div>
-          <div class="stat-box amber">
-            <div class="stat-lbl">GOLD EARNED</div>
-            <div class="stat-val" id="resGold">+0</div>
+          <div class="stat-tile accent-amber">
+            <span class="stat-lbl">EARNED</span>
+            <span class="stat-val" id="resGold">+$0</span>
           </div>
-          <div class="stat-box cyan">
-            <div class="stat-lbl">GLOBAL SCORE</div>
-            <div class="stat-val" id="resScore">0</div>
+          <div class="stat-tile accent-cyan">
+            <span class="stat-lbl">SCORE</span>
+            <span class="stat-val" id="resScore">0</span>
           </div>
         </div>
 
-        <div class="global-rank-strip" id="globalRankStrip">
-          <span class="gr-left" id="resGlobalRank">🏆 BEST: 0</span>
-          <span class="gr-right" id="resBankGold">🪙 BANK: 0</span>
+        <div class="res-bank-bar">
+          <span>BEST <strong id="resBestScore">0</strong></span>
+          <span>BANK <strong id="resBankGold">$0</strong></span>
         </div>
 
-        <div class="upgrade-section">
+        <div class="upg-section">
           <div class="sec-head">
-            <span>PERMANENT HEIST UPGRADES</span>
-            <span class="sec-hint">SAVES TO CLOUD</span>
+            <span>GARAGE UPGRADES</span>
+            <span class="sec-sub">CLOUD SAVED</span>
           </div>
-          <div class="upgrade-grid" id="upgradeGrid"></div>
-        </div>
-
-        <div class="global-lb-section" id="globalLbSection">
-          <div class="sec-head">
-            <span>GLOBAL TOP 5</span>
-            <span class="sec-hint">ALL-TIME</span>
-          </div>
-          <div class="global-lb-list" id="globalLbList"></div>
+          <div class="upg-grid" id="upgradeGrid"></div>
         </div>
 
         <div class="res-actions">
-          <button class="btn-play-again" id="playAgainBtn" type="button">
-            <span id="playAgainLbl">⚡ PLAY AGAIN</span>
+          <button class="btn-primary" id="playAgainBtn" type="button">
+            <span id="playAgainLbl">PLAY AGAIN</span>
           </button>
-          <button class="btn-share" id="shareBtn" type="button">
-            <span>📸 SHARE EMPIRE</span>
+          <button class="btn-share" id="shareBtn" type="button" aria-label="Share Empire">
+            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+              <path d="M12 4v10M8 8l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
           </button>
         </div>
         <div class="share-status" id="shareStatus"></div>
       </div>
     </div>
 
-    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="share-modal">
-        <div class="share-modal-head">
-          <span>EMPIRE CARD (720×1080)</span>
-          <button class="close-share-btn" id="closeShareBtn" type="button">✕</button>
+    <!-- Share Preview Modal -->
+    <div id="shareOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="editorial-modal share-modal">
+        <div class="modal-head">
+          <span class="modal-title">EMPIRE CARD</span>
+          <button class="modal-close" id="closeShareBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="#2b1e4a" stroke-width="2.3" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
         <img id="sharePreviewImg" alt="Turf Heist Empire Card" />
-        <button class="btn-play-again compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
+        <button class="btn-primary compact" id="closeShareDoneBtn" type="button">DONE</button>
       </div>
     </div>
   </div>
+
+  <script src="three-lite.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
