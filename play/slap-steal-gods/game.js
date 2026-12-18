@@ -1,4935 +1,4734 @@
 (() => {
   'use strict';
 
-  // ===== CONSTANTS & CONFIG =====
-  const VIEW_W = 720;
-  const VIEW_H = 1280;
-  const WORLD_W = 1600;
-  const WORLD_H = 1920;
-  const ARENA_PAD = 96;
+  const THREE = window.THREE;
+
+  // ===== CATALOGS & CONSTANTS =====
   const DT_MAX = 0.05;
+  const ISLAND_HALF_X = 23.4;
+  const ISLAND_HALF_Z = 22.4;
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
-  const CONVEYOR = { x: 720, y: 160, w: 160, h: 1600, speed: 66 };
-
-  const RARITIES = {
-    COMMON:    { key: 'COMMON',    label: 'COMMON',    color: '#cbd5e1', glow: '#94a3b8', dark: '#334155', tier: 1 },
-    RARE:      { key: 'RARE',      label: 'RARE',      color: '#38bdf8', glow: '#0ea5e9', dark: '#0c4a6e', tier: 2 },
-    EPIC:      { key: 'EPIC',      label: 'EPIC',      color: '#c084fc', glow: '#a855f7', dark: '#3b0764', tier: 3 },
-    LEGENDARY: { key: 'LEGENDARY', label: 'LEGENDARY', color: '#fbbf24', glow: '#f59e0b', dark: '#78350f', tier: 4 },
-    MYTHIC:    { key: 'MYTHIC',    label: 'MYTHIC',    color: '#f472b6', glow: '#ec4899', dark: '#831843', tier: 5 },
-    SECRET:    { key: 'SECRET',    label: 'SECRET',    color: '#e879f9', glow: '#8b5cf6', dark: '#2e1065', tier: 6 },
+  const RARITY_META = {
+    RARE:      { label: 'RARE',      hex: 0x18c4b8, css: '#0f9f94', glow: 0x38f2e6, tier: 1 },
+    EPIC:      { label: 'EPIC',      hex: 0x3b82f6, css: '#2563eb', glow: 0x5cc8ff, tier: 2 },
+    LEGENDARY: { label: 'LEGENDARY', hex: 0xff9f1c, css: '#d97706', glow: 0xffc845, tier: 3 },
+    MYTHIC:    { label: 'MYTHIC',    hex: 0xc058ff, css: '#9333ea', glow: 0xe688ff, tier: 4 },
+    SECRET:    { label: 'SECRET',    hex: 0xff5a7a, css: '#e11d48', glow: 0xff8cb2, tier: 5 },
   };
 
-  const PET_CATALOG = {
-    egg_dragon: {
-      id: 'egg_dragon',
-      name: 'Golden Dragon Egg',
-      shortName: 'DRAGON EGG',
-      rarity: 'LEGENDARY',
-      baseRate: 250,
-      cost: 3200,
-    },
-    duck: {
-      id: 'duck',
-      name: 'Duck Bot',
-      shortName: 'DUCK BOT',
-      rarity: 'COMMON',
-      baseRate: 15,
-      cost: 100,
-    },
-    frog: {
-      id: 'frog',
-      name: 'Cyber Frog',
-      shortName: 'CYBER FROG',
+  const PET_TYPES = {
+    capybara: {
+      id: 'capybara',
+      name: 'Golden Capybara',
+      shortName: 'GOLD CAPY',
       rarity: 'RARE',
-      baseRate: 45,
-      cost: 450,
+      baseRate: 30,
+      value: 240,
+      weight: 0.06,
+      accent: '#f59e0b',
     },
     shark: {
       id: 'shark',
-      name: 'Laser Shark',
+      name: 'Cyber Laser Shark',
       shortName: 'LASER SHARK',
       rarity: 'EPIC',
-      baseRate: 140,
-      cost: 1800,
+      baseRate: 75,
+      value: 620,
+      weight: 0.10,
+      accent: '#2563eb',
     },
-    dragon: {
-      id: 'dragon',
-      name: 'Gold Dragon',
-      shortName: 'GOLD DRAGON',
+    dragon_egg: {
+      id: 'dragon_egg',
+      name: 'Inferno Dragon Egg',
+      shortName: 'DRAGON EGG',
       rarity: 'LEGENDARY',
-      baseRate: 420,
-      cost: 6500,
-    },
-    capybara: {
-      id: 'capybara',
-      name: 'Rainbow Capybara',
-      shortName: 'RAINBOW CAPY',
-      rarity: 'MYTHIC',
-      baseRate: 1400,
-      cost: 24000,
+      baseRate: 185,
+      value: 1550,
+      weight: 0.14,
+      accent: '#ea580c',
     },
     galaxy_cat: {
       id: 'galaxy_cat',
-      name: 'Galaxy Cat',
+      name: 'Cosmic Galaxy Cat',
       shortName: 'GALAXY CAT',
+      rarity: 'MYTHIC',
+      baseRate: 440,
+      value: 3800,
+      weight: 0.19,
+      accent: '#9333ea',
+    },
+    unicorn: {
+      id: 'unicorn',
+      name: 'Rainbow Unicorn',
+      shortName: 'UNICORN',
       rarity: 'SECRET',
-      baseRate: 5000,
-      cost: 95000,
+      baseRate: 1150,
+      value: 9800,
+      weight: 0.24,
+      accent: '#ec4899',
     },
   };
 
-  const CONVEYOR_POOL = ['duck', 'frog', 'shark', 'dragon', 'capybara', 'galaxy_cat'];
-
   const MUTATIONS = {
-    none:    { id: 'none',    label: '',           mult: 1, color: '#ffffff' },
-    gold:    { id: 'gold',    label: 'GOLD x2',    mult: 2, color: '#fde047' },
-    rainbow: { id: 'rainbow', label: 'RAINBOW x5', mult: 5, color: '#f472b6' },
+    normal:  { id: 'normal',  label: '',        mult: 1, color: '#2d1f18' },
+    gold:    { id: 'gold',    label: 'GOLD ×2', mult: 2, color: '#d97706' },
+    rainbow: { id: 'rainbow', label: 'PRISM ×5', mult: 5, color: '#db2777' },
   };
 
-  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
-
   const FALLBACK_LB = [
-    { name: 'MEGA CAT', score: 18400 },
-    { name: 'DRIP SHARK', score: 9200 },
-    { name: 'CHEF FROG', score: 4100 },
-    { name: 'BONK BOT', score: 1650 },
-    { name: 'LUCKY NOOB', score: 420 },
+    { name: 'SOLAR CAPY', score: 6800 },
+    { name: 'MANGO BANDIT', score: 3450 },
+    { name: 'CORAL SHARK', score: 1720 },
+    { name: 'PALM SLAPPER', score: 740 },
+    { name: 'SUNNY ROOKIE', score: 210 },
+  ];
+
+  const MICRO_GOAL_DEFS = [
+    { id: 'slap2',   text: 'Slap 2 Guards',       target: 2,    reward: 320,  type: 'slap' },
+    { id: 'steal1',  text: 'Steal a Lucky Pet',   target: 1,    reward: 420,  type: 'heist' },
+    { id: 'combo2',  text: 'Land a 2× Slap Combo',target: 2,    reward: 500,  type: 'combo' },
+    { id: 'earn500', text: 'Collect $500 Cash',   target: 500,  reward: 480,  type: 'cash' },
+    { id: 'slap4',   text: 'Launch 3 Rivals',     target: 3,    reward: 650,  type: 'slap' },
+    { id: 'upg1',    text: 'Upgrade Resort Gear', target: 1,    reward: 550,  type: 'upgrade' },
+    { id: 'mythic1', text: 'Haul Rare+ Villa Pet',target: 1,    reward: 900,  type: 'heist' },
   ];
 
   // ===== UTILITIES =====
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : v > hi ? hi : v;
-  }
-
-  function dist(ax, ay, bx, by) {
-    return Math.hypot(bx - ax, by - ay);
-  }
-
-  function lerp(a, b, t) {
-    return a + (b - a) * t;
-  }
-
-  function rand(lo, hi) {
-    return lo + Math.random() * (hi - lo);
-  }
-
-  function pick(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function dist2D(ax, az, bx, bz) { return Math.hypot(bx - ax, bz - az); }
+  function angleLerp(a, b, t) {
+    let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    return a + diff * t;
   }
 
   function fmtMoney(n) {
-    const abs = Math.abs(n);
-    const sign = n < 0 ? '-' : '';
-    if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(abs >= 1e10 ? 1 : 2).replace(/\.00$/, '') + 'B';
-    if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.00$/, '') + 'M';
-    if (abs >= 1e4) return sign + '$' + (abs / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
-    if (abs >= 1e3) return sign + '$' + Math.round(abs).toLocaleString('en-US');
-    return sign + '$' + Math.floor(abs);
+    const v = Math.floor(Math.max(0, Number(n) || 0));
+    if (v >= 1e9) return '$' + (v / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+    if (v >= 1e4) return '$' + (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return '$' + v.toLocaleString('en-US');
+  }
+
+  function getLib() {
+    return typeof window.lib !== 'undefined' && window.lib ? window.lib : null;
   }
 
   function getCfg() {
     if (!window.gameConfig || typeof window.gameConfig !== 'object') {
-      window.gameConfig = {};
+      window.gameConfig = {
+        slapPower: 1,
+        incomeMultiplier: 1,
+        doorOpenSeconds: 14,
+        rivalAggression: 'normal',
+      };
     }
-    const c = window.gameConfig;
-    if (typeof c.slapPower !== 'number') c.slapPower = 1;
-    if (typeof c.incomeMultiplier !== 'number') c.incomeMultiplier = 1;
-    if (typeof c.doorOpenSeconds !== 'number') c.doorOpenSeconds = 14;
-    if (typeof c.rivalAggression !== 'string') c.rivalAggression = 'normal';
+    return window.gameConfig;
+  }
+
+  // ===== BARE HAPTICS & ASTROCADE AUDIO =====
+  function hapticLight()  { try { lib.haptics.play('light');  } catch (_) {} }
+  function hapticMedium() { try { lib.haptics.play('medium'); } catch (_) {} }
+  function hapticHeavy()  { try { lib.haptics.play('heavy');  } catch (_) {} }
+
+  function getAssetUrl(id) {
+    try { return lib.getAsset(id)?.url || null; } catch (_) { return null; }
+  }
+
+  const AudioEngine = {
+    ctx: null,
+    muted: false,
+    unlocked: false,
+    bgm: null,
+    sfxSlap: null,
+    sfxJackpot: null,
+
+    initAssets() {
+      const makeAudio = (id, loop, vol) => {
+        const url = getAssetUrl(id);
+        if (!url) return null;
+        try {
+          const el = new Audio();
+          el.crossOrigin = 'anonymous';
+          el.preload = 'auto';
+          el.loop = !!loop;
+          el.volume = vol;
+          el.src = url;
+          return el;
+        } catch (_) {
+          return null;
+        }
+      };
+      this.bgm = makeAudio('bgm_heist', true, 0.30);
+      this.sfxSlap = makeAudio('sfx_slap', false, 0.72);
+      this.sfxJackpot = makeAudio('sfx_jackpot', false, 0.65);
+    },
+
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { this.ctx = new AC(); } catch (_) {}
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        try { this.ctx.resume(); } catch (_) {}
+      }
+      this.unlocked = true;
+      this.syncBgm();
+    },
+
+    setMuted(m) {
+      this.muted = !!m;
+      this.syncBgm();
+    },
+
+    syncBgm() {
+      if (!this.bgm) return;
+      const shouldPlay = this.unlocked && !this.muted && !document.hidden && S.phase === 'play';
+      if (shouldPlay) {
+        if (this.bgm.paused) {
+          this.bgm.play().catch(() => {});
+        }
+      } else {
+        if (!this.bgm.paused) this.bgm.pause();
+      }
+    },
+
+    playClip(el, rate = 1) {
+      if (this.muted || !el) return;
+      try {
+        el.currentTime = 0;
+        el.playbackRate = clamp(rate, 0.75, 1.45);
+        el.play().catch(() => {});
+      } catch (_) {}
+    },
+
+    tone(freq, dur, type = 'triangle', gainPeak = 0.14, endFreq = null, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const t0 = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), t0 + dur);
+        }
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      } catch (_) {}
+    },
+
+    playSlapSwing() {
+      this.tone(360, 0.11, 'sine', 0.11, 140);
+    },
+
+    playSlapHit(combo) {
+      const idx = clamp((combo || 1) - 1, 0, PENTATONIC.length - 1);
+      const pitch = 0.96 + idx * 0.055;
+      this.playClip(this.sfxSlap, pitch);
+      this.tone(135, 0.13, 'sawtooth', 0.16, 48);
+      this.tone(PENTATONIC[idx], 0.22, 'triangle', 0.18, PENTATONIC[idx] * 1.04, 0.02);
+      if (combo >= 2) {
+        this.tone(PENTATONIC[Math.min(idx + 2, PENTATONIC.length - 1)], 0.20, 'sine', 0.12, null, 0.06);
+      }
+    },
+
+    playGrabPet(tier) {
+      const base = PENTATONIC[clamp(tier, 0, 5)];
+      this.tone(base * 0.75, 0.11, 'triangle', 0.14, base);
+      this.tone(base * 1.25, 0.18, 'sine', 0.14, base * 1.5, 0.07);
+    },
+
+    playDepositJackpot(isBig) {
+      this.playClip(this.sfxJackpot, isBig ? 1.06 : 1.0);
+      [0, 2, 4, 6].forEach((n, i) => {
+        this.tone(PENTATONIC[n], 0.19, 'triangle', 0.13, null, i * 0.055);
+      });
+    },
+
+    playCoinTick(step = 0) {
+      const f = PENTATONIC[step % PENTATONIC.length];
+      this.tone(f, 0.09, 'sine', 0.07, f * 1.12);
+    },
+
+    playUpgrade() {
+      [0, 2, 5].forEach((n, i) => this.tone(PENTATONIC[n], 0.14, 'triangle', 0.12, null, i * 0.05));
+    },
+
+    playAlert() {
+      this.tone(680, 0.12, 'square', 0.07, 520);
+      this.tone(680, 0.12, 'square', 0.07, 840, 0.13);
+    },
+
+    playRouletteTick(p) {
+      this.tone(420 + p * 340, 0.045, 'triangle', 0.09);
+    },
+  };
+
+  // ===== GAME STATE =====
+  const S = {
+    phase: 'title', // 'title' | 'play'
+    mode: 'play',
+    time: 0,
+    dt: 0.016,
+    fps: 60,
+    hitStop: 0,
+    camZoom: 0,
+    camShake: 0,
+    cash: 120,
+    cashRate: 0,
+    bestRate: 0,
+    slaps: 0,
+    heists: 0,
+    guardsKo: 0,
+    combo: 0,
+    comboTimer: 0,
+    bestPetName: 'Golden Capybara',
+    bestPetRate: 30,
+
+    upgrades: {
+      speed: 1,
+      slap: 1,
+      vault: 1,
+    },
+    drawerOpen: false,
+
+    vaultLockTimer: 0,
+    vaultLockCd: 0,
+
+    // Cycling 20s Micro-Goals
+    microIdx: 0,
+    microProgress: 0,
+    microTimer: 20,
+
+    // Raid Chest Roulette
+    chestActive: false,
+    chestCooldown: 18,
+    chestPulse: 0,
+    rouletteOpen: false,
+    rouletteSpinning: false,
+    roulettePrize: null,
+
+    // Input
+    keys: {},
+    stick: { active: false, id: null, ox: 0, oy: 0, cx: 0, cy: 0, dx: 0, dy: 0 },
+
+    // Entities
+    player: {
+      x: 0,
+      z: 7.2,
+      vx: 0,
+      vz: 0,
+      rotY: Math.PI,
+      walkPhase: 0,
+      slapCd: 0,
+      slapCdMax: 0.58,
+      slapAnim: 0,
+      stunTimer: 0,
+      carryPet: null,
+      carryMesh: null,
+      hurtGrace: 0,
+    },
+
+    homePedestals: [],
+    villas: [],
+    guards: [],
+    thieves: [],
+    obstacles: [],
+    coins: [],
+    shockwaves: [],
+    particles: [],
+    popups: [],
+    palms: [],
+    floaties: [],
+    globalLeaderboard: [],
+    saveDirty: false,
+    saveAccum: 0,
+    incomePopupTimer: 0,
+    lastHudCash: -1,
+    cashPopTimer: 0,
+    thiefAlertTimer: 0,
+  };
+
+  // ===== THREE.JS ENGINE CONTAINER =====
+  const G = {
+    renderer: null,
+    scene: null,
+    camera: null,
+    sun: null,
+    hemi: null,
+    rim: null,
+    skyMat: null,
+    skyMesh: null,
+    waterMat: null,
+    post: null,
+    postEnabled: false,
+    webglOk: false,
+    viewW: 720,
+    viewH: 1280,
+    fxCtx: null,
+    fxDpr: 1,
+    mat: {},
+    geo: {},
+    tex: {},
+    playerGroup: null,
+    vaultBarrierGroup: null,
+    homeDropRing: null,
+    chestGroup: null,
+    chestBeacon: null,
+    tmpV: null,
+    tmpV2: null,
+  };
+
+  const UI = {};
+
+  // ===== PROCEDURAL PBR CANVAS TEXTURES (ALBEDO + ROUGHNESS + BUMP + CONTACT AO) =====
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
     return c;
   }
 
-  function petRate(pet, rebirthMult) {
-    if (!pet) return 0;
-    const def = PET_CATALOG[pet.typeId] || PET_CATALOG.duck;
-    const mut = MUTATIONS[pet.mutation] || MUTATIONS.none;
-    const cfg = getCfg();
-    return Math.max(1, Math.round(def.baseRate * mut.mult * (rebirthMult || 1) * cfg.incomeMultiplier));
+  function configureTex(canvas, repeatX, repeatY, isColor, maxAniso) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, maxAniso || 4);
+    tex.needsUpdate = true;
+    return tex;
   }
 
-  function petCost(pet) {
-    if (!pet) return 100;
-    const def = PET_CATALOG[pet.typeId] || PET_CATALOG.duck;
-    const mut = MUTATIONS[pet.mutation] || MUTATIONS.none;
-    return Math.round(def.cost * (mut.id === 'rainbow' ? 2.6 : mut.id === 'gold' ? 1.5 : 1));
-  }
+  function createTerracottaPlazaPBR(maxAniso) {
+    const sz = 512;
+    const cAlb = makeCanvas(sz, sz);
+    const cRgh = makeCanvas(sz, sz);
+    const cBmp = makeCanvas(sz, sz);
+    const a = cAlb.getContext('2d');
+    const r = cRgh.getContext('2d');
+    const b = cBmp.getContext('2d');
 
-  function makePet(typeId, mutation) {
+    // Warm sunlit mortar grout base
+    a.fillStyle = '#ba926d';
+    a.fillRect(0, 0, sz, sz);
+    r.fillStyle = '#e0e0e0';
+    r.fillRect(0, 0, sz, sz);
+    b.fillStyle = '#383838';
+    b.fillRect(0, 0, sz, sz);
+
+    const grid = 4;
+    const tile = sz / grid;
+    const tones = ['#e4a678', '#da9767', '#eab285', '#d58f5f'];
+
+    for (let gy = 0; gy < grid; gy++) {
+      for (let gx = 0; gx < grid; gx++) {
+        const x = gx * tile + 5;
+        const y = gy * tile + 5;
+        const tw = tile - 10;
+        const tone = tones[(gx * 3 + gy * 5) % tones.length];
+
+        // Tile body
+        const grad = a.createLinearGradient(x, y, x + tw, y + tw);
+        grad.addColorStop(0, tone);
+        grad.addColorStop(1, '#c88052');
+        a.fillStyle = grad;
+        a.fillRect(x, y, tw, tw);
+
+        // Subtle sunlit sheen & mineral speckles
+        for (let i = 0; i < 42; i++) {
+          const sx = x + ((gx * 73 + i * 37) % tw);
+          const sy = y + ((gy * 61 + i * 53) % tw);
+          a.fillStyle = i % 2 === 0 ? 'rgba(255,244,225,0.16)' : 'rgba(165,92,48,0.11)';
+          a.fillRect(sx, sy, 4, 4);
+        }
+
+        // Cream travertine corner diamond inlay
+        a.fillStyle = '#faefe0';
+        a.beginPath();
+        a.moveTo(gx * tile, gy * tile - 11);
+        a.lineTo(gx * tile + 11, gy * tile);
+        a.lineTo(gx * tile, gy * tile + 11);
+        a.lineTo(gx * tile - 11, gy * tile);
+        a.closePath();
+        a.fill();
+
+        // Roughness tile glaze (medium-gloss terracotta)
+        r.fillStyle = (gx + gy) % 2 === 0 ? '#747474' : '#828282';
+        r.fillRect(x, y, tw, tw);
+
+        // Raised bump tile face
+        b.fillStyle = '#d4d4d4';
+        b.fillRect(x + 2, y + 2, tw - 4, tw - 4);
+        b.strokeStyle = '#9a9a9a';
+        b.lineWidth = 4;
+        b.strokeRect(x + 1, y + 1, tw - 2, tw - 2);
+      }
+    }
+
     return {
-      uid: 'p_' + Math.random().toString(36).slice(2, 9),
-      typeId: PET_CATALOG[typeId] ? typeId : 'duck',
-      mutation: MUTATIONS[mutation] ? mutation : 'none',
-      bobPhase: Math.random() * Math.PI * 2,
+      map: configureTex(cAlb, 9, 9, true, maxAniso),
+      roughnessMap: configureTex(cRgh, 9, 9, false, maxAniso),
+      bumpMap: configureTex(cBmp, 9, 9, false, maxAniso),
     };
   }
 
-  function rollMutation(bonusLuck) {
-    const r = Math.random();
-    if (r < 0.06 + (bonusLuck || 0) * 0.02) return 'rainbow';
-    if (r < 0.24 + (bonusLuck || 0) * 0.04) return 'gold';
-    return 'none';
-  }
+  function createVaultMarblePBR(maxAniso) {
+    const sz = 512;
+    const cAlb = makeCanvas(sz, sz);
+    const cRgh = makeCanvas(sz, sz);
+    const cBmp = makeCanvas(sz, sz);
+    const a = cAlb.getContext('2d');
+    const r = cRgh.getContext('2d');
+    const b = cBmp.getContext('2d');
 
-  // ===== ASTROCADE LIB & HAPTICS =====
-  function getLib() {
-    if (typeof window !== 'undefined' && window.lib) return window.lib;
-    if (typeof lib !== 'undefined') return lib;
-    return null;
-  }
+    const g = a.createLinearGradient(0, 0, sz, sz);
+    g.addColorStop(0, '#f7fffb');
+    g.addColorStop(0.5, '#dff8ef');
+    g.addColorStop(1, '#f4fcf7');
+    a.fillStyle = g;
+    a.fillRect(0, 0, sz, sz);
 
-  let lastTapHapticMs = 0;
-
-  function haptic(kind) {
-    if (kind === 'tap') {
-      const now = performance.now();
-      if (now - lastTapHapticMs < 80) return;
-      lastTapHapticMs = now;
+    // Emerald & gold marble veining
+    for (let i = 0; i < 18; i++) {
+      a.strokeStyle = i % 3 === 0 ? 'rgba(245, 179, 44, 0.34)' : 'rgba(18, 184, 154, 0.22)';
+      a.lineWidth = i % 3 === 0 ? 2.5 : 4.2;
+      a.beginPath();
+      let vx = (i * 47) % sz;
+      a.moveTo(vx, 0);
+      for (let y = 0; y <= sz; y += 32) {
+        vx += Math.sin(y * 0.03 + i * 1.4) * 14;
+        a.lineTo(vx, y);
+      }
+      a.stroke();
     }
-    try { lib.haptics.play(kind); } catch (_) {}
+
+    // Crisp gold inlay tile grid
+    a.strokeStyle = '#e8aa2a';
+    a.lineWidth = 5;
+    a.strokeRect(12, 12, sz - 24, sz - 24);
+    a.strokeStyle = 'rgba(232, 170, 42, 0.45)';
+    a.lineWidth = 2;
+    a.beginPath();
+    a.moveTo(sz / 2, 12); a.lineTo(sz / 2, sz - 12);
+    a.moveTo(12, sz / 2); a.lineTo(sz - 12, sz / 2);
+    a.stroke();
+
+    // Glossy polished marble roughness
+    r.fillStyle = '#3c3c3c';
+    r.fillRect(0, 0, sz, sz);
+    r.strokeStyle = '#242424';
+    r.lineWidth = 6;
+    r.strokeRect(12, 12, sz - 24, sz - 24);
+
+    b.fillStyle = '#c8c8c8';
+    b.fillRect(0, 0, sz, sz);
+    b.strokeStyle = '#707070';
+    b.lineWidth = 4;
+    b.strokeRect(12, 12, sz - 24, sz - 24);
+
+    return {
+      map: configureTex(cAlb, 2, 1.5, true, maxAniso),
+      roughnessMap: configureTex(cRgh, 2, 1.5, false, maxAniso),
+      bumpMap: configureTex(cBmp, 2, 1.5, false, maxAniso),
+    };
   }
 
-  // ===== ASTROCADE CDN ASSETS (SPRITES, BGM & SFX) =====
-  const SPRITE_IDS = [
-    'hero_slap',
-    'guard_rival',
-    'egg_dragon',
-    'pet_capybara',
-    'pet_galaxy_cat',
-    'pet_laser_shark',
-  ];
+  function createStuccoPBR(maxAniso) {
+    const sz = 256;
+    const cAlb = makeCanvas(sz, sz);
+    const cRgh = makeCanvas(sz, sz);
+    const cBmp = makeCanvas(sz, sz);
+    const a = cAlb.getContext('2d');
+    const r = cRgh.getContext('2d');
+    const b = cBmp.getContext('2d');
 
-  const PET_SPRITE_MAP = {
-    egg_dragon: 'egg_dragon',
-    dragon: 'egg_dragon',
-    capybara: 'pet_capybara',
-    galaxy_cat: 'pet_galaxy_cat',
-    shark: 'pet_laser_shark',
-  };
+    a.fillStyle = '#f9f2e8';
+    a.fillRect(0, 0, sz, sz);
+    r.fillStyle = '#c8c8c8';
+    r.fillRect(0, 0, sz, sz);
+    b.fillStyle = '#808080';
+    b.fillRect(0, 0, sz, sz);
 
-  const SPRITES = Object.create(null);
-  const CDN_SFX = Object.create(null);
-  let bgmAudio = null;
-  let audioUnlocked = false;
-  let assetsPreloaded = false;
+    for (let i = 0; i < 420; i++) {
+      const x = (i * 59) % sz;
+      const y = (i * 97) % sz;
+      const rad = 5 + (i % 14);
+      a.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(180,145,115,0.08)';
+      a.beginPath(); a.arc(x, y, rad, 0, Math.PI * 2); a.fill();
+      b.fillStyle = i % 2 === 0 ? 'rgba(220,220,220,0.18)' : 'rgba(65,65,65,0.16)';
+      b.beginPath(); b.arc(x, y, rad * 0.7, 0, Math.PI * 2); b.fill();
+    }
 
-  function resolveAssetUrl(id) {
+    return {
+      map: configureTex(cAlb, 2, 2, true, maxAniso),
+      roughnessMap: configureTex(cRgh, 2, 2, false, maxAniso),
+      bumpMap: configureTex(cBmp, 2, 2, false, maxAniso),
+    };
+  }
+
+  function createRoofTilePBR(maxAniso) {
+    const sz = 256;
+    const cAlb = makeCanvas(sz, sz);
+    const cBmp = makeCanvas(sz, sz);
+    const a = cAlb.getContext('2d');
+    const b = cBmp.getContext('2d');
+
+    a.fillStyle = '#d9653c';
+    a.fillRect(0, 0, sz, sz);
+    b.fillStyle = '#606060';
+    b.fillRect(0, 0, sz, sz);
+
+    const cols = 8;
+    const rows = 6;
+    const cw = sz / cols;
+    const rh = sz / rows;
+    for (let ry = 0; ry < rows; ry++) {
+      for (let cx = 0; cx < cols; cx++) {
+        const x = cx * cw;
+        const y = ry * rh;
+        const grad = a.createLinearGradient(x, y, x + cw, y);
+        grad.addColorStop(0, '#b94b28');
+        grad.addColorStop(0.5, '#ea7b4f');
+        grad.addColorStop(1, '#ae4220');
+        a.fillStyle = grad;
+        a.fillRect(x + 1, y + 2, cw - 2, rh - 4);
+
+        const bg = b.createLinearGradient(x, y, x + cw, y);
+        bg.addColorStop(0, '#3a3a3a');
+        bg.addColorStop(0.5, '#efefef');
+        bg.addColorStop(1, '#3a3a3a');
+        b.fillStyle = bg;
+        b.fillRect(x + 1, y + 2, cw - 2, rh - 3);
+      }
+    }
+
+    return {
+      map: configureTex(cAlb, 3, 2, true, maxAniso),
+      bumpMap: configureTex(cBmp, 3, 2, false, maxAniso),
+    };
+  }
+
+  function createStripeTex(c1, c2, stripes, maxAniso) {
+    const sz = 256;
+    const c = makeCanvas(sz, sz);
+    const ctx = c.getContext('2d');
+    const w = sz / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+      ctx.fillRect(i * w, 0, w + 1, sz);
+    }
+    return configureTex(c, 1, 1, true, maxAniso);
+  }
+
+  function createSunCompassMosaicTex(maxAniso) {
+    const sz = 512;
+    const c = makeCanvas(sz, sz);
+    const ctx = c.getContext('2d');
+    const cx = sz / 2;
+    const cy = sz / 2;
+
+    ctx.fillStyle = '#f8e6ce';
+    ctx.fillRect(0, 0, sz, sz);
+
+    // Outer turquoise resort tile ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+    ctx.fillStyle = '#22b8cf';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 212, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff5e4';
+    ctx.fill();
+
+    // 16 sunburst terracotta & mango rays
+    for (let i = 0; i < 16; i++) {
+      const a0 = (i / 16) * Math.PI * 2;
+      const a1 = ((i + 0.5) / 16) * Math.PI * 2;
+      const a2 = ((i + 1) / 16) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a0) * 185, cy + Math.sin(a0) * 185);
+      ctx.lineTo(cx + Math.cos(a1) * 206, cy + Math.sin(a1) * 206);
+      ctx.lineTo(cx + Math.cos(a2) * 185, cy + Math.sin(a2) * 185);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? '#ff9f1c' : '#ff6b5a';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff9ee';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#18b5aa';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffbe42';
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, maxAniso || 4);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function createContactAOTex() {
+    const sz = 128;
+    const c = makeCanvas(sz, sz);
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(sz / 2, sz / 2, 6, sz / 2, sz / 2, sz / 2);
+    g.addColorStop(0, 'rgba(54, 28, 14, 0.44)');
+    g.addColorStop(0.55, 'rgba(54, 28, 14, 0.20)');
+    g.addColorStop(1, 'rgba(54, 28, 14, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, sz, sz);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // ===== SKY DOME SHADER + TROPICAL INFINITY POOL WATER SHADER =====
+  function createSkyDomeMaterial(isEnv) {
+    return new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.45, 0.56, -0.69).normalize() },
+        uEnvBoost: { value: isEnv ? 1.12 : 1.0 },
+      },
+      vertexShader: [
+        'varying vec3 vWorldDir;',
+        'void main() {',
+        '  vWorldDir = normalize(position);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform vec3 uSunDir;',
+        'uniform float uEnvBoost;',
+        'varying vec3 vWorldDir;',
+        'float cloudHash(vec2 p) {',
+        '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);',
+        '}',
+        'float cloudNoise(vec2 p) {',
+        '  vec2 i = floor(p);',
+        '  vec2 f = fract(p);',
+        '  vec2 u = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), u.x),',
+        '             mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), u.x), u.y);',
+        '}',
+        'void main() {',
+        '  vec3 d = normalize(vWorldDir);',
+        '  float h = clamp(d.y, -0.25, 1.0);',
+        '  // Warm sandy horizon (#ffecd1) -> sunlit mango-apricot -> vivid resort-cyan zenith (#22b8cf)',
+        '  vec3 sandHorizon = vec3(1.00, 0.925, 0.820);',
+        '  vec3 apricotBand = vec3(0.99, 0.855, 0.720);',
+        '  vec3 aquaMid     = vec3(0.32, 0.825, 0.885);',
+        '  vec3 cyanZenith  = vec3(0.133, 0.722, 0.812);',
+        '  vec3 col = mix(sandHorizon, apricotBand, smoothstep(-0.04, 0.14, h));',
+        '  col = mix(col, aquaMid, smoothstep(0.10, 0.42, h));',
+        '  col = mix(col, cyanZenith, smoothstep(0.36, 0.92, h));',
+        '  // Below horizon warm turquoise-sand bounce for IBL',
+        '  vec3 belowCol = vec3(0.76, 0.56, 0.39);',
+        '  col = mix(belowCol, col, smoothstep(-0.22, 0.02, h));',
+        '  // Soft painterly resort cumulus clouds',
+        '  if (d.y > 0.03) {',
+        '    vec2 uv = d.xz / (d.y + 0.28) * 1.45 + vec2(uTime * 0.012, uTime * 0.005);',
+        '    float n = cloudNoise(uv) * 0.62 + cloudNoise(uv * 2.15 + 4.2) * 0.38;',
+        '    float puff = smoothstep(0.55, 0.80, n) * smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.65, 0.95, d.y));',
+        '    col = mix(col, vec3(1.0, 0.985, 0.955), puff * 0.62);',
+        '  }',
+        '  // Bright tropical sun disc + mango halo',
+        '  float sunDot = max(dot(d, normalize(uSunDir)), 0.0);',
+        '  col += vec3(1.0, 0.86, 0.62) * pow(sunDot, 12.0) * 0.38;',
+        '  col += vec3(1.4, 1.25, 0.95) * smoothstep(0.9965, 0.9992, sunDot) * 1.35;',
+        '  gl_FragColor = vec4(col * uEnvBoost, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+  }
+
+  function createTropicalWaterMaterial() {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.45, 0.56, -0.69).normalize() },
+      },
+      vertexShader: [
+        'varying vec3 vWorldPos;',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform vec3 uSunDir;',
+        'varying vec3 vWorldPos;',
+        'void main() {',
+        '  vec2 p = vWorldPos.xz;',
+        '  // Signed distance to resort island deck (+/-24.4 x +/-23.4)',
+        '  vec2 q = abs(p) - vec2(24.4, 23.4);',
+        '  float edgeDist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);',
+        '  // Animated layered pool caustics',
+        '  float w1 = sin(p.x * 0.55 + uTime * 1.6 + sin(p.y * 0.35 - uTime * 1.1));',
+        '  float w2 = sin(p.y * 0.62 - uTime * 1.35 + cos(p.x * 0.42 + uTime * 0.9));',
+        '  float caust = smoothstep(0.42, 0.95, (w1 * w2) * 0.5 + 0.5);',
+        '  vec3 shallow = vec3(0.16, 0.88, 0.85);',
+        '  vec3 midAqua = vec3(0.06, 0.68, 0.80);',
+        '  vec3 deepSea = vec3(0.03, 0.47, 0.66);',
+        '  vec3 col = mix(shallow, midAqua, smoothstep(0.0, 14.0, edgeDist));',
+        '  col = mix(col, deepSea, smoothstep(14.0, 58.0, edgeDist));',
+        '  col += vec3(0.32, 0.95, 0.92) * caust * (0.28 * (1.0 - smoothstep(10.0, 62.0, edgeDist)));',
+        '  // Crisp resort sun sparkles',
+        '  float spark = pow(max(0.0, sin(p.x * 1.8 + uTime * 2.4) * cos(p.y * 1.7 - uTime * 2.1)), 12.0);',
+        '  col += vec3(1.15, 1.05, 0.88) * spark * 0.55;',
+        '  // Gentle white animated infinity-pool shoreline foam',
+        '  float foamWave = sin(edgeDist * 2.8 - uTime * 3.0) * 0.5 + 0.5;',
+        '  float foam = (1.0 - smoothstep(0.0, 2.2, edgeDist)) * (0.58 + 0.42 * foamWave);',
+        '  col = mix(col, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 0.88));',
+        '  // Light coastal horizon fade matching FogExp2(#dff6fa)',
+        '  float dCam = length(p) / 108.0;',
+        '  col = mix(col, vec3(0.875, 0.965, 0.980), smoothstep(0.45, 1.0, dCam));',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+  }
+
+  // ===== 2-PASS CINEMATIC POST-PROCESSING (HalfFloatType HDR BLOOM + ACES FILMIC + SPLIT-TONE) =====
+  function createPostPipeline(renderer, viewW, viewH) {
     try {
-      return lib.getAsset(id)?.url || null;
+      const gl = renderer.getContext();
+      if (!gl) return null;
+      const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      const hasFloatFBO = !!(isWebGL2 && gl.getExtension('EXT_color_buffer_float'));
+      const hasHalfFloatFBO = !!(hasFloatFBO || gl.getExtension('EXT_color_buffer_half_float'));
+      if (!hasHalfFloatFBO) return null;
+
+      const dpr = renderer.getPixelRatio();
+      const rw = Math.max(2, Math.round(viewW * dpr));
+      const rh = Math.max(2, Math.round(viewH * dpr));
+      const bw = Math.max(2, Math.round(rw * 0.45));
+      const bh = Math.max(2, Math.round(rh * 0.45));
+
+      const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: true,
+        samples: hasFloatFBO ? 4 : 0,
+      });
+
+      const bloomOpts = {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: false,
+      };
+      const bloomA = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+      const bloomB = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const quadGeo = new THREE.PlaneGeometry(2, 2);
+      const passVert = [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+        '}',
+      ].join('\n');
+
+      const brightBlurHMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: sceneRT.texture },
+          uTexel: { value: new THREE.Vector2(1.4 / bw, 0.0) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'vec3 softBright(vec3 c) {',
+          '  float br = max(c.r, max(c.g, c.b));',
+          '  float thr = 0.96;',
+          '  float knee = 0.36;',
+          '  float soft = clamp(br - thr + knee, 0.0, 2.0 * knee);',
+          '  soft = (soft * soft) / (4.0 * knee + 0.0001);',
+          '  float contrib = max(soft, br - thr) / max(br, 0.0001);',
+          '  return c * max(contrib, 0.0);',
+          '}',
+          'void main() {',
+          '  vec3 acc = softBright(texture2D(tInput, vUv).rgb) * 0.227027;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 3.2307).rgb) * 0.070270;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 3.2307).rgb) * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const blurVMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: bloomA.texture },
+          uTexel: { value: new THREE.Vector2(0.0, 1.4 / bh) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vec3 acc = texture2D(tInput, vUv).rgb * 0.227027;',
+          '  acc += texture2D(tInput, vUv + uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv - uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv + uTexel * 3.2307).rgb * 0.070270;',
+          '  acc += texture2D(tInput, vUv - uTexel * 3.2307).rgb * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const compositeMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tScene: { value: sceneRT.texture },
+          tBloom: { value: bloomB.texture },
+          uExposure: { value: 0.87 },
+          uBloomStrength: { value: 0.26 },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tScene;',
+          'uniform sampler2D tBloom;',
+          'uniform float uExposure;',
+          'uniform float uBloomStrength;',
+          'varying vec2 vUv;',
+          'vec3 acesFilm(vec3 x) {',
+          '  const float a = 2.51;',
+          '  const float b = 0.03;',
+          '  const float c = 2.43;',
+          '  const float d = 0.59;',
+          '  const float e = 0.14;',
+          '  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);',
+          '}',
+          'void main() {',
+          '  vec3 hdr = texture2D(tScene, vUv).rgb;',
+          '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
+          '  vec3 col = hdr + bloom * uBloomStrength;',
+          '  col = acesFilm(col * uExposure);',
+          '  // Warm-coral sunlit highlights + cool turquoise shadows split-tone',
+          '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  vec3 aquaShadow = vec3(0.94, 1.01, 1.05);',
+          '  vec3 coralWarm  = vec3(1.06, 1.00, 0.94);',
+          '  col *= mix(aquaShadow, coralWarm, smoothstep(0.16, 0.84, luma));',
+          '  // Crisp S-curve micro-contrast & tropical vibrancy',
+          '  col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);',
+          '  float sl = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  col = clamp(mix(vec3(sl), col, 1.13), 0.0, 1.0);',
+          '  vec2 p = vUv * 2.0 - 1.0;',
+          '  float vig = 1.0 - 0.09 * smoothstep(0.52, 1.48, dot(p, p));',
+          '  col *= vig;',
+          '  col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const sceneBright = new THREE.Scene();
+      sceneBright.add(new THREE.Mesh(quadGeo, brightBlurHMat));
+      const sceneBlurV = new THREE.Scene();
+      sceneBlurV.add(new THREE.Mesh(quadGeo, blurVMat));
+      const sceneComp = new THREE.Scene();
+      sceneComp.add(new THREE.Mesh(quadGeo, compositeMat));
+
+      return {
+        sceneRT, bloomA, bloomB,
+        postCam, sceneBright, sceneBlurV, sceneComp,
+        brightBlurHMat, blurVMat, compositeMat,
+      };
     } catch (_) {
       return null;
     }
   }
 
-  function createCdnSfx(url) {
-    const audio = new Audio();
-    audio.preload = 'auto';
-    const entry = { audio, loaded: false, url };
-    const markLoaded = () => { entry.loaded = true; };
-    audio.addEventListener('canplay', markLoaded, { once: true });
-    audio.addEventListener('canplaythrough', markLoaded, { once: true });
-    audio.addEventListener('loadeddata', markLoaded, { once: true });
-    audio.src = url;
-    try { audio.load(); } catch (_) {}
-    return entry;
+  function resizePostPipeline(viewW, viewH) {
+    if (!G.post || !G.renderer) return;
+    const dpr = G.renderer.getPixelRatio();
+    const rw = Math.max(2, Math.round(viewW * dpr));
+    const rh = Math.max(2, Math.round(viewH * dpr));
+    const bw = Math.max(2, Math.round(rw * 0.45));
+    const bh = Math.max(2, Math.round(rh * 0.45));
+    G.post.sceneRT.setSize(rw, rh);
+    G.post.bloomA.setSize(bw, bh);
+    G.post.bloomB.setSize(bw, bh);
+    G.post.brightBlurHMat.uniforms.uTexel.value.set(1.4 / bw, 0.0);
+    G.post.blurVMat.uniforms.uTexel.value.set(0.0, 1.4 / bh);
   }
 
-  function preloadAssets() {
-    if (assetsPreloaded) return;
-    assetsPreloaded = true;
-
-    for (const id of SPRITE_IDS) {
-      const url = resolveAssetUrl(id);
-      if (!url) continue;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = url;
-      SPRITES[id] = img;
-    }
-
-    const bgmUrl = resolveAssetUrl('bgm_heist');
-    if (bgmUrl) {
-      bgmAudio = new Audio();
-      bgmAudio.loop = true;
-      bgmAudio.preload = 'auto';
-      bgmAudio.volume = 0.32;
-      bgmAudio.addEventListener('canplay', () => syncBgm());
-      bgmAudio.src = bgmUrl;
-      try { bgmAudio.load(); } catch (_) {}
-    }
-
-    for (const sfxId of ['sfx_slap', 'sfx_jackpot']) {
-      const sfxUrl = resolveAssetUrl(sfxId);
-      if (sfxUrl) {
-        CDN_SFX[sfxId] = createCdnSfx(sfxUrl);
-      }
-    }
+  // ===== SHARED GEOMETRIES, MATERIALS & FLAT-RING SPINNER HELPERS =====
+  // Every flat XZ ring lives inside a wrapper Group with child rotated ONCE on X,
+  // so runtime spinning ALWAYS animates group.rotation.y (never rotation.z).
+  function createFlatRingSpinner(innerR, outerR, segs, mat, y) {
+    const group = new THREE.Group();
+    if (y !== undefined) group.position.y = y;
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, segs), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    group.add(mesh);
+    group.userData.ringMesh = mesh;
+    return group;
   }
 
-  function getReadySprite(id) {
-    if (!id) return null;
-    const img = SPRITES[id];
-    return img && img.complete && img.naturalWidth > 0 ? img : null;
+  function createFlatTorusSpinner(radius, tube, radSegs, tubSegs, mat, y) {
+    const group = new THREE.Group();
+    if (y !== undefined) group.position.y = y;
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, radSegs, tubSegs), mat);
+    mesh.rotation.x = Math.PI / 2;
+    group.add(mesh);
+    group.userData.torusMesh = mesh;
+    return group;
   }
 
-  function drawSpriteFit(c, img, targetSize, offsetY) {
-    const aspect = img.naturalWidth / img.naturalHeight;
-    let dw, dh;
-    if (aspect >= 1) {
-      dw = targetSize;
-      dh = targetSize / aspect;
-    } else {
-      dh = targetSize;
-      dw = targetSize * aspect;
-    }
-    c.drawImage(img, -dw * 0.5, -dh * 0.5 + (offsetY || 0), dw, dh);
+  function createContactAODecal(radius, x, z, y = 0.025) {
+    const m = new THREE.Mesh(G.geo.aoPlane, G.mat.contactAO);
+    m.rotation.x = -Math.PI / 2;
+    m.scale.set(radius * 2, radius * 2, 1);
+    m.position.set(x, y, z);
+    return m;
   }
 
-  function syncBgm() {
-    if (!bgmAudio) return;
-    if (G.muted || document.hidden || !audioUnlocked) {
-      if (!bgmAudio.paused) bgmAudio.pause();
-      return;
-    }
-    bgmAudio.loop = true;
-    bgmAudio.volume = 0.32;
-    if (bgmAudio.paused) {
-      const p = bgmAudio.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    }
-  }
+  function initSharedAssets(maxAniso) {
+    const plazaPBR = createTerracottaPlazaPBR(maxAniso);
+    const marblePBR = createVaultMarblePBR(maxAniso);
+    const stuccoPBR = createStuccoPBR(maxAniso);
+    const roofPBR = createRoofTilePBR(maxAniso);
 
-  function unlockAudio() {
-    audioUnlocked = true;
-    syncBgm();
-    for (const id of ['sfx_slap', 'sfx_jackpot']) {
-      const entry = CDN_SFX[id];
-      if (entry && !entry.loaded && entry.audio.readyState === 0) {
-        try { entry.audio.load(); } catch (_) {}
-      }
-    }
-  }
+    G.tex.mosaic = createSunCompassMosaicTex(maxAniso);
+    G.tex.ao = createContactAOTex();
+    G.tex.coralStripe = createStripeTex('#ff635c', '#fffaf2', 12, maxAniso);
+    G.tex.mangoStripe = createStripeTex('#ff9f1c', '#fffaf2', 12, maxAniso);
+    G.tex.aquaStripe = createStripeTex('#18bfb2', '#fffaf2', 12, maxAniso);
+    G.tex.shirtPlayer = createStripeTex('#ff5e5b', '#fffaf0', 10, maxAniso);
 
-  function playCdnSfx(id, volume) {
-    if (G.muted || document.hidden) return false;
-    const entry = CDN_SFX[id];
-    if (!entry || !entry.audio) return false;
-    if (!entry.loaded && entry.audio.readyState < 2) return false;
-    try {
-      let node = entry.audio;
-      if (!node.paused && !node.ended) {
-        node = entry.audio.cloneNode();
-      } else {
-        node.currentTime = 0;
-      }
-      node.volume = volume;
-      const p = node.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  // ===== PROCEDURAL WEBAUDIO SFX ENGINE =====
-  const SFX = (() => {
-    let ctx = null;
-    let muted = false;
-    let noiseBuf = null;
-
-    function ensure() {
-      if (muted || G.muted) return null;
-      if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
-        try {
-          ctx = new AC();
-        } catch (_) {
-          return null;
-        }
-      }
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
-      }
-      if (!noiseBuf && ctx) {
-        const len = Math.floor(ctx.sampleRate * 0.25);
-        noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const data = noiseBuf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      }
-      return ctx;
-    }
-
-    function unlock() {
-      ensure();
-      unlockAudio();
-    }
-
-    function setMuted(v) {
-      muted = !!v;
-      G.muted = muted;
-      syncBgm();
-    }
-
-    function isMuted() {
-      return G.muted;
-    }
-
-    function tone(freqStart, freqEnd, dur, type, gainPeak, delay) {
-      const c = ensure();
-      if (!c) return;
-      const t0 = c.currentTime + (delay || 0);
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = type || 'sine';
-      osc.frequency.setValueAtTime(Math.max(30, freqStart), t0);
-      if (freqEnd && freqEnd !== freqStart) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t0 + dur);
-      }
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(gainPeak || 0.16, t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      osc.connect(g);
-      g.connect(c.destination);
-      osc.start(t0);
-      osc.stop(t0 + dur + 0.02);
-    }
-
-    function noise(dur, filterFreq, q, gainPeak, delay) {
-      const c = ensure();
-      if (!c || !noiseBuf) return;
-      const t0 = c.currentTime + (delay || 0);
-      const src = c.createBufferSource();
-      src.buffer = noiseBuf;
-      const filt = c.createBiquadFilter();
-      filt.type = 'bandpass';
-      filt.frequency.setValueAtTime(filterFreq || 1200, t0);
-      filt.Q.setValueAtTime(q || 1.2, t0);
-      const g = c.createGain();
-      g.gain.setValueAtTime(gainPeak || 0.25, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      src.connect(filt);
-      filt.connect(g);
-      g.connect(c.destination);
-      src.start(t0);
-      src.stop(t0 + dur + 0.02);
-    }
-
-    return {
-      unlock,
-      setMuted,
-      isMuted,
-      whoosh() {
-        noise(0.11, 900, 1.5, 0.14);
-        tone(340, 140, 0.1, 'triangle', 0.09);
-      },
-      slap(big) {
-        noise(0.12, 1650, 0.9, big ? 0.36 : 0.28);
-        tone(190, 46, 0.14, 'sine', big ? 0.34 : 0.26);
-        tone(680, 220, 0.08, 'square', 0.11);
-      },
-      whistle() {
-        const c = ensure();
-        if (!c) return;
-        const t0 = c.currentTime + 0.04;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(540, t0);
-        osc.frequency.exponentialRampToValueAtTime(1420, t0 + 0.18);
-        osc.frequency.exponentialRampToValueAtTime(640, t0 + 0.36);
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.linearRampToValueAtTime(0.14, t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
-        osc.connect(g);
-        g.connect(c.destination);
-        osc.start(t0);
-        osc.stop(t0 + 0.4);
-      },
-      coin(step) {
-        const idx = clamp(step, 0, PENTATONIC.length - 1);
-        const f = PENTATONIC[idx];
-        tone(f, f * 1.01, 0.14, 'triangle', 0.14);
-        tone(f * 2, f * 2.02, 0.09, 'sine', 0.07, 0.01);
-      },
-      yoink() {
-        tone(330, 880, 0.16, 'triangle', 0.18);
-        tone(660, 1320, 0.14, 'sine', 0.11, 0.05);
-      },
-      drop() {
-        tone(140, 60, 0.15, 'sine', 0.25);
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-          tone(f, f, 0.22, 'triangle', 0.14, i * 0.055);
-        });
-      },
-      rarityFanfare(tier) {
-        const notes = tier >= 5
-          ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
-          : [440, 554.37, 659.25, 880];
-        notes.forEach((f, i) => {
-          tone(f, f * 1.005, 0.32, 'triangle', 0.15, i * 0.065);
-          tone(f * 1.5, f * 1.5, 0.22, 'sine', 0.06, i * 0.065 + 0.02);
-        });
-      },
-      laserLock() {
-        tone(220, 660, 0.22, 'sawtooth', 0.08);
-        tone(440, 880, 0.25, 'sine', 0.14, 0.04);
-      },
-      laserZap() {
-        tone(170, 90, 0.14, 'sawtooth', 0.12);
-        noise(0.08, 2400, 2.2, 0.12);
-      },
-      siren() {
-        tone(740, 587, 0.18, 'sawtooth', 0.09, 0);
-        tone(587, 740, 0.18, 'sawtooth', 0.09, 0.18);
-      },
-      upgrade() {
-        [523.25, 783.99, 1046.5].forEach((f, i) => {
-          tone(f, f, 0.16, 'triangle', 0.15, i * 0.05);
-        });
-      },
-      rebirth() {
-        [392, 523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
-          tone(f, f * 1.01, 0.42, 'triangle', 0.16, i * 0.06);
-          tone(f * 0.5, f * 0.5, 0.4, 'sine', 0.1, i * 0.06);
-        });
-      },
-    };
-  })();
-
-  // ===== BASE & WORLD BUILDER =====
-  function buildBaseWalls(b) {
-    const t = 16;
-    const walls = [];
-    const { x, y, w, h, doorSide, doorMin, doorMax } = b;
-
-    if (doorSide === 'top') {
-      walls.push({ x, y, w: doorMin - x, h: t });
-      walls.push({ x: doorMax, y, w: x + w - doorMax, h: t });
-    } else {
-      walls.push({ x, y, w, h: t });
-    }
-
-    if (doorSide === 'bottom') {
-      walls.push({ x, y: y + h - t, w: doorMin - x, h: t });
-      walls.push({ x: doorMax, y: y + h - t, w: x + w - doorMax, h: t });
-    } else {
-      walls.push({ x, y: y + h - t, w, h: t });
-    }
-
-    if (doorSide === 'left') {
-      walls.push({ x, y, w: t, h: doorMin - y });
-      walls.push({ x, y: doorMax, w: t, h: y + h - doorMax });
-    } else {
-      walls.push({ x, y, w: t, h });
-    }
-
-    if (doorSide === 'right') {
-      walls.push({ x: x + w - t, y, w: t, h: doorMin - y });
-      walls.push({ x: x + w - t, y: doorMax, w: t, h: y + h - doorMax });
-    } else {
-      walls.push({ x: x + w - t, y, w: t, h });
-    }
-
-    return walls;
-  }
-
-  function createBases() {
-    const list = [
-      {
-        id: 'player',
-        ownerId: 'player',
-        name: 'YOUR BASE',
-        color: '#22d3ee',
-        accent: '#67e8f9',
-        floor: '#0d273c',
-        x: 170, y: 1260, w: 450, h: 430,
-        doorSide: 'top', doorMin: 305, doorMax: 485,
-        doorCenter: { x: 395, y: 1260 },
-        doorOut: { x: 395, y: 1200 },
-        doorIn: { x: 395, y: 1345 },
-        locked: false,
-        doorTimer: 0,
-        lockPad: { x: 240, y: 1325, r: 42 },
-        pedestals: [
-          { x: 395, y: 1455, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 248, y: 1455, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 542, y: 1455, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 395, y: 1605, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 248, y: 1605, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 542, y: 1605, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-        ],
-      },
-      {
-        id: 'rival_0',
-        ownerId: 'rival_0',
-        name: 'BONK BOT',
-        color: '#fb923c',
-        accent: '#fed7aa',
-        floor: '#321c12',
-        x: 170, y: 690, w: 450, h: 340,
-        doorSide: 'bottom', doorMin: 305, doorMax: 485,
-        doorCenter: { x: 395, y: 1030 },
-        doorOut: { x: 395, y: 1095 },
-        doorIn: { x: 395, y: 955 },
-        locked: false,
-        doorTimer: 22,
-        pedestals: [
-          { x: 395, y: 875, pet: makePet('egg_dragon', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 265, y: 780, pet: makePet('duck', 'gold'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 395, y: 765, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 525, y: 780, pet: makePet('frog', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-        ],
-      },
-      {
-        id: 'rival_1',
-        ownerId: 'rival_1',
-        name: 'CHEF FROG',
-        color: '#f472b6',
-        accent: '#fbcfe8',
-        floor: '#30142a',
-        x: 170, y: 170, w: 450, h: 340,
-        doorSide: 'right', doorMin: 255, doorMax: 425,
-        doorCenter: { x: 620, y: 340 },
-        doorOut: { x: 678, y: 340 },
-        doorIn: { x: 540, y: 340 },
-        locked: false,
-        doorTimer: 11,
-        pedestals: [
-          { x: 265, y: 260, pet: makePet('frog', 'gold'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 430, y: 260, pet: makePet('shark', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 265, y: 420, pet: makePet('duck', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 430, y: 420, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-        ],
-      },
-      {
-        id: 'rival_2',
-        ownerId: 'rival_2',
-        name: 'DRIP SHARK',
-        color: '#a855f7',
-        accent: '#e9d5ff',
-        floor: '#22143a',
-        x: 980, y: 1180, w: 450, h: 350,
-        doorSide: 'left', doorMin: 1270, doorMax: 1440,
-        doorCenter: { x: 980, y: 1355 },
-        doorOut: { x: 922, y: 1355 },
-        doorIn: { x: 1060, y: 1355 },
-        locked: true,
-        doorTimer: 7,
-        pedestals: [
-          { x: 1165, y: 1275, pet: makePet('shark', 'gold'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1335, y: 1275, pet: makePet('dragon', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1165, y: 1435, pet: makePet('frog', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1335, y: 1435, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-        ],
-      },
-      {
-        id: 'rival_3',
-        ownerId: 'rival_3',
-        name: 'MEGA CAT',
-        color: '#facc15',
-        accent: '#fef08a',
-        floor: '#2d240f',
-        x: 980, y: 340, w: 450, h: 350,
-        doorSide: 'left', doorMin: 430, doorMax: 600,
-        doorCenter: { x: 980, y: 515 },
-        doorOut: { x: 922, y: 515 },
-        doorIn: { x: 1060, y: 515 },
-        locked: true,
-        doorTimer: 12,
-        pedestals: [
-          { x: 1165, y: 435, pet: makePet('dragon', 'gold'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1335, y: 435, pet: makePet('capybara', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1165, y: 595, pet: makePet('shark', 'none'), cashPile: 0, incomeTick: 0, bounce: 0 },
-          { x: 1335, y: 595, pet: null, cashPile: 0, incomeTick: 0, bounce: 0 },
-        ],
-      },
-    ];
-    for (const b of list) {
-      b.walls = buildBaseWalls(b);
-    }
-    return list;
-  }
-
-  function createRivals(bases) {
-    const configs = [
-      { id: 'rival_0', name: 'BONK BOT',   color: '#fb923c', hat: 'propeller', baseIdx: 1, x: 395,  y: 995,  cash: 600,  maxPoise: 1, breakSlapLv: 1 },
-      { id: 'rival_1', name: 'CHEF FROG',  color: '#f472b6', hat: 'chef',      baseIdx: 2, x: 475,  y: 340,  cash: 1200, maxPoise: 2, breakSlapLv: 3 },
-      { id: 'rival_2', name: 'DRIP SHARK', color: '#a855f7', hat: 'shades',    baseIdx: 3, x: 1110, y: 1355, cash: 3200, maxPoise: 2, breakSlapLv: 4 },
-      { id: 'rival_3', name: 'MEGA CAT',   color: '#facc15', hat: 'crown',     baseIdx: 4, x: 1110, y: 515,  cash: 8500, maxPoise: 2, breakSlapLv: 5 },
-    ];
-    return configs.map((c, idx) => ({
-      id: c.id,
-      name: c.name,
-      color: c.color,
-      hat: c.hat,
-      base: bases[c.baseIdx],
-      x: c.x,
-      y: c.y,
-      vx: 0,
-      vy: 0,
-      r: 25,
-      facing: Math.PI * 0.5,
-      faceDir: idx >= 2 ? -1 : 1,
-      walkCycle: idx * 1.4,
-      squash: 1,
-      cash: c.cash,
-      carrying: null,
-      carryFromBase: null,
-      carryFromSlot: -1,
-      stunTimer: 0,
-      ragdollZ: 0,
-      ragdollVz: 0,
-      ragdollSpin: 0,
-      ragdollAngle: 0,
-      slapCd: 0,
-      zapCd: 0,
-      aiState: 'PATROL',
-      aiTimer: 2 + idx * 1.3,
-      targetX: c.x,
-      targetY: c.y,
-      targetConveyorId: null,
-      raidTargetBase: null,
-      raidSlotIdx: -1,
-      mood: 'idle',
-      speechText: '',
-      speechTimer: 0,
-      restockTimer: 0,
-      hitFlash: 0,
-      maxPoise: c.maxPoise,
-      poise: c.maxPoise,
-      breakSlapLv: c.breakSlapLv,
-      poiseResetTimer: 0,
-      enraged: false,
-      rageDustTimer: 0,
-    }));
-  }
-
-  // ===== GAME STATE =====
-  let canvas, ctx;
-  let ui = {};
-  let booted = false;
-  let currentMode = 'play';
-  let rafId = 0;
-  let lastFrameMs = 0;
-
-  const G = {
-    time: 0,
-    hitStop: 0,
-    muted: false,
-    cash: 0,
-    displayCash: 0,
-    cashPerSec: 0,
-    bestCashPerSec: 0,
-    lastSubmittedScore: 0,
-    slapLv: 1,
-    speedLv: 1,
-    rebirths: 0,
-    totalSlaps: 0,
-    totalHeists: 0,
-    firstHeistDone: false,
-    firstSlapDone: false,
-    conveyorSpawnTimer: 0.4,
-    conveyorCount: 0,
-    raidCooldown: 14,
-    sirenCooldown: 0,
-    saveTimer: 0,
-    coinCombo: 0,
-    coinComboTimer: 0,
-    lastCoinSfx: 0,
-    alertText: '',
-    alertType: '',
-    alertTimer: 0,
-    shareToastTimer: 0,
-    shareToastLabel: '',
-    lastBestHeistPet: null,
-    leaderboard: [],
-
-    camX: 455,
-    camY: 1125,
-    camZoom: 1,
-    camZoomVel: 0,
-    shakeMag: 0,
-    shakeX: 0,
-    shakeY: 0,
-
-    player: {
-      x: 395,
-      y: 1195,
-      vx: 0,
-      vy: 0,
-      r: 26,
-      facing: -Math.PI * 0.5,
-      faceDir: 1,
-      walkCycle: 0,
-      squash: 1,
-      slapCd: 0,
-      slapMaxCd: 0.42,
-      slapAnim: 0,
-      slapAngle: -Math.PI * 0.5,
-      slapHitRange: 145,
-      carrying: null,
-      carryFromBase: null,
-      carryFromSlot: -1,
-      stunTimer: 0,
-      zapCd: 0,
-      hitFlash: 0,
-      buyTargetId: null,
-      buyProgress: 0,
-      stepDustTimer: 0,
-    },
-
-    bases: [],
-    rivals: [],
-    conveyorPets: [],
-    dashingPets: [],
-    droppedPets: [],
-    coins: [],
-    particles: [],
-    shockwaves: [],
-    popups: [],
-
-    // Input
-    keys: Object.create(null),
-    stick: {
-      active: false,
-      pointerId: null,
-      originX: 0,
-      originY: 0,
-      currX: 0,
-      currY: 0,
-      dx: 0,
-      dy: 0,
-      downTime: 0,
-      maxDrag: 0,
-    },
-  };
-
-  function rebirthMult() {
-    return Math.pow(2, G.rebirths);
-  }
-
-  function slapCost() {
-    return Math.round(250 * Math.pow(1.82, G.slapLv - 1));
-  }
-
-  function speedCost() {
-    return Math.round(300 * Math.pow(1.82, G.speedLv - 1));
-  }
-
-  function rebirthCost() {
-    return Math.round(15000 * Math.pow(4.5, G.rebirths));
-  }
-
-  const CARRY_SLOWDOWN_BY_RARITY = {
-    COMMON: 0.82,
-    RARE: 0.82,
-    EPIC: 0.74,
-    LEGENDARY: 0.74,
-    MYTHIC: 0.67,
-    SECRET: 0.67,
-  };
-  const ENRAGED_SPEED_MULT = 1.25;
-
-  function carrySpeedRatio(pet) {
-    const def = pet && PET_CATALOG[pet.typeId];
-    const baseRatio = (def && CARRY_SLOWDOWN_BY_RARITY[def.rarity]) || 0.82;
-    const speedBonus = Math.min(0.12, Math.max(0, (G.speedLv - 1) * 0.015));
-    return Math.min(0.95, baseRatio + speedBonus);
-  }
-
-  function playerSpeed() {
-    const base = Math.min(490, 268 + (G.speedLv - 1) * 26);
-    if (G.player.carrying) {
-      return base * carrySpeedRatio(G.player.carrying);
-    }
-    return base;
-  }
-
-  function rivalBaseSpeed() {
-    return 215 + Math.min(85, G.speedLv * 12 + G.rebirths * 20);
-  }
-
-  function thiefFleeSpeed() {
-    return Math.min(310, 210 + (G.speedLv - 1) * 14);
-  }
-
-  function playerSlapRange() {
-    return (142 + (G.slapLv - 1) * 15) * (0.85 + getCfg().slapPower * 0.15);
-  }
-
-  function playerKnockback() {
-    return (790 + (G.slapLv - 1) * 115) * getCfg().slapPower;
-  }
-
-  function playerMagnetRadius() {
-    return 145 + (G.speedLv - 1) * 18;
-  }
-
-  function isInsideBase(x, y, base, margin) {
-    const m = margin || 0;
-    return x > base.x + m && x < base.x + base.w - m && y > base.y + m && y < base.y + base.h - m;
-  }
-
-  // ===== EFFECTS & JUICE SPAWNERS =====
-  function addShake(mag) {
-    G.shakeMag = Math.max(G.shakeMag, mag);
-  }
-
-  function addZoomPunch(impulse) {
-    G.camZoom = Math.min(1.13, G.camZoom + impulse);
-    G.camZoomVel = 0;
-  }
-
-  function triggerHitStop(sec) {
-    G.hitStop = Math.max(G.hitStop, sec);
-  }
-
-  function spawnPopup(x, y, text, color, scale, vy) {
-    G.popups.push({
-      x,
-      y,
-      text,
-      color: color || '#ffffff',
-      scale: scale || 1,
-      vy: vy || -75,
-      age: 0,
-      life: 1.05,
+    G.mat.plaza = new THREE.MeshStandardMaterial({
+      map: plazaPBR.map,
+      roughnessMap: plazaPBR.roughnessMap,
+      bumpMap: plazaPBR.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.72,
+      metalness: 0.04,
+      envMapIntensity: 0.9,
     });
-  }
 
-  function spawnShockwave(x, y, maxR, color, lineW) {
-    G.shockwaves.push({
-      x,
-      y,
-      r: 14,
-      maxR: maxR || 140,
-      color: color || '#fef08a',
-      lineW: lineW || 10,
-      age: 0,
-      life: 0.34,
+    G.mat.vaultMarble = new THREE.MeshStandardMaterial({
+      map: marblePBR.map,
+      roughnessMap: marblePBR.roughnessMap,
+      bumpMap: marblePBR.bumpMap,
+      bumpScale: 0.03,
+      roughness: 0.34,
+      metalness: 0.14,
+      envMapIntensity: 1.25,
     });
-  }
 
-  function spawnSparkBurst(x, y, count, colors, speedLo, speedHi) {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = rand(speedLo || 120, speedHi || 420);
-      G.particles.push({
-        kind: 'spark',
-        x,
-        y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        size: rand(5, 12),
-        color: pick(colors),
-        age: 0,
-        life: rand(0.28, 0.56),
-        rot: a,
-        vrot: rand(-9, 9),
-      });
-    }
-  }
-
-  function spawnConfetti(x, y, count) {
-    const colors = ['#fbbf24', '#22d3ee', '#f472b6', '#4ade80', '#a855f7', '#fb7185', '#ffffff'];
-    for (let i = 0; i < count; i++) {
-      const a = rand(-Math.PI, 0) + rand(-0.6, 0.6);
-      const spd = rand(180, 560);
-      G.particles.push({
-        kind: 'confetti',
-        x: x + rand(-24, 24),
-        y: y + rand(-24, 24),
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - rand(60, 180),
-        w: rand(7, 13),
-        h: rand(5, 9),
-        color: pick(colors),
-        age: 0,
-        life: rand(0.9, 1.55),
-        rot: rand(0, Math.PI * 2),
-        vrot: rand(-12, 12),
-      });
-    }
-  }
-
-  function spawnDust(x, y, color) {
-    G.particles.push({
-      kind: 'dust',
-      x: x + rand(-10, 10),
-      y: y + rand(-6, 6),
-      vx: rand(-25, 25),
-      vy: rand(-25, 10),
-      size: rand(7, 13),
-      color: color || 'rgba(226, 232, 240, 0.55)',
-      age: 0,
-      life: rand(0.25, 0.42),
+    G.mat.limestone = new THREE.MeshStandardMaterial({
+      map: stuccoPBR.map,
+      bumpMap: stuccoPBR.bumpMap,
+      bumpScale: 0.04,
+      color: 0xfbf0df,
+      roughness: 0.72,
+      metalness: 0.04,
+      envMapIntensity: 0.85,
     });
+
+    G.mat.roofTile = new THREE.MeshStandardMaterial({
+      map: roofPBR.map,
+      bumpMap: roofPBR.bumpMap,
+      bumpScale: 0.09,
+      roughness: 0.66,
+      metalness: 0.05,
+      envMapIntensity: 0.85,
+    });
+
+    G.mat.makeStucco = (hex) => new THREE.MeshStandardMaterial({
+      map: stuccoPBR.map,
+      roughnessMap: stuccoPBR.roughnessMap,
+      bumpMap: stuccoPBR.bumpMap,
+      bumpScale: 0.05,
+      color: hex,
+      roughness: 0.78,
+      metalness: 0.02,
+      envMapIntensity: 0.82,
+    });
+
+    G.mat.gold = new THREE.MeshStandardMaterial({
+      color: 0xffc436,
+      roughness: 0.24,
+      metalness: 0.82,
+      envMapIntensity: 1.4,
+    });
+
+    G.mat.goldGlow = new THREE.MeshStandardMaterial({
+      color: 0xffd24d,
+      emissive: 0xff9f1c,
+      emissiveIntensity: 0.95,
+      roughness: 0.22,
+      metalness: 0.75,
+    });
+
+    G.mat.emeraldGlow = new THREE.MeshStandardMaterial({
+      color: 0x20dfbe,
+      emissive: 0x0ec9a8,
+      emissiveIntensity: 1.15,
+      roughness: 0.22,
+      metalness: 0.35,
+    });
+
+    G.mat.palmBark = new THREE.MeshStandardMaterial({
+      color: 0xb07c52,
+      bumpMap: stuccoPBR.bumpMap,
+      bumpScale: 0.1,
+      roughness: 0.86,
+      metalness: 0.02,
+    });
+
+    G.mat.palmLeaf = new THREE.MeshStandardMaterial({
+      color: 0x2eb86b,
+      roughness: 0.45,
+      metalness: 0.05,
+      envMapIntensity: 0.95,
+      side: THREE.DoubleSide,
+    });
+
+    G.mat.bougainvillea = new THREE.MeshStandardMaterial({
+      color: 0xff4c8b,
+      emissive: 0x991644,
+      emissiveIntensity: 0.22,
+      roughness: 0.52,
+    });
+
+    G.mat.contactAO = new THREE.MeshBasicMaterial({
+      map: G.tex.ao,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+
+    G.mat.coin = new THREE.MeshStandardMaterial({
+      color: 0xffd13b,
+      emissive: 0xff9800,
+      emissiveIntensity: 0.72,
+      roughness: 0.2,
+      metalness: 0.88,
+      envMapIntensity: 1.45,
+    });
+
+    G.mat.star = new THREE.MeshStandardMaterial({
+      color: 0xfff066,
+      emissive: 0xffb703,
+      emissiveIntensity: 1.45,
+      roughness: 0.18,
+      metalness: 0.65,
+    });
+
+    G.geo.aoPlane = new THREE.PlaneGeometry(1, 1);
+    G.geo.coin = new THREE.CylinderGeometry(0.32, 0.32, 0.09, 14);
+    G.geo.particle = new THREE.OctahedronGeometry(0.18, 0);
+    G.geo.star = new THREE.OctahedronGeometry(0.22, 0);
+    G.geo.pedestalBase = new THREE.CylinderGeometry(1.05, 1.24, 0.44, 18);
+    G.geo.pedestalCap = new THREE.CylinderGeometry(0.92, 1.0, 0.14, 18);
   }
 
-  function spawnCoinFountain(x, y, count, totalCash, immediateMagnet) {
-    const n = clamp(Math.round(count), 1, 65);
-    const valPer = Math.max(1, totalCash / n);
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = immediateMagnet ? rand(70, 210) : rand(120, 340);
-      G.coins.push({
-        x: x + rand(-10, 10),
-        y: y + rand(-10, 10),
-        z: rand(12, 30),
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd,
-        vz: immediateMagnet ? rand(170, 290) : rand(240, 440),
-        value: valPer,
-        spin: rand(0, Math.PI * 2),
-        delay: immediateMagnet ? rand(0.03, 0.22) : rand(0.2, 0.52),
-        age: 0,
-        state: 'arc',
+  // ===== ARTICULATED 3D MYTHIC PET BUILDERS =====
+  function createPetMesh(petId, mutationId = 'normal') {
+    const root = new THREE.Group();
+    const bobGroup = new THREE.Group();
+    root.add(bobGroup);
+    root.userData.bobGroup = bobGroup;
+    root.userData.petId = petId;
+    root.userData.mutation = mutationId;
+    root.userData.spinners = [];
+    root.userData.rainbowMats = [];
+
+    const isGold = mutationId === 'gold';
+    const isRainbow = mutationId === 'rainbow';
+    const rarity = RARITY_META[PET_TYPES[petId].rarity];
+
+    const makePetMat = (hex, opts = {}) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: isGold ? 0xffce44 : hex,
+        roughness: isGold ? 0.20 : (opts.roughness ?? 0.34),
+        metalness: isGold ? 0.78 : (opts.metalness ?? 0.18),
+        emissive: opts.emissive ?? (isRainbow ? rarity.hex : 0x000000),
+        emissiveIntensity: opts.emissiveIntensity ?? (isRainbow ? 0.55 : isGold ? 0.18 : 0),
+        envMapIntensity: 1.3,
       });
-    }
-  }
-
-  function showAlert(text, type, duration) {
-    G.alertText = text;
-    G.alertType = type || 'rare';
-    G.alertTimer = duration || 3.4;
-    if (ui.alertBanner) {
-      ui.alertText.textContent = text;
-      ui.alertBanner.className = 'alert-banner ' + G.alertType;
-    }
-  }
-
-  function showShareToast(label) {
-    G.shareToastLabel = label;
-    G.shareToastTimer = 6.5;
-    if (ui.heistShareToast) {
-      ui.heistShareText.textContent = label;
-      ui.heistShareToast.classList.remove('hidden');
-    }
-  }
-
-  // ===== CLOUD SAVE & LEADERBOARD =====
-  function serializeState() {
-    const pBase = G.bases[0];
-    return {
-      cash: Math.floor(G.cash),
-      slapLv: G.slapLv,
-      speedLv: G.speedLv,
-      rebirths: G.rebirths,
-      bestCashPerSec: Math.round(G.bestCashPerSec),
-      totalSlaps: G.totalSlaps,
-      totalHeists: G.totalHeists,
-      firstHeistDone: G.firstHeistDone,
-      muted: SFX.isMuted(),
-      pedestals: pBase ? pBase.pedestals.map(p => (p.pet ? { typeId: p.pet.typeId, mutation: p.pet.mutation } : null)) : [],
+      if (isRainbow) root.userData.rainbowMats.push(mat);
+      return mat;
     };
-  }
 
-  function saveStateNow() {
-    try {
-      const L = getLib();
-      if (L && typeof L.saveUserGameState === 'function') {
-        L.saveUserGameState(serializeState()).catch(() => {});
-      }
-    } catch (_) {}
-  }
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1412, roughness: 0.12, metalness: 0.25 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
 
-  function submitScoreIfMilestone(force) {
-    const score = Math.round(G.bestCashPerSec);
-    if (score <= 0) return;
-    if (!force && score < G.lastSubmittedScore + Math.max(50, G.lastSubmittedScore * 0.15)) return;
-    G.lastSubmittedScore = score;
-    try {
-      const L = getLib();
-      if (L && typeof L.addPlayerScoreToLeaderboard === 'function') {
-        L.addPlayerScoreToLeaderboard(score).catch(() => {});
-      }
-    } catch (_) {}
-  }
+    if (petId === 'capybara') {
+      const fur = makePetMat(0xe8a448, { roughness: 0.38, metalness: 0.22 });
+      const snoutMat = makePetMat(0xc97e2a, { roughness: 0.42 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), fur);
+      body.scale.set(0.95, 0.82, 1.18);
+      body.position.set(0, 0.56, 0);
+      body.castShadow = true;
+      bobGroup.add(body);
 
-  async function refreshLeaderboard() {
-    try {
-      const L = getLib();
-      if (L && typeof L.getTopNEntriesFromLeaderboard === 'function') {
-        const res = await L.getTopNEntriesFromLeaderboard(10);
-        const rows = Array.isArray(res) ? res : (Array.isArray(res && res.entries) ? res.entries : []);
-        if (rows.length) {
-          G.leaderboard = rows.slice(0, 10).map((r, i) => ({
-            name: String(r.playerName || r.username || r.name || ('PLAYER ' + (i + 1))).slice(0, 18),
-            score: Number(r.score || r.value || 0),
-            isMe: !!r.isCurrentPlayer,
-          }));
-          return;
-        }
-      }
-    } catch (_) {}
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.74), fur);
+      head.position.set(0, 0.98, 0.28);
+      head.castShadow = true;
+      bobGroup.add(head);
 
-    // Offline / empty fallback merged with current player
-    const merged = FALLBACK_LB.map(x => ({ name: x.name, score: x.score, isMe: false }));
-    merged.push({ name: 'YOU', score: Math.round(Math.max(G.bestCashPerSec, G.cashPerSec)), isMe: true });
-    merged.sort((a, b) => b.score - a.score);
-    G.leaderboard = merged.slice(0, 10);
-  }
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.24), snoutMat);
+      nose.position.set(0, 0.92, 0.64);
+      bobGroup.add(nose);
 
-  async function loadCloudState() {
-    try {
-      const L = getLib();
-      if (L && typeof L.getUserGameState === 'function') {
-        const res = await L.getUserGameState();
-        const data = res && res.state && typeof res.state === 'object'
-          ? res.state
-          : (res && typeof res === 'object' ? res : null);
-        if (data) {
-          if (typeof data.cash === 'number' && Number.isFinite(data.cash)) {
-            G.cash = Math.max(0, data.cash);
-            G.displayCash = G.cash;
-          }
-          if (typeof data.slapLv === 'number') G.slapLv = clamp(Math.floor(data.slapLv), 1, 50);
-          if (typeof data.speedLv === 'number') G.speedLv = clamp(Math.floor(data.speedLv), 1, 50);
-          if (typeof data.rebirths === 'number') G.rebirths = clamp(Math.floor(data.rebirths), 0, 20);
-          if (typeof data.bestCashPerSec === 'number') {
-            G.bestCashPerSec = Math.max(0, data.bestCashPerSec);
-            G.lastSubmittedScore = G.bestCashPerSec;
-          }
-          if (typeof data.totalSlaps === 'number') G.totalSlaps = Math.max(0, data.totalSlaps);
-          if (typeof data.totalHeists === 'number') G.totalHeists = Math.max(0, data.totalHeists);
-          if (typeof data.firstHeistDone === 'boolean') G.firstHeistDone = data.firstHeistDone;
-          if (typeof data.muted === 'boolean') SFX.setMuted(data.muted);
-
-          const pBase = G.bases[0];
-          if (Array.isArray(data.pedestals) && pBase) {
-            let loadedAny = false;
-            for (let i = 0; i < pBase.pedestals.length && i < data.pedestals.length; i++) {
-              const savedPet = data.pedestals[i];
-              if (savedPet && savedPet.typeId && PET_CATALOG[savedPet.typeId]) {
-                pBase.pedestals[i].pet = makePet(savedPet.typeId, savedPet.mutation || 'none');
-                loadedAny = true;
-              }
-            }
-            if (loadedAny) {
-              G.firstHeistDone = true;
-              // Replace rival 0's starter egg with a regular Gold Dragon so returning players have fresh loot
-              if (G.bases[1] && G.bases[1].pedestals[0].pet && G.bases[1].pedestals[0].pet.typeId === 'egg_dragon') {
-                G.bases[1].pedestals[0].pet = makePet('dragon', 'none');
-              }
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    recomputeCashPerSec();
-    updateMuteUI();
-    updateHUD(true);
-    refreshLeaderboard();
-  }
-
-  // ===== CONVEYOR SPAWNING =====
-  function pickConveyorType() {
-    G.conveyorCount += 1;
-    const wealth = Math.max(G.cash, G.bestCashPerSec * 12);
-    // Guarantee exciting showcase pet every 6th spawn
-    if (G.conveyorCount % 6 === 0) {
-      const r = Math.random();
-      if (wealth > 30000 && r < 0.28) return 'galaxy_cat';
-      if (r < 0.55) return 'capybara';
-      return 'dragon';
-    }
-    const r = Math.random();
-    if (wealth > 45000) {
-      if (r < 0.14) return 'galaxy_cat';
-      if (r < 0.34) return 'capybara';
-      if (r < 0.58) return 'dragon';
-      if (r < 0.8) return 'shark';
-      return 'frog';
-    }
-    if (wealth > 8000) {
-      if (r < 0.05) return 'galaxy_cat';
-      if (r < 0.18) return 'capybara';
-      if (r < 0.42) return 'dragon';
-      if (r < 0.72) return 'shark';
-      if (r < 0.9) return 'frog';
-      return 'duck';
-    }
-    // Early game still teases high rarities so the Red Carpet feels electric!
-    if (r < 0.025) return 'galaxy_cat';
-    if (r < 0.08) return 'capybara';
-    if (r < 0.22) return 'dragon';
-    if (r < 0.46) return 'shark';
-    if (r < 0.76) return 'frog';
-    return 'duck';
-  }
-
-  function spawnConveyorPet(yOverride) {
-    const typeId = pickConveyorType();
-    const mutation = rollMutation(G.rebirths);
-    const pet = makePet(typeId, mutation);
-    const item = {
-      id: pet.uid,
-      pet,
-      x: CONVEYOR.x + CONVEYOR.w * 0.5 + rand(-14, 14),
-      y: typeof yOverride === 'number' ? yOverride : CONVEYOR.y + 18,
-      cost: petCost(pet),
-      hopPhase: Math.random() * Math.PI * 2,
-    };
-    G.conveyorPets.push(item);
-
-    const def = PET_CATALOG[typeId];
-    const rar = RARITIES[def.rarity];
-    if (typeof yOverride !== 'number' && (rar.tier >= 5 || mutation === 'rainbow')) {
-      const tag = mutation === 'rainbow' ? '🌈 RAINBOW ' : (rar.tier === 6 ? '🌌 SECRET ' : '🌈 MYTHIC ');
-      showAlert(tag + def.shortName + ' ON CARPET!!', 'rare', 3.6);
-      SFX.rarityFanfare(rar.tier);
-    }
-  }
-
-  function seedInitialConveyor() {
-    const ys = [360, 620, 880, 1140, 1400];
-    const types = ['capybara', 'shark', 'dragon', 'frog', 'duck'];
-    for (let i = 0; i < ys.length; i++) {
-      const pet = makePet(types[i], i === 2 ? 'gold' : 'none');
-      G.conveyorPets.push({
-        id: pet.uid,
-        pet,
-        x: CONVEYOR.x + CONVEYOR.w * 0.5,
-        y: ys[i],
-        cost: petCost(pet),
-        hopPhase: i * 1.1,
+      // Cute chill squinted dark eyes & tiny rounded ears
+      [-0.22, 0.22].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), snoutMat);
+        ear.position.set(ex * 1.35, 1.24, 0.08);
+        bobGroup.add(ear);
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.06), eyeMat);
+        eye.position.set(ex, 1.04, 0.64);
+        bobGroup.add(eye);
       });
-    }
-  }
 
-  // ===== PEDESTAL HELPERS =====
-  function recomputeCashPerSec() {
-    const pBase = G.bases[0];
-    let total = 0;
-    const mult = rebirthMult();
-    if (pBase) {
-      for (const ped of pBase.pedestals) {
-        if (ped.pet) total += petRate(ped.pet, mult);
-      }
-    }
-    G.cashPerSec = total;
-    if (total > G.bestCashPerSec) {
-      G.bestCashPerSec = total;
-      submitScoreIfMilestone(false);
-    }
-  }
+      // Signature glossy orange Yuzu citrus fruit balanced on head
+      const yuzu = new THREE.Mesh(
+        new THREE.SphereGeometry(0.21, 14, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff8c1a, emissive: 0xff6200, emissiveIntensity: 0.35, roughness: 0.24 })
+      );
+      yuzu.position.set(0, 1.40, 0.26);
+      bobGroup.add(yuzu);
 
-  function findBestPlayerSlotFor(pet) {
-    const pBase = G.bases[0];
-    const emptyIdx = pBase.pedestals.findIndex(p => !p.pet);
-    if (emptyIdx !== -1) return { idx: emptyIdx, replaced: null };
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), G.mat.palmLeaf);
+      leaf.position.set(0.11, 1.56, 0.26);
+      leaf.rotation.z = -0.65;
+      bobGroup.add(leaf);
+    } else if (petId === 'shark') {
+      const steel = makePetMat(0x2d7ef7, { roughness: 0.24, metalness: 0.52 });
+      const belly = makePetMat(0xe8f7ff, { roughness: 0.32 });
+      const visorMat = new THREE.MeshStandardMaterial({
+        color: 0x26fff6,
+        emissive: 0x00f0ff,
+        emissiveIntensity: 1.7,
+        roughness: 0.1,
+        metalness: 0.3,
+      });
 
-    // Auto-replace weakest slot if incoming pet earns more
-    const mult = rebirthMult();
-    const newRate = petRate(pet, mult);
-    let worstIdx = -1;
-    let worstRate = Infinity;
-    for (let i = 0; i < pBase.pedestals.length; i++) {
-      const r = petRate(pBase.pedestals[i].pet, mult);
-      if (r < worstRate) {
-        worstRate = r;
-        worstIdx = i;
-      }
-    }
-    if (worstIdx !== -1 && newRate > worstRate) {
-      return { idx: worstIdx, replaced: pBase.pedestals[worstIdx].pet };
-    }
-    return { idx: -1, replaced: null };
-  }
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), steel);
+      body.scale.set(0.84, 0.80, 1.42);
+      body.position.set(0, 0.74, 0);
+      body.castShadow = true;
+      bobGroup.add(body);
 
-  function placePetOnPlayerPedestal(pet, slotIdx, replacedPet, isHeist) {
-    const pBase = G.bases[0];
-    const ped = pBase.pedestals[slotIdx];
-    ped.pet = pet;
-    ped.bounce = 1;
-    ped.incomeTick = 0.25; // burst first cash fast!
+      const under = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), belly);
+      under.scale.set(0.76, 0.52, 1.18);
+      under.position.set(0, 0.56, 0.08);
+      bobGroup.add(under);
 
-    const mult = rebirthMult();
-    const rate = petRate(pet, mult);
-    const def = PET_CATALOG[pet.typeId];
-    const rar = RARITIES[def.rarity];
+      // Dorsal fin & side fins
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.58, 4), steel);
+      dorsal.position.set(0, 1.24, -0.08);
+      dorsal.rotation.x = -0.35;
+      bobGroup.add(dorsal);
 
-    if (replacedPet) {
-      const refund = Math.round(petCost(replacedPet) * 0.5);
-      G.cash += refund;
-      spawnPopup(ped.x, ped.y - 72, 'SWAPPED +' + fmtMoney(refund), '#38bdf8', 1.0);
-    }
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.54, 4), steel);
+      tail.position.set(0, 0.78, -0.82);
+      tail.rotation.x = -Math.PI / 2;
+      bobGroup.add(tail);
 
-    recomputeCashPerSec();
+      // Glowing cyber laser visor + twin gold laser cannons
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.34), visorMat);
+      visor.position.set(0, 0.88, 0.52);
+      bobGroup.add(visor);
 
-    // Giant Dopamine Celebration!
-    const confettiCount = rar.tier >= 4 ? 54 : 30;
-    spawnConfetti(ped.x, ped.y - 20, confettiCount);
-    spawnSparkBurst((G.player.x + ped.x) * 0.5, (G.player.y + ped.y) * 0.5, 10, ['#67e8f9', rar.color, '#fef08a'], 60, 180);
-    spawnShockwave(ped.x, ped.y, 130, rar.color, 9);
-    addShake(rar.tier >= 5 ? 11 : 7);
-    addZoomPunch(rar.tier >= 5 ? 0.075 : 0.048);
-    if (rar.tier >= 5) triggerHitStop(0.07);
+      [-0.48, 0.48].forEach((sx) => {
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.44, 10), G.mat.gold);
+        pod.rotation.x = Math.PI / 2;
+        pod.position.set(sx, 0.82, 0.22);
+        bobGroup.add(pod);
+      });
+    } else if (petId === 'dragon_egg') {
+      const shell = makePetMat(0xd9383a, { roughness: 0.28, metalness: 0.35 });
+      const magma = new THREE.MeshStandardMaterial({
+        color: 0xffd13b,
+        emissive: 0xff8400,
+        emissiveIntensity: 1.55,
+        roughness: 0.18,
+        metalness: 0.6,
+      });
 
-    spawnPopup(ped.x, ped.y - 42, '+' + fmtMoney(rate) + '/s!', '#4ade80', 1.35);
-    if (pet.mutation !== 'none') {
-      spawnPopup(ped.x, ped.y - 82, MUTATIONS[pet.mutation].label + '!!', MUTATIONS[pet.mutation].color, 1.2);
-    }
+      const egg = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 16), shell);
+      egg.scale.set(0.92, 1.28, 0.92);
+      egg.position.set(0, 0.80, 0);
+      egg.castShadow = true;
+      bobGroup.add(egg);
 
-    SFX.drop();
-    if (rar.tier >= 4) {
-      if (!playCdnSfx('sfx_jackpot', 0.72)) SFX.rarityFanfare(rar.tier);
-    }
-    haptic('success');
+      // Molten gold equator bands (spin on Y)
+      const band1 = createFlatTorusSpinner(0.53, 0.065, 10, 24, magma, 0.76);
+      bobGroup.add(band1);
+      root.userData.spinners.push({ obj: band1, speed: 1.4 });
 
-    if (isHeist) {
-      G.totalHeists += 1;
-      if (!G.firstHeistDone) {
-        G.firstHeistDone = true;
-        spawnPopup(G.player.x, G.player.y - 78, 'HEIST COMPLETE! 🔥', '#fef08a', 1.35);
-      }
-      if (rar.tier >= 4 || pet.mutation === 'rainbow') {
-        G.lastBestHeistPet = { typeId: pet.typeId, mutation: pet.mutation };
-        showShareToast('✨ ' + rar.label + ' HEIST! TAP TO SHARE 📸');
-      }
-    }
+      const crown = createFlatTorusSpinner(0.32, 0.055, 8, 18, G.mat.goldGlow, 1.56);
+      bobGroup.add(crown);
+      root.userData.spinners.push({ obj: crown, speed: -2.2 });
 
-    // Immediate starter coin burst from the new pedestal
-    spawnCoinFountain(ped.x, ped.y, 12, rate, true);
+      // Sprouting golden dragon wings
+      [-0.56, 0.56].forEach((wx) => {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.58, 4), G.mat.gold);
+        wing.position.set(wx, 0.92, -0.1);
+        wing.rotation.z = wx > 0 ? -0.78 : 0.78;
+        wing.rotation.x = -0.25;
+        bobGroup.add(wing);
+      });
+    } else if (petId === 'galaxy_cat') {
+      const cosmic = makePetMat(0x7038e8, { roughness: 0.24, metalness: 0.42, emissive: 0x3b1894, emissiveIntensity: 0.48 });
+      const glowEar = new THREE.MeshStandardMaterial({ color: 0x56f5ff, emissive: 0x2ce8ff, emissiveIntensity: 1.6, roughness: 0.15 });
 
-    submitScoreIfMilestone(rar.tier >= 4);
-    saveStateNow();
-    updateHUD(true);
-  }
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), cosmic);
+      body.scale.set(0.95, 0.9, 1.05);
+      body.position.set(0, 0.52, 0);
+      body.castShadow = true;
+      bobGroup.add(body);
 
-  // ===== COMBAT: SLAP! =====
-  function performPlayerSlap() {
-    const p = G.player;
-    if (p.slapCd > 0 || p.stunTimer > 0) return;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 14), cosmic);
+      head.position.set(0, 1.06, 0.08);
+      head.castShadow = true;
+      bobGroup.add(head);
 
-    SFX.unlock();
-    p.slapCd = p.slapMaxCd;
-    p.slapAnim = 0.24;
-    p.slapHitRange = playerSlapRange();
-    p.squash = 1.24;
+      [-0.3, 0.3].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 4), cosmic);
+        ear.position.set(ex, 1.50, 0.04);
+        ear.rotation.z = ex > 0 ? -0.24 : 0.24;
+        bobGroup.add(ear);
 
-    if (ui.slapBtn) {
-      ui.slapBtn.classList.add('pressed');
-      setTimeout(() => ui.slapBtn && ui.slapBtn.classList.remove('pressed'), 100);
-    }
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.20, 4), glowEar);
+        inner.position.set(ex, 1.48, 0.10);
+        inner.rotation.z = ex > 0 ? -0.24 : 0.24;
+        bobGroup.add(inner);
 
-    // Auto-aim toward nearest rival within generous assist radius so mobile slaps ALWAYS feel crisp!
-    let bestRival = null;
-    let bestDist = p.slapHitRange + 36;
-    for (const rv of G.rivals) {
-      if (rv.stunTimer > 0.4) continue;
-      const d = dist(p.x, p.y, rv.x, rv.y);
-      if (d < bestDist) {
-        bestDist = d;
-        bestRival = rv;
-      }
-    }
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glowEar);
+        eye.position.set(ex * 0.72, 1.08, 0.50);
+        bobGroup.add(eye);
+      });
 
-    if (bestRival) {
-      p.slapAngle = Math.atan2(bestRival.y - p.y, bestRival.x - p.x);
-      p.facing = p.slapAngle;
+      // Swirling golden Saturn cosmic halo spinning on Y
+      const saturnWrap = new THREE.Group();
+      saturnWrap.position.set(0, 0.92, 0);
+      saturnWrap.rotation.x = 0.26;
+      const saturnSpin = createFlatTorusSpinner(0.86, 0.05, 8, 28, G.mat.goldGlow, 0);
+      saturnWrap.add(saturnSpin);
+      bobGroup.add(saturnWrap);
+      root.userData.spinners.push({ obj: saturnSpin, speed: 2.3 });
     } else {
-      p.slapAngle = p.facing;
-    }
-    if (Math.abs(Math.cos(p.slapAngle)) > 0.12) {
-      p.faceDir = Math.cos(p.slapAngle) < 0 ? -1 : 1;
-    }
+      // Rainbow Unicorn (Secret Jackpot)
+      const ivory = makePetMat(0xfff9f2, { roughness: 0.20, metalness: 0.25, emissive: 0xffd2e5, emissiveIntensity: 0.28 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.50, 16, 14), ivory);
+      body.scale.set(0.88, 0.88, 1.24);
+      body.position.set(0, 0.56, 0);
+      body.castShadow = true;
+      bobGroup.add(body);
 
-    // Small forward lunge with immediate wall/laser collision guard
-    const preX = p.x;
-    const preY = p.y;
-    p.x += Math.cos(p.slapAngle) * 14;
-    p.y += Math.sin(p.slapAngle) * 14;
-    resolveArenaAndBases(p, 'player', preX, preY, false);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), ivory);
+      head.scale.set(0.92, 0.95, 1.15);
+      head.position.set(0, 1.12, 0.34);
+      head.castShadow = true;
+      bobGroup.add(head);
 
-    // Check all rivals in slap cone/radius
-    let hitCount = 0;
-    let bustedThief = false;
-    let bigTierHit = false;
-    let fullLaunchHit = false;
-    const hitRange = p.slapHitRange;
+      // Gleaming spiral gold horn
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.56, 10), G.mat.goldGlow);
+      horn.position.set(0, 1.58, 0.48);
+      horn.rotation.x = 0.28;
+      bobGroup.add(horn);
 
-    for (const rv of G.rivals) {
-      if (rv.stunTimer > 0.35) continue;
-      const d = dist(p.x, p.y, rv.x, rv.y);
-      if (d > hitRange + rv.r) continue;
-      const ang = Math.atan2(rv.y - p.y, rv.x - p.x);
-      let diff = ang - p.slapAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      if (d > 68 && Math.abs(diff) > 1.35) continue;
-
-      hitCount += 1;
-      G.totalSlaps += 1;
-
-      const kb = playerKnockback();
-      const launchAng = d > 4 ? ang : p.slapAngle;
-      const bypassPoise = !!rv.carrying || G.slapLv >= rv.breakSlapLv || getCfg().slapPower >= 1.75;
-      const poiseDmg = bypassPoise ? rv.maxPoise : 1;
-      rv.poise = Math.max(0, rv.poise - poiseDmg);
-      rv.poiseResetTimer = rv.poise > 0 ? 4.5 : 0;
-
-      const topTier = rv.base.pedestals.reduce((m, s) => Math.max(m, s.pet ? RARITIES[PET_CATALOG[s.pet.typeId].rarity].tier : 0), 0);
-      if (topTier >= 5) bigTierHit = true;
-
-      if (rv.poise > 0) {
-        // Tough guard poise crack (hit 1): stagger knockback + coin pop before full launch on hit 2
-        rv.vx = Math.cos(launchAng) * (kb * 0.34);
-        rv.vy = Math.sin(launchAng) * (kb * 0.34);
-        rv.stunTimer = 0.34;
-        rv.slapCd = Math.max(rv.slapCd, 0.78);
-        rv.ragdollZ = 8;
-        rv.ragdollVz = 175;
-        rv.ragdollSpin = 0;
-        rv.ragdollAngle = 0;
-        rv.squash = 1.28;
-        rv.hitFlash = 0.25;
-        rv.speechText = pick(['TOUGH!! 😠', '1 MORE?!', 'MY GUARD!']);
-        rv.speechTimer = 1.3;
-
-        const chipCoins = Math.max(14, 12 + G.slapLv * 2);
-        const chipCash = Math.round(
-          35 * (1 + (G.slapLv - 1) * 0.65) * rebirthMult()
-          + Math.min(G.cashPerSec * 0.65, 22000)
+      // Cascading pastel rainbow mane puffs
+      const maneCols = [0xff5a5f, 0xff9f1c, 0xffe047, 0x2ce8b5, 0xa855f7];
+      maneCols.forEach((mc, idx) => {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 10, 8),
+          new THREE.MeshStandardMaterial({ color: mc, emissive: mc, emissiveIntensity: 0.5, roughness: 0.28 })
         );
-        spawnCoinFountain(rv.x, rv.y, chipCoins, Math.max(20, chipCash), false);
-        spawnSparkBurst(rv.x, rv.y, 18, ['#38bdf8', '#fef08a', '#fb923c', '#ffffff'], 150, 420);
-        spawnShockwave(rv.x, rv.y, 98 + G.slapLv * 10, '#38bdf8', 9);
-        G.firstSlapDone = true;
-        spawnPopup(rv.x, rv.y - 36, 'CRACKED! 💥', '#38bdf8', 1.32);
-        continue;
+        puff.position.set(0, 1.38 - idx * 0.16, 0.08 - idx * 0.16);
+        bobGroup.add(puff);
+      });
+
+      [-0.18, 0.18].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), eyeMat);
+        eye.position.set(ex, 1.16, 0.72);
+        bobGroup.add(eye);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), whiteMat);
+        glint.position.set(ex + 0.02, 1.19, 0.78);
+        bobGroup.add(glint);
+      });
+
+      // Radiant prism wings
+      [-0.54, 0.54].forEach((wx) => {
+        const wing = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.62, 4),
+          new THREE.MeshStandardMaterial({ color: 0xffd2f2, emissive: 0xff6fb5, emissiveIntensity: 0.9, roughness: 0.18 })
+        );
+        wing.position.set(wx, 0.86, -0.05);
+        wing.rotation.z = wx > 0 ? -0.95 : 0.95;
+        bobGroup.add(wing);
+      });
+    }
+
+    // Flat XZ rarity/jackpot aura ring spinning strictly on rotation.y
+    const auraColor = isRainbow ? 0xff62c8 : isGold ? 0xffc833 : rarity.glow;
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: auraColor,
+      transparent: true,
+      opacity: isRainbow ? 0.78 : rarity.tier >= 4 ? 0.62 : 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const auraRing = createFlatRingSpinner(0.68, 0.92, 24, auraMat, 0.08);
+    root.add(auraRing);
+    root.userData.spinners.push({ obj: auraRing, speed: isRainbow ? 2.6 : 1.3 });
+
+    return root;
+  }
+
+  // ===== ARTICULATED 3D CHARACTERS (PLAYER BANDIT, ENRAGED 2-HIT GUARDS, SNEAKY THIEVES) =====
+  function buildPlayerMesh() {
+    const root = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcca3, roughness: 0.44, metalness: 0.04 });
+    const shirtMat = new THREE.MeshStandardMaterial({ map: G.tex.shirtPlayer, roughness: 0.46, metalness: 0.04 });
+    const bandanaMat = new THREE.MeshStandardMaterial({ color: 0xff5a5f, roughness: 0.36, metalness: 0.08 });
+    const maskMat = new THREE.MeshStandardMaterial({ color: 0x2a1f1c, roughness: 0.38 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: 0x169aa8, roughness: 0.5 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.32 });
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: 0xffaa1c,
+      emissive: 0xff6a00,
+      emissiveIntensity: 0.38,
+      roughness: 0.22,
+      metalness: 0.38,
+      envMapIntensity: 1.35,
+    });
+
+    // Contact AO shadow decal beneath feet
+    const ao = createContactAODecal(0.95, 0, 0, 0.03);
+    root.add(ao);
+
+    const bodyPivot = new THREE.Group();
+    root.add(bodyPivot);
+
+    // Legs / Shoes
+    const leftLeg = new THREE.Group();
+    leftLeg.position.set(-0.26, 0.32, 0);
+    const lShoe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), shoeMat);
+    lShoe.scale.set(0.9, 0.72, 1.32);
+    lShoe.position.set(0, -0.14, 0.08);
+    lShoe.castShadow = true;
+    leftLeg.add(lShoe);
+    bodyPivot.add(leftLeg);
+
+    const rightLeg = new THREE.Group();
+    rightLeg.position.set(0.26, 0.32, 0);
+    const rShoe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), shoeMat);
+    rShoe.scale.set(0.9, 0.72, 1.32);
+    rShoe.position.set(0, -0.14, 0.08);
+    rShoe.castShadow = true;
+    rightLeg.add(rShoe);
+    bodyPivot.add(rightLeg);
+
+    // Plump Fall Guys torso + resort shorts
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.45, 0.34, 16), shortsMat);
+    shorts.position.y = 0.44;
+    shorts.castShadow = true;
+    bodyPivot.add(shorts);
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.54, 18, 14), shirtMat);
+    torso.scale.set(1.0, 1.04, 0.92);
+    torso.position.y = 0.88;
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+
+    // Expressive Head + Bandit Mask + Bandana + Flapping Twin Ribbon Tails
+    const head = new THREE.Group();
+    head.position.set(0, 1.56, 0);
+    bodyPivot.add(head);
+
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 14), skinMat);
+    skull.castShadow = true;
+    head.add(skull);
+
+    // Bandit domino mask
+    const domino = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 0.36), maskMat);
+    domino.position.set(0, 0.04, 0.25);
+    head.add(domino);
+
+    const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1a1412, roughness: 0.1 });
+    [-0.16, 0.16].forEach((ex) => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), eyeWhite);
+      ew.position.set(ex, 0.05, 0.40);
+      head.add(ew);
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), pupilMat);
+      ep.position.set(ex, 0.05, 0.48);
+      head.add(ep);
+    });
+
+    // Coral resort bandana cap + golden coin emblem
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), bandanaMat);
+    cap.position.y = 0.05;
+    cap.castShadow = true;
+    head.add(cap);
+
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bandanaMat);
+    knot.position.set(0, 0.12, -0.45);
+    head.add(knot);
+
+    const ribbonGroup = new THREE.Group();
+    ribbonGroup.position.set(0, 0.12, -0.48);
+    [-0.14, 0.14].forEach((rx) => {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.44), bandanaMat);
+      tail.position.set(rx, -0.04, -0.20);
+      tail.rotation.y = rx * 1.4;
+      ribbonGroup.add(tail);
+    });
+    head.add(ribbonGroup);
+
+    // Left Arm
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.58, 1.06, 0);
+    const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.48, 10), skinMat);
+    lArmMesh.position.y = -0.18;
+    leftArm.add(lArmMesh);
+    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), shoeMat);
+    lHand.position.y = -0.42;
+    leftArm.add(lHand);
+    bodyPivot.add(leftArm);
+
+    // Right Arm w/ GIANT COMIC GOLDEN SLAPPING GLOVE
+    const slapArmPivot = new THREE.Group();
+    slapArmPivot.position.set(0.58, 1.06, 0);
+    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.42, 10), skinMat);
+    rArm.rotation.x = Math.PI / 2;
+    rArm.position.set(0.06, 0, 0.22);
+    slapArmPivot.add(rArm);
+
+    const gloveGroup = new THREE.Group();
+    gloveGroup.position.set(0.10, 0.02, 0.56);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.16, 12), bandanaMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.z = -0.16;
+    gloveGroup.add(cuff);
+
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), gloveMat);
+    palm.scale.set(1.18, 0.56, 1.14);
+    palm.castShadow = true;
+    gloveGroup.add(palm);
+
+    // Fingers & thumb
+    for (let f = -1.5; f <= 1.5; f += 1) {
+      const finger = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 8), gloveMat);
+      finger.scale.set(0.95, 0.72, 1.65);
+      finger.position.set(f * 0.145, 0.01, 0.36);
+      gloveGroup.add(finger);
+    }
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), gloveMat);
+    thumb.scale.set(1.3, 0.75, 1.0);
+    thumb.position.set(-0.34, 0.02, 0.12);
+    gloveGroup.add(thumb);
+
+    slapArmPivot.add(gloveGroup);
+    bodyPivot.add(slapArmPivot);
+
+    // Overhead Carry Anchor for stolen Mythic Pets
+    const carryAnchor = new THREE.Group();
+    carryAnchor.position.set(0, 2.08, 0.08);
+    bodyPivot.add(carryAnchor);
+
+    root.userData = {
+      bodyPivot, leftLeg, rightLeg, leftArm, slapArmPivot, gloveGroup, ribbonGroup, carryAnchor,
+    };
+    return root;
+  }
+
+  function buildGuardMesh(isElite, villaHex) {
+    const root = new THREE.Group();
+    const ao = createContactAODecal(1.05, 0, 0, 0.03);
+    root.add(ao);
+
+    const tumblePivot = new THREE.Group();
+    root.add(tumblePivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4b082, roughness: 0.48 });
+    const vestMat = new THREE.MeshStandardMaterial({
+      color: isElite ? 0xff9f1c : villaHex,
+      roughness: 0.42,
+      metalness: isElite ? 0.32 : 0.08,
+    });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.52 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.56 });
+    const shadesMat = new THREE.MeshStandardMaterial({ color: 0x16161d, roughness: 0.12, metalness: 0.75 });
+
+    // Chunky security bouncer body
+    const legGeo = new THREE.CylinderGeometry(0.16, 0.15, 0.52, 10);
+    const lLeg = new THREE.Mesh(legGeo, pantsMat);
+    lLeg.position.set(-0.24, 0.28, 0);
+    lLeg.castShadow = true;
+    tumblePivot.add(lLeg);
+
+    const rLeg = new THREE.Mesh(legGeo, pantsMat);
+    rLeg.position.set(0.24, 0.28, 0);
+    rLeg.castShadow = true;
+    tumblePivot.add(rLeg);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.86, 0.64), vestMat);
+    torso.position.y = 0.94;
+    torso.castShadow = true;
+    tumblePivot.add(torso);
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.67), shirtMat);
+    collar.position.set(0, 0.98, 0.02);
+    tumblePivot.add(collar);
+
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), G.mat.goldGlow);
+    badge.position.set(0.26, 1.12, 0.35);
+    tumblePivot.add(badge);
+
+    // Muscular arms
+    const armGeo = new THREE.CylinderGeometry(0.15, 0.13, 0.68, 10);
+    const lArm = new THREE.Mesh(armGeo, skinMat);
+    lArm.position.set(-0.62, 0.96, 0);
+    lArm.castShadow = true;
+    tumblePivot.add(lArm);
+
+    const rArm = new THREE.Mesh(armGeo, skinMat);
+    rArm.position.set(0.62, 0.96, 0);
+    rArm.castShadow = true;
+    tumblePivot.add(rArm);
+
+    // Head + Aviator Shades + Peaked Guard Cap
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), skinMat);
+    head.position.y = 1.66;
+    head.castShadow = true;
+    tumblePivot.add(head);
+
+    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.17, 0.24), shadesMat);
+    shades.position.set(0, 1.68, 0.34);
+    tumblePivot.add(shades);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 0.22, 14), vestMat);
+    cap.position.y = 1.98;
+    tumblePivot.add(cap);
+
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.42), isElite ? G.mat.gold : shadesMat);
+    brim.position.set(0, 1.88, 0.32);
+    tumblePivot.add(brim);
+
+    // Glowing Enraged Exclamation Crystal
+    const alertGroup = new THREE.Group();
+    alertGroup.position.set(0, 2.55, 0);
+    const alertMat = new THREE.MeshStandardMaterial({
+      color: 0xff4757,
+      emissive: 0xff2e43,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    });
+    const exBar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.07, 0.42, 8), alertMat);
+    exBar.position.y = 0.22;
+    alertGroup.add(exBar);
+    const exDot = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), alertMat);
+    exDot.position.y = -0.10;
+    alertGroup.add(exDot);
+    alertGroup.visible = false;
+    root.add(alertGroup);
+
+    // Comic 3D Spinning Stars Ring above head (spins on rotation.y!)
+    const starsGroup = new THREE.Group();
+    starsGroup.position.set(0, 2.35, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const st = new THREE.Mesh(G.geo.star, G.mat.star);
+      st.position.set(Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72);
+      starsGroup.add(st);
+    }
+    starsGroup.visible = false;
+    root.add(starsGroup);
+
+    root.userData = {
+      tumblePivot, lLeg, rLeg, lArm, rArm, alertGroup, starsGroup,
+      flashMats: [vestMat, skinMat],
+    };
+    return root;
+  }
+
+  function buildRivalThiefMesh(accentHex) {
+    const root = new THREE.Group();
+    const ao = createContactAODecal(0.85, 0, 0, 0.03);
+    root.add(ao);
+
+    const tumblePivot = new THREE.Group();
+    root.add(tumblePivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfac8a0, roughness: 0.44 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
+    const maskMat = new THREE.MeshStandardMaterial({ color: 0x261d24, roughness: 0.35 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.88, 14), suitMat);
+    body.position.y = 0.66;
+    body.castShadow = true;
+    tumblePivot.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), skinMat);
+    head.position.y = 1.38;
+    head.castShadow = true;
+    tumblePivot.add(head);
+
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.32), maskMat);
+    mask.position.set(0, 1.40, 0.22);
+    tumblePivot.add(mask);
+
+    const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.42, 12), suitMat);
+    beanie.position.set(0, 1.72, -0.05);
+    beanie.rotation.x = -0.25;
+    tumblePivot.add(beanie);
+
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshStandardMaterial({ color: 0xecd5b0, roughness: 0.75 }));
+    sack.position.set(0, 0.82, -0.44);
+    tumblePivot.add(sack);
+
+    const carryAnchor = new THREE.Group();
+    carryAnchor.position.set(0, 1.95, 0);
+    tumblePivot.add(carryAnchor);
+
+    const starsGroup = new THREE.Group();
+    starsGroup.position.set(0, 2.15, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const st = new THREE.Mesh(G.geo.star, G.mat.star);
+      st.position.set(Math.cos(a) * 0.64, 0, Math.sin(a) * 0.64);
+      starsGroup.add(st);
+    }
+    starsGroup.visible = false;
+    root.add(starsGroup);
+
+    root.userData = { tumblePivot, carryAnchor, starsGroup };
+    return root;
+  }
+
+  // ===== TROPICAL RESORT ISLAND WORLD BUILDER =====
+  function addObstacle(minX, maxX, minZ, maxZ) {
+    S.obstacles.push({ minX, maxX, minZ, maxZ });
+  }
+
+  function buildPalmTree(x, z, scale = 1, leanAngle = 0) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.add(createContactAODecal(2.2 * scale, 0, 0, 0.03));
+
+    // Terracotta planter ring around trunk
+    const planter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95 * scale, 1.05 * scale, 0.42, 12),
+      G.mat.roofTile
+    );
+    planter.position.y = 0.21;
+    planter.castShadow = true;
+    planter.receiveShadow = true;
+    group.add(planter);
+
+    const soil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.84 * scale, 0.84 * scale, 0.44, 12),
+      new THREE.MeshStandardMaterial({ color: 0x6f4b32, roughness: 0.92 })
+    );
+    soil.position.y = 0.22;
+    group.add(soil);
+
+    // Curved segmented trunk
+    const trunkGroup = new THREE.Group();
+    group.add(trunkGroup);
+    let ty = 0.35;
+    let tx = 0;
+    const segs = 6;
+    for (let i = 0; i < segs; i++) {
+      const t = i / (segs - 1);
+      const rBot = (0.34 - t * 0.14) * scale;
+      const rTop = (0.31 - t * 0.14) * scale;
+      const segH = 0.92 * scale;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH, 8), G.mat.palmBark);
+      seg.position.set(tx, ty + segH * 0.5, 0);
+      seg.rotation.z = -0.09 * (i + 1);
+      seg.castShadow = true;
+      trunkGroup.add(seg);
+      tx += Math.sin(0.09 * (i + 1)) * segH * 0.78;
+      ty += segH * 0.93;
+    }
+
+    // Lush swaying frond crown + coconuts
+    const crown = new THREE.Group();
+    crown.position.set(tx, ty, 0);
+    trunkGroup.add(crown);
+
+    const cocoMat = new THREE.MeshStandardMaterial({ color: 0x6c3e20, roughness: 0.65 });
+    for (let c = 0; c < 3; c++) {
+      const ca = (c / 3) * Math.PI * 2;
+      const coco = new THREE.Mesh(new THREE.SphereGeometry(0.20 * scale, 8, 8), cocoMat);
+      coco.position.set(Math.cos(ca) * 0.24 * scale, -0.18 * scale, Math.sin(ca) * 0.24 * scale);
+      crown.add(coco);
+    }
+
+    const frondCount = 7;
+    for (let f = 0; f < frondCount; f++) {
+      const fa = (f / frondCount) * Math.PI * 2;
+      const fPivot = new THREE.Group();
+      fPivot.rotation.y = fa;
+      const leafBase = new THREE.Mesh(new THREE.BoxGeometry(1.45 * scale, 0.10 * scale, 0.52 * scale), G.mat.palmLeaf);
+      leafBase.position.set(0.68 * scale, 0.14 * scale, 0);
+      leafBase.rotation.z = 0.20;
+      leafBase.castShadow = true;
+      fPivot.add(leafBase);
+
+      const leafMid = new THREE.Mesh(new THREE.ConeGeometry(0.46 * scale, 1.85 * scale, 4), G.mat.palmLeaf);
+      leafMid.scale.set(1.0, 1.0, 0.24);
+      leafMid.rotation.z = -1.68;
+      leafMid.position.set(1.88 * scale, 0.08 * scale, 0);
+      leafMid.castShadow = true;
+      fPivot.add(leafMid);
+
+      crown.add(fPivot);
+    }
+
+    trunkGroup.rotation.y = leanAngle;
+    G.scene.add(group);
+    S.palms.push({ crown, phase: rand(0, Math.PI * 2) });
+    addObstacle(x - 0.9 * scale, x + 0.9 * scale, z - 0.9 * scale, z + 0.9 * scale);
+  }
+
+  function buildSunUmbrella(x, z, stripeTex, yaw = 0) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw;
+    g.add(createContactAODecal(2.0, 0, 0, 0.03));
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.18, 12), G.mat.limestone);
+    base.position.y = 0.09;
+    g.add(base);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.0, 8), G.mat.palmBark);
+    pole.position.y = 1.55;
+    pole.castShadow = true;
+    g.add(pole);
+
+    const canopyMat = new THREE.MeshStandardMaterial({
+      map: stripeTex,
+      roughness: 0.58,
+      side: THREE.DoubleSide,
+    });
+    const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.82, 12), canopyMat);
+    canopy.position.y = 3.12;
+    canopy.castShadow = true;
+    g.add(canopy);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), G.mat.gold);
+    finial.position.y = 3.55;
+    g.add(finial);
+
+    // Adjacent wooden sun lounger
+    const lounger = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 2.05), G.mat.limestone);
+    lounger.position.set(1.25, 0.22, 0.1);
+    lounger.castShadow = true;
+    lounger.receiveShadow = true;
+    g.add(lounger);
+
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 1.85), canopyMat);
+    cushion.position.set(1.25, 0.39, 0.1);
+    g.add(cushion);
+
+    G.scene.add(g);
+    addObstacle(x - 0.5, x + 0.5, z - 0.5, z + 0.5);
+  }
+
+  function buildPedestalVisual(x, z, isHome, accentHex) {
+    const g = new THREE.Group();
+    g.position.set(x, isHome ? 0.14 : 0.04, z);
+    g.add(createContactAODecal(1.38, 0, 0, 0.01));
+
+    const base = new THREE.Mesh(G.geo.pedestalBase, isHome ? G.mat.vaultMarble : G.mat.limestone);
+    base.position.y = 0.22;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const cap = new THREE.Mesh(G.geo.pedestalCap, isHome ? G.mat.gold : G.mat.makeStucco(accentHex));
+    cap.position.y = 0.50;
+    cap.receiveShadow = true;
+    g.add(cap);
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: isHome ? 0x1ee3c2 : accentHex,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ringSpin = createFlatRingSpinner(1.12, 1.32, 24, ringMat, 0.04);
+    g.add(ringSpin);
+
+    G.scene.add(g);
+    return { group: g, ringSpin, ringMat, petY: (isHome ? 0.14 : 0.04) + 0.58 };
+  }
+
+  function buildResortWorld() {
+    // 1. Tropical Infinity Pool Water Surround
+    G.waterMat = createTropicalWaterMaterial();
+    const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), G.waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.y = -1.12;
+    G.scene.add(waterMesh);
+
+    // 2. Main Raised Resort Courtyard Island Deck (Terracotta PBR + Limestone Seawall)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(48.2, 1.5, 46.2), G.mat.plaza);
+    deck.position.set(0, -0.75, 0);
+    deck.receiveShadow = true;
+    G.scene.add(deck);
+
+    // Crisp cream limestone resort seawall rim around island perimeter
+    const rimH = 0.34;
+    const rimPieces = [
+      [0, -23.15, 48.8, 0.8],
+      [0,  23.15, 48.8, 0.8],
+      [-24.15, 0, 0.8, 46.8],
+      [ 24.15, 0, 0.8, 46.8],
+    ];
+    rimPieces.forEach(([rx, rz, rw, rd]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(rw, rimH, rd), G.mat.limestone);
+      m.position.set(rx, rimH * 0.5 - 0.1, rz);
+      m.receiveShadow = true;
+      m.castShadow = true;
+      G.scene.add(m);
+    });
+
+    // Central Sun-Compass Mosaic Plaza Inlay
+    const mosaicMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(6.6, 40),
+      new THREE.MeshStandardMaterial({
+        map: G.tex.mosaic,
+        roughness: 0.42,
+        metalness: 0.08,
+        envMapIntensity: 1.0,
+      })
+    );
+    mosaicMesh.rotation.x = -Math.PI / 2;
+    mosaicMesh.position.set(0, 0.02, -1.0);
+    mosaicMesh.receiveShadow = true;
+    G.scene.add(mosaicMesh);
+
+    // 3. PLAYER HOME VAULT PAD (South Courtyard, z = +15.2)
+    const vaultDeck = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.28, 9.2), G.mat.vaultMarble);
+    vaultDeck.position.set(0, 0.0, 15.2);
+    vaultDeck.receiveShadow = true;
+    G.scene.add(vaultDeck);
+
+    // Gold-trim corner bollards & emerald vault archway pillars
+    [-6.5, 6.5].forEach((bx) => {
+      [10.8, 19.5].forEach((bz) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.35, 12), G.mat.limestone);
+        post.position.set(bx, 0.68, bz);
+        post.castShadow = true;
+        G.scene.add(post);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), G.mat.emeraldGlow);
+        orb.position.set(bx, 1.52, bz);
+        G.scene.add(orb);
+        G.scene.add(createContactAODecal(0.85, bx, bz, 0.15));
+      });
+    });
+
+    // Vault Archway Pillars & Overhead Sunlit Beam
+    [-4.2, 4.2].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 4.4, 14), G.mat.limestone);
+      pillar.position.set(px, 2.2, 10.7);
+      pillar.castShadow = true;
+      G.scene.add(pillar);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 1.15), G.mat.gold);
+      cap.position.set(px, 4.5, 10.7);
+      G.scene.add(cap);
+      addObstacle(px - 0.55, px + 0.55, 10.15, 11.25);
+    });
+    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 0.85), G.mat.vaultMarble);
+    archBeam.position.set(0, 4.82, 10.7);
+    archBeam.castShadow = true;
+    G.scene.add(archBeam);
+    const archCrest = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), G.mat.emeraldGlow);
+    archCrest.position.set(0, 5.45, 10.7);
+    G.scene.add(archCrest);
+
+    // Vault Energy Lock Shield Barrier (rises when Vault Shield active)
+    const barrierGroup = new THREE.Group();
+    barrierGroup.position.set(0, 0.2, 10.7);
+    const barMat = new THREE.MeshStandardMaterial({
+      color: 0x26f7dc,
+      emissive: 0x10e5c8,
+      emissiveIntensity: 1.5,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.12,
+    });
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.6, 8), barMat);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.y = 0.75 + i * 0.85;
+      barrierGroup.add(bar);
+    }
+    const glassShield = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.6, 3.6),
+      new THREE.MeshBasicMaterial({
+        color: 0x2ef7df,
+        transparent: true,
+        opacity: 0.20,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    glassShield.position.y = 2.0;
+    barrierGroup.add(glassShield);
+    barrierGroup.visible = false;
+    G.scene.add(barrierGroup);
+    G.vaultBarrierGroup = barrierGroup;
+
+    // Glowing Home Drop-Off Beacon Ring (rotates on rotation.y!)
+    const dropMat = new THREE.MeshBasicMaterial({
+      color: 0x18e8c6,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    G.homeDropRing = createFlatRingSpinner(1.5, 2.05, 32, dropMat, 0.17);
+    G.homeDropRing.position.set(0, 0.17, 11.4);
+    G.scene.add(G.homeDropRing);
+
+    // 6 Home Vault Pedestals (2 rows × 3 cols)
+    S.homePedestals = [];
+    const homeCoords = [
+      [-3.7, 13.6], [0, 13.6], [3.7, 13.6],
+      [-3.7, 17.2], [0, 17.2], [3.7, 17.2],
+    ];
+    homeCoords.forEach(([px, pz], idx) => {
+      const vis = buildPedestalVisual(px, pz, true, 0x18e0bd);
+      S.homePedestals.push({
+        idx,
+        x: px,
+        z: pz,
+        vis,
+        pet: null,
+        petMesh: null,
+      });
+    });
+
+    // 4. THREE PASTEL STUCCO RIVAL VILLA COMPOUNDS
+    const villaDefs = [
+      {
+        id: 'coral',
+        name: 'Coral Flamingo Villa',
+        cx: -16.8,
+        cz: -1.8,
+        stucco: 0xffa694,
+        accent: 0xff635c,
+        stripe: G.tex.coralStripe,
+        openDir: 'east',
+        pool: ['capybara', 'shark', 'dragon_egg'],
+        pedCoords: [[-15.2, -5.0], [-17.4, -1.8], [-15.2, 1.4]],
+        guardSpawns: [[-12.5, -1.8]],
+        isVip: false,
+      },
+      {
+        id: 'mint',
+        name: 'Mint Breeze Villa',
+        cx: 16.8,
+        cz: -1.8,
+        stucco: 0x8be2ce,
+        accent: 0x15b8a6,
+        stripe: G.tex.aquaStripe,
+        openDir: 'west',
+        pool: ['capybara', 'shark', 'galaxy_cat'],
+        pedCoords: [[15.2, -5.0], [17.4, -1.8], [15.2, 1.4]],
+        guardSpawns: [[12.5, -1.8]],
+        isVip: false,
+      },
+      {
+        id: 'mango',
+        name: 'Mango Sunset Villa',
+        cx: 0,
+        cz: -15.8,
+        stucco: 0xffc66e,
+        accent: 0xff941a,
+        stripe: G.tex.mangoStripe,
+        openDir: 'south',
+        pool: ['dragon_egg', 'galaxy_cat', 'unicorn'],
+        pedCoords: [[-4.2, -16.2], [0, -17.4], [4.2, -16.2]],
+        guardSpawns: [[-3.4, -11.8], [3.4, -11.8]],
+        isVip: true,
+      },
+    ];
+
+    S.villas = [];
+    villaDefs.forEach((vd) => {
+      const stuccoMat = G.mat.makeStucco(vd.stucco);
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(vd.isVip ? 14.4 : 9.4, 0.16, vd.isVip ? 9.2 : 12.0),
+        G.mat.limestone
+      );
+      pad.position.set(vd.cx, 0.0, vd.cz);
+      pad.receiveShadow = true;
+      G.scene.add(pad);
+
+      // Build sculpted pastel stucco back wall + terracotta pitched roof + bougainvillea planters
+      const villaGroup = new THREE.Group();
+      if (vd.openDir === 'east') {
+        const backW = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.2, 12.2), stuccoMat);
+        backW.position.set(vd.cx - 4.4, 2.6, vd.cz);
+        backW.castShadow = true;
+        backW.receiveShadow = true;
+        villaGroup.add(backW);
+        addObstacle(vd.cx - 5.3, vd.cx - 3.5, vd.cz - 6.2, vd.cz + 6.2);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 13.0), G.mat.roofTile);
+        roof.position.set(vd.cx - 3.4, 5.4, vd.cz);
+        roof.rotation.z = -0.14;
+        roof.castShadow = true;
+        villaGroup.add(roof);
+
+        // Side wing pillars + arched roof trim
+        [-5.6, 5.6].forEach((dz) => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 1.2), stuccoMat);
+          wing.position.set(vd.cx - 2.3, 1.9, vd.cz + dz);
+          wing.castShadow = true;
+          villaGroup.add(wing);
+          addObstacle(vd.cx - 4.4, vd.cx - 0.1, vd.cz + dz - 0.65, vd.cz + dz + 0.65);
+
+          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), G.mat.bougainvillea);
+          bush.position.set(vd.cx + 0.2, 0.72, vd.cz + dz);
+          villaGroup.add(bush);
+        });
+      } else if (vd.openDir === 'west') {
+        const backW = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.2, 12.2), stuccoMat);
+        backW.position.set(vd.cx + 4.4, 2.6, vd.cz);
+        backW.castShadow = true;
+        backW.receiveShadow = true;
+        villaGroup.add(backW);
+        addObstacle(vd.cx + 3.5, vd.cx + 5.3, vd.cz - 6.2, vd.cz + 6.2);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 13.0), G.mat.roofTile);
+        roof.position.set(vd.cx + 3.4, 5.4, vd.cz);
+        roof.rotation.z = 0.14;
+        roof.castShadow = true;
+        villaGroup.add(roof);
+
+        [-5.6, 5.6].forEach((dz) => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 1.2), stuccoMat);
+          wing.position.set(vd.cx + 2.3, 1.9, vd.cz + dz);
+          wing.castShadow = true;
+          villaGroup.add(wing);
+          addObstacle(vd.cx + 0.1, vd.cx + 4.4, vd.cz + dz - 0.65, vd.cz + dz + 0.65);
+
+          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), G.mat.bougainvillea);
+          bush.position.set(vd.cx - 0.2, 0.72, vd.cz + dz);
+          villaGroup.add(bush);
+        });
+      } else {
+        // Grand North VIP Mango Sunset Villa
+        const backW = new THREE.Mesh(new THREE.BoxGeometry(14.8, 6.0, 1.8), stuccoMat);
+        backW.position.set(vd.cx, 3.0, vd.cz - 4.4);
+        backW.castShadow = true;
+        backW.receiveShadow = true;
+        villaGroup.add(backW);
+        addObstacle(vd.cx - 7.5, vd.cx + 7.5, vd.cz - 5.4, vd.cz - 3.4);
+
+        const roofMain = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.72, 4.6), G.mat.roofTile);
+        roofMain.position.set(vd.cx, 6.2, vd.cz - 3.2);
+        roofMain.rotation.x = 0.14;
+        roofMain.castShadow = true;
+        villaGroup.add(roofMain);
+
+        // Mediterranean Resort Cupola Dome
+        const cupolaBase = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 1.4, 16), stuccoMat);
+        cupolaBase.position.set(vd.cx, 6.9, vd.cz - 4.2);
+        villaGroup.add(cupolaBase);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), G.mat.roofTile);
+        dome.position.set(vd.cx, 7.5, vd.cz - 4.2);
+        villaGroup.add(dome);
+        const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), G.mat.goldGlow);
+        finial.position.set(vd.cx, 10.2, vd.cz - 4.2);
+        villaGroup.add(finial);
+
+        // VIP Red-Coral Carpet Runner
+        const carpet = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.6, 8.2),
+          new THREE.MeshStandardMaterial({ color: 0xff5a5f, roughness: 0.65 })
+        );
+        carpet.rotation.x = -Math.PI / 2;
+        carpet.position.set(0, 0.10, vd.cz + 1.0);
+        villaGroup.add(carpet);
+
+        // Mediterranean Resort Arched Windows & Cream Cornice Trim on Grand Villa Facade
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.42, 2.15), G.mat.limestone);
+        cornice.position.set(vd.cx, 5.75, vd.cz - 4.35);
+        villaGroup.add(cornice);
+
+        const shutterMat = new THREE.MeshStandardMaterial({ color: 0x18a89d, roughness: 0.48 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x5be3f0, emissive: 0x1aa4b8, emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.55 });
+        [-4.2, 0, 4.2].forEach((wx) => {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.35, 0.26), G.mat.limestone);
+          frame.position.set(vd.cx + wx, 3.65, vd.cz - 3.46);
+          villaGroup.add(frame);
+          const pane = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.9, 0.30), glassMat);
+          pane.position.set(vd.cx + wx, 3.65, vd.cz - 3.44);
+          villaGroup.add(pane);
+          [-1.08, 1.08].forEach((sx) => {
+            const shut = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.0, 0.28), shutterMat);
+            shut.position.set(vd.cx + wx + sx, 3.65, vd.cz - 3.44);
+            villaGroup.add(shut);
+          });
+        });
+
+        // Flank pillars
+        [-6.6, 6.6].forEach((dx) => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.4, 4.4), stuccoMat);
+          wing.position.set(dx, 2.2, vd.cz - 2.2);
+          wing.castShadow = true;
+          villaGroup.add(wing);
+          addObstacle(dx - 0.75, dx + 0.75, vd.cz - 4.4, vd.cz + 0.1);
+        });
       }
 
-      fullLaunchHit = true;
-      rv.vx = Math.cos(launchAng) * kb;
-      rv.vy = Math.sin(launchAng) * kb;
-      rv.stunTimer = 2.85;
-      rv.ragdollZ = 18;
-      rv.ragdollVz = 380 + G.slapLv * 25;
-      rv.ragdollSpin = (Math.random() < 0.5 ? -1 : 1) * (13 + G.slapLv * 1.4);
-      rv.ragdollAngle = 0;
-      rv.hitFlash = 0.25;
-      rv.aiState = 'STUNNED';
-      rv.speechText = pick(['AAAH!!', 'MY FACE!', 'NOOO!', 'OOF!!']);
-      rv.speechTimer = 1.6;
+      G.scene.add(villaGroup);
 
-      // Did we bust a thief carrying a pet?
-      if (rv.carrying) {
-        const stolenPet = rv.carrying;
-        const fromBase = rv.carryFromBase;
-        const fromSlot = rv.carryFromSlot;
-        rv.carrying = null;
-        rv.carryFromBase = null;
-        rv.carryFromSlot = -1;
+      // Villa Pet Pedestals
+      const pedestals = vd.pedCoords.map(([px, pz], pIdx) => {
+        const vis = buildPedestalVisual(px, pz, false, vd.accent);
+        return {
+          villaId: vd.id,
+          idx: pIdx,
+          x: px,
+          z: pz,
+          vis,
+          pet: null,
+          petMesh: null,
+          respawnTimer: 0,
+        };
+      });
 
-        if (fromBase && fromBase.id === 'player') {
-          bustedThief = true;
-          // Zip player's pet safely home!
-          const targetSlot = (fromSlot >= 0 && !fromBase.pedestals[fromSlot].pet)
-            ? fromSlot
-            : fromBase.pedestals.findIndex(s => !s.pet);
-          if (targetSlot !== -1) {
-            G.dashingPets.push({
-              pet: stolenPet,
-              x: rv.x,
-              y: rv.y,
-              targetBase: fromBase,
-              slotIdx: targetSlot,
-              isRescue: true,
-              speed: 640,
-            });
-          }
-        } else {
-          // Drop rival's pet briefly or return it
-          if (fromBase && fromSlot >= 0 && !fromBase.pedestals[fromSlot].pet) {
-            fromBase.pedestals[fromSlot].pet = stolenPet;
-          }
+      S.villas.push({ ...vd, pedestals });
+    });
+
+    // 5. Lush Swaying Palm Trees & Striped Resort Sun Umbrellas (wide open lanes!)
+    buildPalmTree(-19.5, 15.5, 1.15, 0.6);
+    buildPalmTree( 19.5, 15.5, 1.15, 2.5);
+    buildPalmTree(-19.5, -16.8, 1.2, -0.5);
+    buildPalmTree( 19.5, -16.8, 1.2, 3.6);
+    buildPalmTree(-9.6, 7.6, 0.94, 0.3);
+    buildPalmTree( 9.6, 7.6, 0.94, 2.8);
+    buildPalmTree(-8.4, -10.8, 0.92, -0.4);
+    buildPalmTree( 8.4, -10.8, 0.92, 3.4);
+
+    buildSunUmbrella(-11.8, -10.4, G.tex.coralStripe, 0.4);
+    buildSunUmbrella( 11.8, -10.4, G.tex.aquaStripe, -0.4);
+    buildSunUmbrella(-14.6, 11.2, G.tex.mangoStripe, 0.9);
+    buildSunUmbrella( 14.6, 11.2, G.tex.coralStripe, -0.9);
+
+    // 6. Floating Infinity Pool Resort Props (giant flamingo ring, beach ball, distant lagoon islets)
+    const buildFloatie = (x, z, colorHex, isRing) => {
+      const g = new THREE.Group();
+      g.position.set(x, -0.95, z);
+      if (isRing) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.15, 0.42, 12, 22),
+          new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.24, metalness: 0.08, envMapIntensity: 1.2 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        g.add(ring);
+        // Cute flamingo neck & head
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.1, 10), ring.material);
+        neck.position.set(0, 0.65, 1.05);
+        g.add(neck);
+        const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), ring.material);
+        fHead.position.set(0, 1.22, 1.15);
+        g.add(fHead);
+      } else {
+        const ball = new THREE.Mesh(
+          new THREE.SphereGeometry(0.85, 16, 12),
+          new THREE.MeshStandardMaterial({ map: G.tex.mangoStripe, roughness: 0.2 })
+        );
+        g.add(ball);
+      }
+      G.scene.add(g);
+      S.floaties.push({ group: g, baseY: -0.95, phase: rand(0, Math.PI * 2) });
+    };
+    buildFloatie(-28.5, 7.5, 0xff6fa8, true);
+    buildFloatie(29.0, -9.5, 0xff82b2, true);
+    buildFloatie(27.5, 10.5, 0xff9f1c, false);
+    buildFloatie(-27.8, -12.5, 0x18c4b8, false);
+
+    // Distant sunny lagoon sandbar islets flanking the ocean horizon
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xf4d29a, roughness: 0.85 });
+    const isletBush = new THREE.MeshStandardMaterial({ color: 0x2fb36c, roughness: 0.65 });
+    [
+      [-48, -58, 9], [52, -54, 10], [-66, 12, 10], [66, 16, 11],
+    ].forEach(([ix, iz, ir]) => {
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(ir, 16, 10), sandMat);
+      mound.scale.set(1.25, 0.24, 0.85);
+      mound.position.set(ix, -1.65, iz);
+      G.scene.add(mound);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(ir * 0.22, 0), isletBush);
+      bush.position.set(ix, 0.4, iz);
+      G.scene.add(bush);
+    });
+
+    // 7. Golden Tropical Raid Chest at Center Plaza
+    const chestGroup = new THREE.Group();
+    chestGroup.position.set(0, 0.05, -1.0);
+    const chestMat = new THREE.MeshStandardMaterial({ color: 0xd9483b, roughness: 0.34, metalness: 0.2 });
+    const chestBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.92, 1.05), chestMat);
+    chestBox.position.y = 0.46;
+    chestBox.castShadow = true;
+    chestGroup.add(chestBox);
+    const chestLid = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.54, 12, 1, false, 0, Math.PI), chestMat);
+    chestLid.rotation.z = Math.PI / 2;
+    chestLid.position.y = 0.92;
+    chestLid.castShadow = true;
+    chestGroup.add(chestLid);
+    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 1.14), G.mat.goldGlow);
+    clasp.position.y = 0.86;
+    chestGroup.add(clasp);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.12), G.mat.gold);
+    trim.position.y = 0.92;
+    chestGroup.add(trim);
+
+    const chestBeaconMat = new THREE.MeshBasicMaterial({
+      color: 0xffc83b,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const chestBeacon = createFlatRingSpinner(1.25, 1.68, 28, chestBeaconMat, 0.05);
+    chestGroup.add(chestBeacon);
+    chestGroup.visible = false;
+    G.scene.add(chestGroup);
+    G.chestGroup = chestGroup;
+    G.chestBeacon = chestBeacon;
+  }
+
+  // ===== PET SPAWNING & INCOME CALCULATION =====
+  function makePetData(petId, forceMutation = null) {
+    let mut = forceMutation;
+    if (!mut) {
+      const r = Math.random();
+      mut = r < 0.07 ? 'rainbow' : r < 0.24 ? 'gold' : 'normal';
+    }
+    const base = PET_TYPES[petId] || PET_TYPES.capybara;
+    const m = MUTATIONS[mut] || MUTATIONS.normal;
+    return {
+      id: base.id,
+      name: (m.label ? m.label + ' ' : '') + base.name,
+      shortName: base.shortName,
+      rarity: base.rarity,
+      mutation: mut,
+      rate: Math.round(base.baseRate * m.mult),
+      value: Math.round(base.value * m.mult),
+      weight: base.weight,
+    };
+  }
+
+  function placePetOnPedestal(ped, petData) {
+    if (ped.petMesh) {
+      G.scene.remove(ped.petMesh);
+      ped.petMesh = null;
+    }
+    ped.pet = petData;
+    if (petData) {
+      const mesh = createPetMesh(petData.id, petData.mutation);
+      mesh.position.set(ped.x, ped.vis.petY, ped.z);
+      G.scene.add(mesh);
+      ped.petMesh = mesh;
+    }
+  }
+
+  function seedInitialPetsAndEntities() {
+    // Seed 1 starter Golden Capybara in Player Home Vault so passive $/s starts immediately!
+    placePetOnPedestal(S.homePedestals[1], makePetData('capybara', 'normal'));
+
+    // Stock all 3 Rival Villas with distinct Bobblehead Mythic Pets
+    S.villas.forEach((v) => {
+      v.pedestals.forEach((ped, idx) => {
+        const pid = v.pool[idx % v.pool.length];
+        const forceMut = v.isVip && idx === 1 ? 'gold' : null;
+        placePetOnPedestal(ped, makePetData(pid, forceMut));
+      });
+    });
+
+    // Spawn 5 Enraged 2-Hit Rival Guards
+    S.guards = [];
+    S.villas.forEach((v) => {
+      v.guardSpawns.forEach(([gx, gz]) => {
+        const mesh = buildGuardMesh(v.isVip, v.accent);
+        mesh.position.set(gx, 0, gz);
+        G.scene.add(mesh);
+        S.guards.push({
+          villaId: v.id,
+          isElite: v.isVip,
+          homeX: gx,
+          homeZ: gz,
+          x: gx,
+          z: gz,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          rotY: 0,
+          hp: 2,
+          maxHp: 2,
+          state: 'patrol', // 'patrol' | 'chase' | 'tumble' | 'dazed'
+          dazeTimer: 0,
+          enrageTimer: 0,
+          patrolPhase: rand(0, Math.PI * 2),
+          walkPhase: 0,
+          tumbleRX: 0,
+          tumbleRZ: 0,
+          flashTimer: 0,
+          mesh,
+        });
+      });
+    });
+    // Plus 1 roaming plaza guard near north-center
+    const plazaGuardMesh = buildGuardMesh(false, 0xff6b5a);
+    plazaGuardMesh.position.set(0, 0, -6.2);
+    G.scene.add(plazaGuardMesh);
+    S.guards.push({
+      villaId: 'plaza',
+      isElite: false,
+      homeX: 0,
+      homeZ: -6.2,
+      x: 0,
+      z: -6.2,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rotY: 0,
+      hp: 2,
+      maxHp: 2,
+      state: 'patrol',
+      dazeTimer: 0,
+      enrageTimer: 0,
+      patrolPhase: 0.7,
+      walkPhase: 0,
+      tumbleRX: 0,
+      tumbleRZ: 0,
+      flashTimer: 0,
+      mesh: plazaGuardMesh,
+    });
+
+    // Spawn 2 Sneaky Rival Thieves
+    S.thieves = [];
+    [
+      { x: -9.5, z: -8.0, hex: 0x8b5cf6, raidDelay: 12 },
+      { x: 9.5,  z: -8.0, hex: 0x0ea5e9, raidDelay: 24 },
+    ].forEach((td, i) => {
+      const mesh = buildRivalThiefMesh(td.hex);
+      mesh.position.set(td.x, 0, td.z);
+      G.scene.add(mesh);
+      S.thieves.push({
+        id: i,
+        x: td.x,
+        z: td.z,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rotY: 0,
+        state: 'roam', // 'roam' | 'raid_player' | 'flee' | 'tumble' | 'dazed'
+        raidCooldown: td.raidDelay,
+        targetPed: null,
+        stolenPet: null,
+        stolenMesh: null,
+        dazeTimer: 0,
+        tumbleRX: 0,
+        tumbleRZ: 0,
+        roamX: rand(-11, 11),
+        roamZ: rand(-8, 6),
+        mesh,
+      });
+    });
+
+    recomputeIncome();
+  }
+
+  function recomputeIncome() {
+    const cfg = getCfg();
+    const mult = Number(cfg.incomeMultiplier) || 1;
+    let total = 0;
+    for (const p of S.homePedestals) {
+      if (p.pet) {
+        total += p.pet.rate;
+        if (p.pet.rate > S.bestPetRate) {
+          S.bestPetRate = p.pet.rate;
+          S.bestPetName = p.pet.name;
         }
       }
-
-      // Coin explosion! Guarantee at least 30 physical gold coins on slap!
-      const coinCount = bustedThief ? 42 : Math.max(30, 26 + G.slapLv * 4);
-      const bountyCash = Math.round(
-        (bustedThief ? 220 : 65) * (1 + (G.slapLv - 1) * 0.65) * rebirthMult()
-        + Math.min(G.cashPerSec * (bustedThief ? 4.5 : 1.4), 50000)
-      );
-      spawnCoinFountain(rv.x, rv.y, coinCount, Math.max(40, bountyCash), false);
-      spawnSparkBurst(rv.x, rv.y, 24, ['#fef08a', '#fb923c', '#ffffff', '#ef4444'], 180, 520);
-      spawnShockwave(rv.x, rv.y, 125 + G.slapLv * 14, bustedThief ? '#4ade80' : '#fef08a', 11);
-
-      const word = bustedThief
-        ? 'THIEF BUSTED! 💰'
-        : (!G.firstSlapDone ? 'WHACK! 💥' : pick(['WHACK! 💥', 'SMACK! 💥', 'BONK! ⭐', 'YEETED! 🚀']));
-      G.firstSlapDone = true;
-      spawnPopup(rv.x, rv.y - 36, word, bustedThief ? '#4ade80' : '#fef08a', bustedThief ? 1.55 : 1.4);
     }
+    S.cashRate = Math.round(total * mult);
+    if (S.cashRate > S.bestRate) {
+      S.bestRate = S.cashRate;
+      submitScoreDebounced();
+    }
+  }
 
-    if (hitCount > 0) {
-      triggerHitStop(bustedThief || bigTierHit ? 0.08 : (fullLaunchHit ? 0.055 : 0.05));
-      addShake(bustedThief ? 18 : (fullLaunchHit ? 13 : 9));
-      addZoomPunch(bustedThief ? 0.085 : (fullLaunchHit ? 0.062 : 0.045));
-      SFX.slap(bustedThief || (fullLaunchHit && G.slapLv >= 3));
-      playCdnSfx('sfx_slap', fullLaunchHit ? 0.78 : 0.68);
-      if (fullLaunchHit) SFX.whistle();
-      haptic('thud');
-      if (bustedThief) {
-        showAlert('🛡️ THIEF BUSTED! BOUNTY COINS!', 'rare', 2.4);
-        if (!playCdnSfx('sfx_jackpot', 0.72)) SFX.rarityFanfare(5);
-        setTimeout(() => haptic('success'), 90);
+  // ===== 3D EFFECTS: SHOCKWAVES, FLYING COINS, SPARKS, WORLD POPUPS =====
+  function spawnSlapShockwave(x, z, radius, colorHex = 0xff5a2c) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ringSpin = createFlatTorusSpinner(1.0, 0.19, 10, 32, mat, 0.92);
+    ringSpin.position.set(x, 0.92, z);
+    ringSpin.scale.setScalar(0.35);
+
+    const discMat = new THREE.MeshBasicMaterial({
+      color: 0xffd23f,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const innerSpin = createFlatRingSpinner(0.58, 0.98, 28, discMat, 0);
+    ringSpin.add(innerSpin);
+    G.scene.add(ringSpin);
+
+    S.shockwaves.push({
+      group: ringSpin,
+      mat,
+      discMat,
+      age: 0,
+      maxAge: 0.42,
+      targetScale: radius * 0.96,
+    });
+  }
+
+  function spawnCoinBurst(x, y, z, count, cashPerCoin, magnet = true) {
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(G.geo.coin, G.mat.coin);
+      m.position.set(x, y, z);
+      m.rotation.z = Math.PI / 2;
+      G.scene.add(m);
+      const a = rand(0, Math.PI * 2);
+      const spd = rand(3.5, 8.2);
+      S.coins.push({
+        mesh: m,
+        x, y, z,
+        vx: Math.cos(a) * spd,
+        vy: rand(6.2, 11.2),
+        vz: Math.sin(a) * spd,
+        age: 0,
+        cash: cashPerCoin,
+        magnet,
+      });
+    }
+  }
+
+  function spawnParticles(x, y, z, count, colorHex) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(G.geo.particle, mat);
+      m.position.set(x, y, z);
+      G.scene.add(m);
+      const a = rand(0, Math.PI * 2);
+      const spd = rand(2.5, 9.5);
+      S.particles.push({
+        mesh: m,
+        mat,
+        vx: Math.cos(a) * spd,
+        vy: rand(3.0, 9.5),
+        vz: Math.sin(a) * spd,
+        age: 0,
+        maxAge: rand(0.32, 0.58),
+      });
+    }
+  }
+
+  function spawnPopup(x, y, z, text, color = '#ff5a5f', scale = 1.0) {
+    if (S.popups.length > 26) S.popups.shift();
+    S.popups.push({
+      x, y, z,
+      text,
+      color,
+      scale,
+      age: 0,
+      maxAge: 1.05,
+    });
+  }
+
+  function addCash(amount, popHud = true) {
+    if (amount <= 0) return;
+    S.cash += amount;
+    advanceMicroGoal('cash', amount);
+    if (popHud) {
+      S.cashPopTimer = 0.24;
+      if (UI.cashPill) {
+        UI.cashPill.classList.remove('pop');
+        void UI.cashPill.offsetWidth;
+        UI.cashPill.classList.add('pop');
       }
-      saveStateNow();
+    }
+    S.saveDirty = true;
+  }
+
+  // ===== COMBAT: COMIC SLAP & 3D TUMBLE PHYSICS =====
+  function getSlapRange() {
+    const cfg = getCfg();
+    return (4.4 + (S.upgrades.slap - 1) * 0.34) * Math.sqrt(Number(cfg.slapPower) || 1);
+  }
+
+  function getSlapDamage() {
+    const cfg = getCfg();
+    const pwr = Number(cfg.slapPower) || 1;
+    // Lv 4+ or boosted slapPower can 1-hit KO guards; otherwise crisp 2-hit KO!
+    return (S.upgrades.slap >= 4 || pwr >= 1.75) ? 2 : 1;
+  }
+
+  function getSlapKnockback() {
+    const cfg = getCfg();
+    return (16.5 + (S.upgrades.slap - 1) * 2.1) * (Number(cfg.slapPower) || 1);
+  }
+
+  function performSlap(forceFree = false) {
+    if (S.phase !== 'play' || S.rouletteOpen) return;
+    const p = S.player;
+    if (!forceFree && (p.slapCd > 0 || p.stunTimer > 0)) return;
+
+    AudioEngine.unlock();
+    p.slapCdMax = Math.max(0.34, 0.58 - (S.upgrades.slap - 1) * 0.024);
+    p.slapCd = p.slapCdMax;
+    p.slapAnim = 1.0;
+
+    if (UI.slapBtn) {
+      UI.slapBtn.classList.add('pressed');
+      setTimeout(() => UI.slapBtn && UI.slapBtn.classList.remove('pressed'), 120);
+    }
+
+    const range = getSlapRange();
+    const dmg = getSlapDamage();
+    const kb = getSlapKnockback();
+    const fx = Math.sin(p.rotY);
+    const fz = Math.cos(p.rotY);
+
+    // Golden-Coral Blooming 3D Slap Shockwave Ring slightly in front of player
+    spawnSlapShockwave(p.x + fx * 1.15, p.z + fz * 1.15, range, 0xff5429);
+    spawnParticles(p.x + fx * 1.3, 1.1, p.z + fz * 1.3, 8, 0xffd147);
+
+    let hits = 0;
+
+    // Check Guards
+    for (const g of S.guards) {
+      if (g.state === 'tumble') continue;
+      const dx = g.x - p.x;
+      const dz = g.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range) continue;
+      const nx = d > 0.01 ? dx / d : fx;
+      const nz = d > 0.01 ? dz / d : fz;
+      const dot = nx * fx + nz * fz;
+      if (d > 2.8 && dot < -0.15) continue; // generous 195-degree swing + 360 inner blast
+
+      hits++;
+      g.hp -= dmg;
+      g.flashTimer = 0.16;
+
+      if (g.hp <= 0) {
+        // FULL 3D TUMBLE LAUNCH BACKWARD WITH COMIC STARS!
+        g.state = 'tumble';
+        g.hp = 0;
+        g.vx = nx * kb;
+        g.vz = nz * kb;
+        g.vy = rand(11.5, 14.8);
+        g.tumbleRX = rand(9, 14);
+        g.tumbleRZ = rand(-12, 12);
+        g.dazeTimer = 3.6;
+        g.mesh.userData.alertGroup.visible = false;
+        g.mesh.userData.starsGroup.visible = true;
+        S.guardsKo++;
+        const bounty = Math.round((g.isElite ? 220 : 120) * (1 + Math.min(S.combo, 7) * 0.28));
+        spawnCoinBurst(g.x, 1.3, g.z, g.isElite ? 8 : 5, Math.ceil(bounty / 6), true);
+        spawnParticles(g.x, 1.3, g.z, 12, 0xff7043);
+        spawnPopup(g.x, 2.6, g.z, 'KO! +' + fmtMoney(bounty), '#ff5a5f', 1.25);
+      } else {
+        // 1st Hit: heavy knockback stumble + stars + cash drop!
+        g.state = 'dazed';
+        g.enrageTimer = 7.0;
+        g.vx = nx * (kb * 0.58);
+        g.vz = nz * (kb * 0.58);
+        g.vy = 5.4;
+        g.dazeTimer = 0.72;
+        g.mesh.userData.starsGroup.visible = true;
+        const bonus = 45 + S.combo * 15;
+        spawnCoinBurst(g.x, 1.2, g.z, 3, Math.ceil(bonus / 3), true);
+        spawnParticles(g.x, 1.2, g.z, 8, 0xffc83b);
+        spawnPopup(g.x, 2.4, g.z, 'SMACK!', '#ff9f1c', 1.1);
+      }
+    }
+
+    // Check Sneaky Rival Thieves
+    for (const th of S.thieves) {
+      if (th.state === 'tumble') continue;
+      const dx = th.x - p.x;
+      const dz = th.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range + 0.4) continue;
+      const nx = d > 0.01 ? dx / d : fx;
+      const nz = d > 0.01 ? dz / d : fz;
+
+      hits++;
+      th.state = 'tumble';
+      th.vx = nx * (kb * 1.12);
+      th.vz = nz * (kb * 1.12);
+      th.vy = rand(12.5, 16.0);
+      th.tumbleRX = rand(10, 15);
+      th.tumbleRZ = rand(-14, 14);
+      th.dazeTimer = 4.2;
+      th.mesh.userData.starsGroup.visible = true;
+
+      // Return stolen pet safely to Home Vault if thief was escaping!
+      let bounty = 180;
+      if (th.stolenPet) {
+        returnThiefPetToVault(th);
+        bounty = 380;
+        spawnPopup(th.x, 3.0, th.z, 'SAVED PET! +$380', '#13b8a6', 1.3);
+      } else {
+        spawnPopup(th.x, 2.6, th.z, 'THIEF KO! +$180', '#ff5a5f', 1.2);
+      }
+      spawnCoinBurst(th.x, 1.3, th.z, 7, Math.ceil(bounty / 7), true);
+      spawnParticles(th.x, 1.3, th.z, 12, 0x26f0dd);
+    }
+
+    if (hits > 0) {
+      S.slaps += hits;
+      S.combo = Math.min(9, S.combo + hits);
+      S.comboTimer = 4.6;
+      S.hitStop = 0.065; // Crisp 65ms impact hit-stop!
+      S.camZoom = 0.16;  // Juicy camZoom punch!
+      S.camShake = Math.min(0.45, 0.24 + hits * 0.10);
+      AudioEngine.playSlapHit(S.combo);
+      hapticHeavy();
+      advanceMicroGoal('slap', hits);
+      if (S.combo >= 2) {
+        advanceMicroGoal('combo', S.combo, true);
+        spawnPopup(p.x, 2.9, p.z, S.combo + '× COMBO!', '#ff9f1c', 1.2);
+      }
+      S.saveDirty = true;
     } else {
-      SFX.whoosh();
-      spawnShockwave(
-        p.x + Math.cos(p.slapAngle) * 48,
-        p.y + Math.sin(p.slapAngle) * 48,
-        62 + G.slapLv * 6,
-        'rgba(254, 240, 138, 0.55)',
-        5
-      );
-      haptic('tap');
+      AudioEngine.playSlapSwing();
+      hapticLight();
     }
   }
 
-  // ===== UPGRADES & REBIRTH =====
-  function buySlapUpgrade() {
-    SFX.unlock();
-    const cost = slapCost();
-    if (G.cash < cost) {
-      SFX.laserZap();
-      haptic('warning');
+  function returnThiefPetToVault(th) {
+    if (!th.stolenPet) return;
+    const pet = th.stolenPet;
+    th.stolenPet = null;
+    if (th.stolenMesh) {
+      th.mesh.userData.carryAnchor.remove(th.stolenMesh);
+      th.stolenMesh = null;
+    }
+    const slot = S.homePedestals.find((p) => !p.pet) || S.homePedestals[0];
+    if (slot) {
+      placePetOnPedestal(slot, pet);
+      recomputeIncome();
+      AudioEngine.playDepositJackpot(false);
+    }
+  }
+
+  // ===== PET CARRYING, DEPOSITING & VAULT LOCKS =====
+  function attachCarryPet(petData) {
+    const p = S.player;
+    if (p.carryMesh) {
+      G.playerGroup.userData.carryAnchor.remove(p.carryMesh);
+      p.carryMesh = null;
+    }
+    p.carryPet = petData;
+    if (petData) {
+      const m = createPetMesh(petData.id, petData.mutation);
+      m.scale.setScalar(0.84);
+      G.playerGroup.userData.carryAnchor.add(m);
+      p.carryMesh = m;
+    }
+  }
+
+  function grabPetFromPedestal(villa, ped) {
+    if (!ped.pet || S.player.carryPet) return;
+    const pet = ped.pet;
+    placePetOnPedestal(ped, null);
+    ped.respawnTimer = villa.isVip ? 11.5 : 8.5;
+
+    attachCarryPet(pet);
+    S.camZoom = 0.12;
+    const rarity = RARITY_META[pet.rarity];
+    AudioEngine.playGrabPet(rarity.tier);
+    hapticMedium();
+    spawnParticles(ped.x, 1.4, ped.z, 14, rarity.glow);
+    spawnPopup(ped.x, 2.7, ped.z, 'STOLE ' + pet.shortName + '!', rarity.css, 1.22);
+
+    // Enrage guards belonging to this villa!
+    for (const g of S.guards) {
+      if (g.state === 'tumble' || g.state === 'dazed') continue;
+      if (g.villaId === villa.id || dist2D(g.x, g.z, ped.x, ped.z) < 11) {
+        g.state = 'chase';
+        g.enrageTimer = 10.0;
+        g.mesh.userData.alertGroup.visible = true;
+      }
+    }
+  }
+
+  function depositCarriedPet() {
+    const p = S.player;
+    if (!p.carryPet) return;
+    const pet = p.carryPet;
+    attachCarryPet(null);
+
+    // Find open Home Vault pedestal, OR auto-replace lowest earning pet for bonus cash!
+    let targetSlot = S.homePedestals.find((slot) => !slot.pet);
+    let swapBonus = 0;
+
+    if (!targetSlot) {
+      let lowest = S.homePedestals[0];
+      for (const slot of S.homePedestals) {
+        if (slot.pet && lowest.pet && slot.pet.rate < lowest.pet.rate) lowest = slot;
+      }
+      if (lowest.pet && pet.rate > lowest.pet.rate) {
+        swapBonus = Math.round(lowest.pet.value * 0.65);
+        targetSlot = lowest;
+      } else {
+        // Already stronger vault: pay instant mega heist cash payout!
+        const payout = Math.round(pet.value * 0.9);
+        addCash(payout, true);
+        spawnCoinBurst(p.x, 1.4, p.z, 14, 0, true);
+        spawnPopup(p.x, 3.0, p.z, 'VAULT PAYOUT +' + fmtMoney(payout), '#ff9f1c', 1.3);
+        AudioEngine.playDepositJackpot(true);
+        hapticHeavy();
+        S.heists++;
+        advanceMicroGoal('heist', 1);
+        S.saveDirty = true;
+        return;
+      }
+    }
+
+    placePetOnPedestal(targetSlot, pet);
+    recomputeIncome();
+    S.heists++;
+    const heistBonus = Math.round(pet.rate * 2.2) + swapBonus;
+    addCash(heistBonus, true);
+
+    spawnCoinBurst(targetSlot.x, 1.4, targetSlot.z, 12, 0, true);
+    spawnParticles(targetSlot.x, 1.5, targetSlot.z, 18, RARITY_META[pet.rarity].glow);
+    spawnPopup(targetSlot.x, 2.9, targetSlot.z, '+' + fmtMoney(pet.rate) + '/s VAULTED!', '#10b981', 1.3);
+    AudioEngine.playDepositJackpot(RARITY_META[pet.rarity].tier >= 3);
+    hapticHeavy();
+    S.camZoom = 0.14;
+    advanceMicroGoal('heist', 1);
+    S.saveDirty = true;
+  }
+
+  function activateVaultLock() {
+    if (S.vaultLockTimer > 0 || S.vaultLockCd > 0) return;
+    const cfg = getCfg();
+    const baseSec = Number(cfg.doorOpenSeconds) || 14;
+    S.vaultLockTimer = baseSec + (S.upgrades.vault - 1) * 3.5;
+    S.vaultLockCd = Math.max(8, 22 - (S.upgrades.vault - 1) * 1.4);
+    AudioEngine.playUpgrade();
+    hapticMedium();
+    spawnSlapShockwave(0, 10.8, 5.2, 0x1ee3c2);
+    spawnPopup(0, 3.4, 10.8, 'VAULT LOCKED!', '#0f9f94', 1.25);
+  }
+
+  // ===== UPGRADES (SPEED, SLAP FORCE, VAULT LOCKS) =====
+  function getUpgradeCost(key) {
+    const lv = S.upgrades[key] || 1;
+    if (lv >= 10) return Infinity;
+    const base = key === 'speed' ? 160 : key === 'slap' ? 180 : 220;
+    return Math.round(base * Math.pow(1.68, lv - 1));
+  }
+
+  function buyUpgrade(key) {
+    AudioEngine.unlock();
+    const lv = S.upgrades[key] || 1;
+    if (lv >= 10) return;
+    const cost = getUpgradeCost(key);
+    if (S.cash < cost) {
+      hapticLight();
       return;
     }
-    G.cash -= cost;
-    G.slapLv += 1;
-    SFX.upgrade();
-    haptic('tap');
-    addZoomPunch(0.04);
-    spawnShockwave(G.player.x, G.player.y, 125, '#fbbf24', 9);
-    spawnSparkBurst(G.player.x, G.player.y, 18, ['#fbbf24', '#fef08a', '#fb923c'], 130, 340);
-    spawnPopup(G.player.x, G.player.y - 54, 'SLAP LV ' + G.slapLv + '! 🖐️', '#fde047', 1.3);
-    saveStateNow();
+    S.cash -= cost;
+    S.upgrades[key] = lv + 1;
+    AudioEngine.playUpgrade();
+    hapticMedium();
+    advanceMicroGoal('upgrade', 1);
+
+    const p = S.player;
+    spawnParticles(p.x, 1.5, p.z, 14, key === 'slap' ? 0xff5a5f : key === 'speed' ? 0xffb703 : 0x18c4b8);
+    const label = key === 'speed' ? 'SPEED UP!' : key === 'slap' ? 'GIANT GLOVE UP!' : 'VAULT SHIELD UP!';
+    spawnPopup(p.x, 2.9, p.z, label, '#ff9f1c', 1.2);
+
+    if (key === 'vault') {
+      S.vaultLockCd = 0;
+      activateVaultLock();
+    }
+    updateGloveScale();
+    S.saveDirty = true;
+    saveCloudState();
     updateHUD(true);
   }
 
-  function buySpeedUpgrade() {
-    SFX.unlock();
-    const cost = speedCost();
-    if (G.cash < cost) {
-      SFX.laserZap();
-      haptic('warning');
-      return;
-    }
-    G.cash -= cost;
-    G.speedLv += 1;
-    SFX.upgrade();
-    haptic('tap');
-    addZoomPunch(0.04);
-    spawnShockwave(G.player.x, G.player.y, 125, '#38bdf8', 9);
-    spawnSparkBurst(G.player.x, G.player.y, 18, ['#38bdf8', '#67e8f9', '#ffffff'], 130, 340);
-    spawnPopup(G.player.x, G.player.y - 54, 'SPEED LV ' + G.speedLv + '! ⚡', '#67e8f9', 1.3);
-    saveStateNow();
-    updateHUD(true);
+  function updateGloveScale() {
+    if (!G.playerGroup) return;
+    const sc = 1 + (S.upgrades.slap - 1) * 0.085;
+    G.playerGroup.userData.gloveGroup.scale.setScalar(sc);
   }
 
-  function triggerRebirth() {
-    SFX.unlock();
-    const cost = rebirthCost();
-    if (G.cash < cost) {
-      SFX.laserZap();
-      haptic('warning');
-      return;
+  // ===== CYCLING 20s MICRO-GOALS =====
+  function getCurrentGoal() {
+    return MICRO_GOAL_DEFS[S.microIdx % MICRO_GOAL_DEFS.length];
+  }
+
+  function advanceMicroGoal(type, amount, isPeak = false) {
+    if (S.phase !== 'play') return;
+    const g = getCurrentGoal();
+    if (g.type !== type) return;
+    S.microProgress = isPeak ? Math.max(S.microProgress, amount) : S.microProgress + amount;
+    if (S.microProgress >= g.target) {
+      const reward = Math.round(g.reward * (1 + S.microIdx * 0.16));
+      S.cash += reward;
+      S.cashPopTimer = 0.26;
+      AudioEngine.playDepositJackpot(false);
+      hapticMedium();
+      spawnPopup(S.player.x, 3.2, S.player.z, 'GOAL CLEAR! +' + fmtMoney(reward), '#10b981', 1.28);
+      S.microIdx++;
+      S.microProgress = 0;
+      S.microTimer = 20;
+      // Completing goals speeds up the next Raid Chest spawn!
+      S.chestCooldown = Math.min(S.chestCooldown, 4.5);
+      S.saveDirty = true;
+    }
+  }
+
+  // ===== NEAR-MISS RAID CHEST ROULETTE =====
+  const ROULETTE_PRIZES = [
+    { id: 'cash_s',  tag: 'CASH',      name: '+$450',       tier: 'epic',      kind: 'cash',   val: 450 },
+    { id: 'cash_m',  tag: 'GOLD PILE', name: '+$950',       tier: 'legendary', kind: 'cash',   val: 950 },
+    { id: 'lock',    tag: 'SHIELD',    name: 'SUPER LOCK',  tier: 'epic',      kind: 'lock',   val: 22 },
+    { id: 'shark',   tag: 'EPIC PET',  name: 'LASER SHARK', tier: 'epic',      kind: 'pet',    petId: 'shark', mut: 'gold' },
+    { id: 'egg',     tag: 'LEGENDARY', name: 'DRAGON EGG',  tier: 'legendary', kind: 'pet',    petId: 'dragon_egg', mut: 'gold' },
+    { id: 'cat',     tag: 'MYTHIC',    name: 'GALAXY CAT',  tier: 'mythic',    kind: 'pet',    petId: 'galaxy_cat', mut: 'normal' },
+    { id: 'unicorn', tag: 'SECRET 5×', name: 'UNICORN 5×',  tier: 'mythic',    kind: 'pet',    petId: 'unicorn', mut: 'rainbow' },
+  ];
+
+  function openRaidChestRoulette() {
+    if (S.rouletteOpen) return;
+    S.chestActive = false;
+    S.chestCooldown = 36;
+    if (G.chestGroup) G.chestGroup.visible = false;
+
+    S.rouletteOpen = true;
+    S.rouletteSpinning = true;
+    UI.rouletteModal.classList.remove('hidden');
+    UI.rouletteClaimBtn.classList.add('hidden');
+    UI.rouletteResult.classList.remove('won');
+    UI.rouletteResult.textContent = 'SPINNING FOR MYTHIC LOOT...';
+
+    // Build 28-tile strip with classic near-miss placement right beside SECRET UNICORN 5x!
+    const winIdx = 22;
+    const isJackpotWin = Math.random() < 0.16;
+    const winPrize = isJackpotWin
+      ? ROULETTE_PRIZES[6]
+      : pick([ROULETTE_PRIZES[1], ROULETTE_PRIZES[3], ROULETTE_PRIZES[4], ROULETTE_PRIZES[5]]);
+    S.roulettePrize = winPrize;
+
+    const strip = [];
+    for (let i = 0; i < 28; i++) {
+      if (i === winIdx) {
+        strip.push(winPrize);
+      } else if (!isJackpotWin && i === winIdx + 1) {
+        // Exciting 1-notch near-miss right past the winning pointer!
+        strip.push(ROULETTE_PRIZES[6]);
+      } else {
+        strip.push(ROULETTE_PRIZES[Math.floor(Math.random() * ROULETTE_PRIZES.length)]);
+      }
     }
 
-    G.rebirths += 1;
-    G.cash = 350 * rebirthMult();
-    G.displayCash = G.cash;
-    G.player.carrying = null;
-    G.player.carryFromBase = null;
-    G.player.carryFromSlot = -1;
-    G.droppedPets.length = 0;
-    for (const rv of G.rivals) {
-      rv.enraged = false;
-      rv.poise = rv.maxPoise;
-      rv.poiseResetTimer = 0;
+    UI.rouletteTrack.innerHTML = strip.map((item) => (
+      '<div class="roulette-tile tier-' + item.tier + '">' +
+        '<span class="roulette-tile-tag">' + item.tag + '</span>' +
+        '<span class="roulette-tile-name">' + item.name + '</span>' +
+      '</div>'
+    )).join('');
+
+    const tileStride = 90; // 82px width + 8px gap
+    const viewW = UI.rouletteTrack.parentElement.clientWidth || 340;
+    const targetOffset = winIdx * tileStride + 41 - viewW / 2 + rand(-12, 12);
+
+    const startMs = performance.now();
+    const durMs = 2650;
+    let lastTickIdx = -1;
+
+    function animRoulette(now) {
+      const t = clamp((now - startMs) / durMs, 0, 1);
+      const ease = 1 - Math.pow(1 - t, 3.6);
+      const x = targetOffset * ease;
+      UI.rouletteTrack.style.transform = 'translate3d(' + (-x).toFixed(1) + 'px, 0, 0)';
+
+      const curTile = Math.floor((x + viewW / 2) / tileStride);
+      if (curTile !== lastTickIdx) {
+        lastTickIdx = curTile;
+        AudioEngine.playRouletteTick(t);
+        hapticLight();
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(animRoulette);
+      } else {
+        S.rouletteSpinning = false;
+        UI.rouletteResult.classList.add('won');
+        UI.rouletteResult.textContent = isJackpotWin
+          ? 'MEGA JACKPOT! ' + winPrize.name + '!'
+          : 'SO CLOSE TO UNICORN 5× — WON ' + winPrize.name + '!';
+        UI.rouletteClaimBtn.classList.remove('hidden');
+        AudioEngine.playDepositJackpot(isJackpotWin);
+        hapticHeavy();
+      }
     }
+    requestAnimationFrame(animRoulette);
+  }
 
-    // Reset home pedestals for fresh escalated heist loop, keep Slap & Speed upgrades!
-    const pBase = G.bases[0];
-    for (const ped of pBase.pedestals) {
-      ped.pet = null;
-      ped.cashPile = 0;
+  function claimRoulettePrize() {
+    if (S.rouletteSpinning) return;
+    const prize = S.roulettePrize;
+    S.rouletteOpen = false;
+    UI.rouletteModal.classList.add('hidden');
+    if (!prize) return;
+
+    if (prize.kind === 'cash') {
+      const scaleBonus = Math.max(prize.val, Math.round(S.cashRate * 5.5));
+      addCash(scaleBonus, true);
+      spawnCoinBurst(S.player.x, 1.5, S.player.z, 16, 0, true);
+      spawnPopup(S.player.x, 3.1, S.player.z, 'CHEST +' + fmtMoney(scaleBonus), '#ff9f1c', 1.3);
+    } else if (prize.kind === 'lock') {
+      S.vaultLockTimer = Math.max(S.vaultLockTimer, prize.val);
+      S.vaultLockCd = 0;
+      spawnSlapShockwave(0, 10.8, 5.8, 0x1ee3c2);
+      spawnPopup(S.player.x, 3.0, S.player.z, '22s SUPER LOCK!', '#13b8a6', 1.3);
+    } else if (prize.kind === 'pet') {
+      const petData = makePetData(prize.petId, prize.mut);
+      if (!S.player.carryPet) {
+        attachCarryPet(petData);
+        spawnPopup(S.player.x, 3.1, S.player.z, 'CARRYING ' + petData.shortName + '!', '#ec4899', 1.3);
+      } else {
+        const openSlot = S.homePedestals.find((s) => !s.pet);
+        if (openSlot) {
+          placePetOnPedestal(openSlot, petData);
+          recomputeIncome();
+          spawnPopup(openSlot.x, 3.0, openSlot.z, 'VAULTED ' + petData.shortName + '!', '#10b981', 1.3);
+        } else {
+          addCash(petData.value, true);
+          spawnPopup(S.player.x, 3.1, S.player.z, '+' + fmtMoney(petData.value), '#ff9f1c', 1.3);
+        }
+      }
     }
-
-    // Restock rival 0 with a juicy Gold/Rainbow Dragon & open door so post-rebirth starts explosive!
-    const r0 = G.bases[1];
-    r0.locked = false;
-    r0.doorTimer = 20;
-    r0.pedestals[0].pet = makePet(G.rebirths >= 2 ? 'capybara' : 'dragon', G.rebirths >= 2 ? 'gold' : 'none');
-
-    recomputeCashPerSec();
-    triggerHitStop(0.08);
-    addShake(16);
-    addZoomPunch(0.09);
-    spawnConfetti(G.player.x, G.player.y, 85);
-    spawnShockwave(G.player.x, G.player.y, 240, '#fef08a', 14);
-    spawnPopup(G.player.x, G.player.y - 68, '👑 REBIRTH x' + rebirthMult() + '!!', '#fef08a', 1.6);
-    showAlert('👑 REBIRTH x' + rebirthMult() + ' PERMANENT BOOST!', 'rare', 4.0);
-    showShareToast('👑 REBIRTH x' + rebirthMult() + '! TAP TO FLEX 📸');
-
-    SFX.rebirth();
-    haptic('success');
-    saveStateNow();
+    S.saveDirty = true;
+    saveCloudState();
     updateHUD(true);
   }
 
   // ===== COLLISION RESOLUTION =====
-  function resolveCircleRect(ent, rect) {
-    const cx = clamp(ent.x, rect.x, rect.x + rect.w);
-    const cy = clamp(ent.y, rect.y, rect.y + rect.h);
-    const dx = ent.x - cx;
-    const dy = ent.y - cy;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= ent.r * ent.r) return false;
-    const d = Math.sqrt(d2);
-    if (d > 0.0001) {
-      const push = ent.r - d;
-      ent.x += (dx / d) * push;
-      ent.y += (dy / d) * push;
-    } else {
-      // Push out along shallowest axis
-      const left = Math.abs(ent.x - rect.x);
-      const right = Math.abs(rect.x + rect.w - ent.x);
-      const top = Math.abs(ent.y - rect.y);
-      const bottom = Math.abs(rect.y + rect.h - ent.y);
-      const m = Math.min(left, right, top, bottom);
-      if (m === left) ent.x = rect.x - ent.r;
-      else if (m === right) ent.x = rect.x + rect.w + ent.r;
-      else if (m === top) ent.y = rect.y - ent.r;
-      else ent.y = rect.y + rect.h + ent.r;
-    }
-    return true;
-  }
+  function resolveCollisions(ent, radius) {
+    ent.x = clamp(ent.x, -ISLAND_HALF_X + radius, ISLAND_HALF_X - radius);
+    ent.z = clamp(ent.z, -ISLAND_HALF_Z + radius, ISLAND_HALF_Z - radius);
 
-  function resolveArenaAndBases(ent, ownerId, prevX, prevY, isFlying) {
-    // Clamp to arena outer bounds
-    ent.x = clamp(ent.x, ARENA_PAD + ent.r, WORLD_W - ARENA_PAD - ent.r);
-    ent.y = clamp(ent.y, ARENA_PAD + ent.r, WORLD_H - ARENA_PAD - ent.r);
-
-    if (isFlying) return; // Ragdolls soar over walls cleanly!
-
-    for (const base of G.bases) {
-      for (const w of base.walls) {
-        resolveCircleRect(ent, w);
-      }
-
-      // One-way locked laser door: blocks intruders entering from OUTSIDE, always allows exiting so zero softlocks!
-      if (base.locked && base.ownerId !== ownerId) {
-        const wasInside = isInsideBase(prevX, prevY, base, 6);
-        if (!wasInside) {
-          let blocked = false;
-          const pad = ent.r + 10;
-          if (base.doorSide === 'top' && ent.x > base.doorMin - 8 && ent.x < base.doorMax + 8) {
-            if (ent.y > base.y - pad && ent.y < base.y + 42) {
-              ent.y = base.y - pad;
-              blocked = true;
-            }
-          } else if (base.doorSide === 'bottom' && ent.x > base.doorMin - 8 && ent.x < base.doorMax + 8) {
-            if (ent.y < base.y + base.h + pad && ent.y > base.y + base.h - 42) {
-              ent.y = base.y + base.h + pad;
-              blocked = true;
-            }
-          } else if (base.doorSide === 'left' && ent.y > base.doorMin - 8 && ent.y < base.doorMax + 8) {
-            if (ent.x > base.x - pad && ent.x < base.x + 42) {
-              ent.x = base.x - pad;
-              blocked = true;
-            }
-          } else if (base.doorSide === 'right' && ent.y > base.doorMin - 8 && ent.y < base.doorMax + 8) {
-            if (ent.x < base.x + base.w + pad && ent.x > base.x + base.w - 42) {
-              ent.x = base.x + base.w + pad;
-              blocked = true;
-            }
-          }
-
-          if (blocked && ent.zapCd <= 0) {
-            ent.zapCd = 0.55;
-            spawnSparkBurst(ent.x, ent.y, 10, ['#ef4444', '#fca5a5', '#ffffff'], 90, 240);
-            if (ownerId === 'player') {
-              SFX.laserZap();
-              haptic('warning');
-              addShake(5);
-              spawnPopup(ent.x, ent.y - 34, 'LOCKED! 🔒', '#f87171', 1.1);
-            }
-          }
+    for (const box of S.obstacles) {
+      const cx = clamp(ent.x, box.minX, box.maxX);
+      const cz = clamp(ent.z, box.minZ, box.maxZ);
+      const dx = ent.x - cx;
+      const dz = ent.z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < radius * radius) {
+        const d = Math.sqrt(d2);
+        if (d > 0.0001) {
+          const push = radius - d;
+          ent.x += (dx / d) * push;
+          ent.z += (dz / d) * push;
+        } else {
+          ent.z += radius;
         }
       }
     }
   }
 
-  // ===== CONVEYOR BUY =====
-  function buyConveyorItem(item) {
-    const slot = findBestPlayerSlotFor(item.pet);
-    if (slot.idx === -1) {
-      spawnPopup(item.x, item.y - 36, 'SLOTS FULL!', '#fb923c', 1.0);
-      SFX.laserZap();
-      return false;
+  // ===== SIMULATION STEP =====
+  function step(dt) {
+    S.dt = dt;
+    S.time += dt;
+    S.fps = lerp(S.fps, 1 / Math.max(0.004, dt), 0.1);
+
+    // Always animate resort sky, infinity pool water, palms, floaties, pedestals
+    if (G.skyMat) G.skyMat.uniforms.uTime.value = S.time;
+    if (G.waterMat) G.waterMat.uniforms.uTime.value = S.time;
+
+    for (const pm of S.palms) {
+      pm.crown.rotation.z = Math.sin(S.time * 1.45 + pm.phase) * 0.055;
+      pm.crown.rotation.x = Math.cos(S.time * 1.15 + pm.phase) * 0.04;
     }
-    if (G.cash < item.cost) return false;
 
-    G.cash -= item.cost;
-    const idx = G.conveyorPets.indexOf(item);
-    if (idx !== -1) G.conveyorPets.splice(idx, 1);
+    for (const fl of S.floaties) {
+      fl.group.position.y = fl.baseY + Math.sin(S.time * 1.9 + fl.phase) * 0.14;
+      fl.group.rotation.y += dt * 0.22;
+    }
 
-    G.dashingPets.push({
-      pet: item.pet,
-      x: item.x,
-      y: item.y,
-      targetBase: G.bases[0],
-      slotIdx: slot.idx,
-      replacedPet: slot.replaced,
-      isRescue: false,
-      speed: 520,
-    });
+    // Animate all pedestal status rings (rotation.y!) & bobblehead pets
+    const animPet = (ped, phaseOff) => {
+      ped.vis.ringSpin.rotation.y += dt * 1.1;
+      if (ped.petMesh) {
+        const bob = ped.petMesh.userData.bobGroup;
+        bob.position.y = Math.sin(S.time * 3.1 + phaseOff) * 0.12;
+        bob.rotation.y = Math.sin(S.time * 1.6 + phaseOff) * 0.32;
+        for (const sp of ped.petMesh.userData.spinners) {
+          sp.obj.rotation.y += dt * sp.speed;
+        }
+        if (ped.petMesh.userData.rainbowMats.length) {
+          const hue = (S.time * 0.42 + phaseOff * 0.1) % 1;
+          for (const rm of ped.petMesh.userData.rainbowMats) {
+            rm.emissive.setHSL(hue, 0.9, 0.52);
+          }
+        }
+      }
+    };
+    S.homePedestals.forEach((ped, i) => animPet(ped, i * 0.9));
+    S.villas.forEach((v, vi) => v.pedestals.forEach((ped, pi) => animPet(ped, vi * 3.1 + pi * 1.1)));
 
-    const def = PET_CATALOG[item.pet.typeId];
-    const rar = RARITIES[def.rarity];
-    spawnSparkBurst(item.x, item.y, 18, [rar.color, '#ffffff', '#fde047'], 110, 320);
-    spawnPopup(item.x, item.y - 40, 'BOUGHT ' + def.shortName + '!', rar.color, 1.15);
-    SFX.yoink();
-    haptic('tap');
-    updateHUD(true);
-    return true;
-  }
+    if (G.homeDropRing) {
+      G.homeDropRing.rotation.y += dt * (S.player.carryPet ? 3.2 : 1.1);
+      const pulse = S.player.carryPet ? (1.06 + Math.sin(S.time * 8) * 0.12) : 0.95;
+      G.homeDropRing.scale.setScalar(pulse);
+    }
 
-  // ===== UPDATE LOOP =====
-  function updatePlayer(dt) {
-    const p = G.player;
-    const prevX = p.x;
-    const prevY = p.y;
+    if (G.vaultBarrierGroup) {
+      G.vaultBarrierGroup.visible = S.vaultLockTimer > 0;
+    }
 
-    if (p.slapCd > 0) p.slapCd = Math.max(0, p.slapCd - dt);
-    if (p.slapAnim > 0) p.slapAnim = Math.max(0, p.slapAnim - dt);
-    if (p.zapCd > 0) p.zapCd = Math.max(0, p.zapCd - dt);
-    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
-    p.squash = lerp(p.squash, 1, 1 - Math.exp(-14 * dt));
-
-    if (p.stunTimer > 0) {
-      p.stunTimer = Math.max(0, p.stunTimer - dt);
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= Math.exp(-6 * dt);
-      p.vy *= Math.exp(-6 * dt);
-      resolveArenaAndBases(p, 'player', prevX, prevY, false);
+    // Update Hit-Stop (65ms freeze on comic slap impact)
+    if (S.hitStop > 0) {
+      S.hitStop = Math.max(0, S.hitStop - dt);
+      updateCamera(dt);
       return;
     }
 
-    // Read movement input (keyboard + floating thumbstick)
-    let ix = 0;
-    let iy = 0;
-    if (G.keys.KeyW || G.keys.ArrowUp) iy -= 1;
-    if (G.keys.KeyS || G.keys.ArrowDown) iy += 1;
-    if (G.keys.KeyA || G.keys.ArrowLeft) ix -= 1;
-    if (G.keys.KeyD || G.keys.ArrowRight) ix += 1;
-
-    if (ix !== 0 || iy !== 0) {
-      const m = Math.hypot(ix, iy);
-      ix /= m;
-      iy /= m;
-    } else if (G.stick.active) {
-      ix = G.stick.dx;
-      iy = G.stick.dy;
+    if (S.phase !== 'play' || S.rouletteOpen) {
+      updateEffects(dt);
+      updateCamera(dt);
+      return;
     }
 
-    const spd = playerSpeed();
-    const mag = Math.hypot(ix, iy);
-    if (mag > 0.05) {
-      p.vx = lerp(p.vx, ix * spd, 1 - Math.exp(-16 * dt));
-      p.vy = lerp(p.vy, iy * spd, 1 - Math.exp(-16 * dt));
-      p.facing = Math.atan2(iy, ix);
-      if (Math.abs(ix) > 0.12) p.faceDir = ix < 0 ? -1 : 1;
-      p.walkCycle += dt * (11 + mag * 4 + (G.speedLv - 1) * 0.6);
-      p.stepDustTimer -= dt;
-      if (p.stepDustTimer <= 0) {
-        p.stepDustTimer = G.speedLv >= 3 ? 0.09 : 0.14;
-        spawnDust(p.x - Math.cos(p.facing) * 14, p.y + 18, G.rebirths > 0 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(203, 213, 225, 0.45)');
+    // Timers
+    if (S.comboTimer > 0) {
+      S.comboTimer -= dt;
+      if (S.comboTimer <= 0) S.combo = 0;
+    }
+    if (S.vaultLockTimer > 0) S.vaultLockTimer = Math.max(0, S.vaultLockTimer - dt);
+    if (S.vaultLockCd > 0) S.vaultLockCd = Math.max(0, S.vaultLockCd - dt);
+    if (S.thiefAlertTimer > 0) S.thiefAlertTimer = Math.max(0, S.thiefAlertTimer - dt);
+
+    // Passive $/s Vault Income + visible gold coin popups from pedestals!
+    if (S.cashRate > 0) {
+      S.cash += S.cashRate * dt;
+      S.incomePopupTimer += dt;
+      if (S.incomePopupTimer >= 1.25) {
+        S.incomePopupTimer = 0;
+        const activePeds = S.homePedestals.filter((s) => s.pet);
+        if (activePeds.length) {
+          const ped = pick(activePeds);
+          const cfg = getCfg();
+          const tickVal = Math.round(ped.pet.rate * (Number(cfg.incomeMultiplier) || 1));
+          spawnPopup(ped.x, 2.35, ped.z, '+' + fmtMoney(tickVal), '#0f9f94', 0.88);
+          spawnParticles(ped.x, 1.8, ped.z, 3, 0xffd24d);
+          advanceMicroGoal('cash', tickVal);
+        }
       }
+    }
+
+    // Cycling 20s Micro-Goal Countdown
+    S.microTimer -= dt;
+    if (S.microTimer <= 0) {
+      S.microIdx++;
+      S.microProgress = 0;
+      S.microTimer = 20;
+    }
+
+    // Golden Raid Chest Spawner
+    if (!S.chestActive) {
+      S.chestCooldown -= dt;
+      if (S.chestCooldown <= 0) {
+        S.chestActive = true;
+        if (G.chestGroup) G.chestGroup.visible = true;
+        spawnSlapShockwave(0, -1.0, 4.5, 0xffc83b);
+        spawnPopup(0, 2.8, -1.0, 'RAID CHEST READY!', '#ff9f1c', 1.28);
+        AudioEngine.playAlert();
+      }
+    } else if (G.chestGroup) {
+      G.chestGroup.position.y = 0.08 + Math.abs(Math.sin(S.time * 3.8)) * 0.24;
+      G.chestGroup.rotation.y = Math.sin(S.time * 1.4) * 0.22;
+      if (G.chestBeacon) G.chestBeacon.rotation.y += dt * 2.4;
+      if (dist2D(S.player.x, S.player.z, 0, -1.0) < 2.2) {
+        openRaidChestRoulette();
+        return;
+      }
+    }
+
+    // Villa Pedestal Restock Timers
+    for (const v of S.villas) {
+      for (const ped of v.pedestals) {
+        if (!ped.pet && ped.respawnTimer > 0) {
+          ped.respawnTimer -= dt;
+          if (ped.respawnTimer <= 0) {
+            const nextId = pick(v.pool);
+            placePetOnPedestal(ped, makePetData(nextId));
+            spawnParticles(ped.x, 1.3, ped.z, 8, RARITY_META[ped.pet.rarity].glow);
+          }
+        }
+      }
+    }
+
+    stepPlayer(dt);
+    stepGuards(dt);
+    stepThieves(dt);
+    updateEffects(dt);
+    updateCamera(dt);
+
+    // Periodic cloud save
+    if (S.saveDirty) {
+      S.saveAccum += dt;
+      if (S.saveAccum >= 6.0) {
+        S.saveAccum = 0;
+        S.saveDirty = false;
+        saveCloudState();
+      }
+    }
+  }
+
+  function stepPlayer(dt) {
+    const p = S.player;
+    if (p.slapCd > 0) p.slapCd = Math.max(0, p.slapCd - dt);
+    if (p.slapAnim > 0) p.slapAnim = Math.max(0, p.slapAnim - dt * 3.6);
+    if (p.stunTimer > 0) p.stunTimer = Math.max(0, p.stunTimer - dt);
+    if (p.hurtGrace > 0) p.hurtGrace = Math.max(0, p.hurtGrace - dt);
+
+    let ix = 0;
+    let iz = 0;
+    if (S.keys.KeyA || S.keys.ArrowLeft) ix -= 1;
+    if (S.keys.KeyD || S.keys.ArrowRight) ix += 1;
+    if (S.keys.KeyW || S.keys.ArrowUp) iz -= 1;
+    if (S.keys.KeyS || S.keys.ArrowDown) iz += 1;
+
+    if (S.stick.active && (Math.abs(S.stick.dx) > 0.04 || Math.abs(S.stick.dy) > 0.04)) {
+      ix = S.stick.dx;
+      iz = S.stick.dy;
+    }
+
+    const mag = Math.hypot(ix, iz);
+    if (mag > 1) { ix /= mag; iz /= mag; }
+
+    // Speed upgrade + Mythic Pet carry weight slowdown!
+    const baseSpeed = 9.4 + (S.upgrades.speed - 1) * 0.72;
+    const weightDrag = p.carryPet ? Math.max(0.03, p.carryPet.weight - (S.upgrades.speed - 1) * 0.015) : 0;
+    const moveSpeed = baseSpeed * (1 - weightDrag);
+
+    if (p.stunTimer <= 0) {
+      p.vx = lerp(p.vx, ix * moveSpeed, Math.min(1, dt * 13));
+      p.vz = lerp(p.vz, iz * moveSpeed, Math.min(1, dt * 13));
     } else {
-      p.vx *= Math.exp(-14 * dt);
-      p.vy *= Math.exp(-14 * dt);
+      p.vx *= Math.pow(0.08, dt);
+      p.vz *= Math.pow(0.08, dt);
     }
 
     p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    resolveArenaAndBases(p, 'player', prevX, prevY, false);
+    p.z += p.vz * dt;
+    resolveCollisions(p, 0.72);
 
-    // 1. Check Home Base LOCK PAD walk-over
-    const home = G.bases[0];
-    if (dist(p.x, p.y, home.lockPad.x, home.lockPad.y) < home.lockPad.r + p.r * 0.5) {
-      if (!home.locked || home.doorTimer < 3) {
-        home.locked = true;
-        home.doorTimer = 18;
-        SFX.laserLock();
-        haptic('success');
-        addZoomPunch(0.035);
-        spawnShockwave(home.lockPad.x, home.lockPad.y, 130, '#22d3ee', 9);
-        spawnPopup(home.lockPad.x, home.lockPad.y - 36, 'BASE LOCKED! 18s 🔒', '#67e8f9', 1.25);
-        updateHUD(true);
-      }
+    const spd = Math.hypot(p.vx, p.vz);
+    if (spd > 0.4 && p.stunTimer <= 0) {
+      const targetRot = Math.atan2(p.vx, p.vz);
+      p.rotY = angleLerp(p.rotY, targetRot, Math.min(1, dt * 15));
+      p.walkPhase += dt * spd * 1.45;
     }
 
-    // 2. Check Home Base PEDESTAL COIN VACUUM & DROP-OFF
-    const magR = playerMagnetRadius();
-    for (let i = 0; i < home.pedestals.length; i++) {
-      const ped = home.pedestals[i];
-      const d = dist(p.x, p.y, ped.x, ped.y);
+    // Update 3D Player Mesh articulation
+    const pg = G.playerGroup;
+    if (pg) {
+      pg.position.set(p.x, 0, p.z);
+      pg.rotation.y = p.rotY;
+      const u = pg.userData;
+      const stride = Math.min(1, spd / 8) * Math.sin(p.walkPhase);
+      u.leftLeg.rotation.x = stride * 0.85;
+      u.rightLeg.rotation.x = -stride * 0.85;
+      u.bodyPivot.position.y = Math.abs(stride) * 0.14;
+      u.ribbonGroup.rotation.x = -0.18 - Math.min(0.65, spd * 0.06) + Math.sin(S.time * 12) * 0.12;
 
-      // Vacuum cash pile!
-      if (ped.cashPile >= 1 && d < magR) {
-        const amt = ped.cashPile;
-        ped.cashPile = 0;
-        const coinNum = clamp(Math.ceil(Math.log10(amt + 10) * 5), 4, 24);
-        spawnCoinFountain(ped.x, ped.y + 22, coinNum, amt, true);
-      }
-    }
-
-    // If player is carrying a stolen Lucky God and crosses into Home Base -> AUTO SLAM DROP!
-    if (p.carrying && isInsideBase(p.x, p.y, home, 2)) {
-      const slot = findBestPlayerSlotFor(p.carrying);
-      if (slot.idx !== -1) {
-        const pet = p.carrying;
-        p.carrying = null;
-        p.carryFromBase = null;
-        p.carryFromSlot = -1;
-        placePetOnPlayerPedestal(pet, slot.idx, slot.replaced, true);
-      } else {
-        // All 6 slots full with equal/better pets -> instant cash-in sell!
-        const val = Math.round(petCost(p.carrying) * 0.75 * rebirthMult());
-        const carryDef = PET_CATALOG[p.carrying.typeId] || PET_CATALOG.duck;
-        const carryRar = RARITIES[carryDef.rarity];
-        const name = carryDef.shortName;
-        p.carrying = null;
-        p.carryFromBase = null;
-        p.carryFromSlot = -1;
-        spawnCoinFountain(p.x, p.y, 26, val, true);
-        spawnPopup(p.x, p.y - 54, 'CASHED ' + name + ' +' + fmtMoney(val), '#4ade80', 1.25);
-        SFX.drop();
-        if (carryRar.tier >= 4) {
-          if (!playCdnSfx('sfx_jackpot', 0.72)) SFX.rarityFanfare(carryRar.tier);
+      if (p.carryPet) {
+        u.leftArm.rotation.x = -2.45;
+        if (p.slapAnim <= 0) {
+          u.slapArmPivot.rotation.set(-2.05, 0, 0);
         }
-        haptic('success');
+      } else {
+        u.leftArm.rotation.x = -stride * 0.75;
+      }
+
+      // Giant comic slapping glove haymaker swing!
+      if (p.slapAnim > 0) {
+        const t = 1 - p.slapAnim;
+        const swingY = t < 0.2 ? lerp(0, -1.1, t / 0.2) : lerp(-1.1, 1.85, (t - 0.2) / 0.8);
+        u.slapArmPivot.rotation.set(-0.2, swingY, 0);
+        const swell = (1 + (S.upgrades.slap - 1) * 0.085) * (1 + Math.sin(t * Math.PI) * 0.45);
+        u.gloveGroup.scale.setScalar(swell);
+      } else if (!p.carryPet) {
+        u.slapArmPivot.rotation.set(stride * 0.55, 0, 0);
+        updateGloveScale();
+      }
+
+      // Animate carried bobblehead pet overhead + sparkling Mythic trail!
+      if (p.carryMesh) {
+        const bob = p.carryMesh.userData.bobGroup;
+        bob.position.y = Math.sin(S.time * 8) * 0.09;
+        for (const sp of p.carryMesh.userData.spinners) sp.obj.rotation.y += dt * sp.speed * 1.4;
+        if (p.carryMesh.userData.rainbowMats.length) {
+          const hue = (S.time * 0.65) % 1;
+          for (const rm of p.carryMesh.userData.rainbowMats) rm.emissive.setHSL(hue, 0.9, 0.52);
+        }
+        if (spd > 2 && Math.random() < dt * 11) {
+          spawnParticles(p.x, 2.2, p.z, 1, RARITY_META[p.carryPet.rarity].glow);
+        }
       }
     }
 
-    // 3. Check STEALING from any Rival's pedestal (instant YOINK!)
-    if (!p.carrying) {
-      for (let bIdx = 1; bIdx < G.bases.length; bIdx++) {
-        const base = G.bases[bIdx];
-        if (!isInsideBase(p.x, p.y, base, -10)) continue;
-        for (let sIdx = 0; sIdx < base.pedestals.length; sIdx++) {
-          const ped = base.pedestals[sIdx];
-          if (!ped.pet) continue;
-          if (dist(p.x, p.y, ped.x, ped.y) < 62) {
-            const stolen = ped.pet;
-            ped.pet = null;
-            ped.cashPile = 0;
-            p.carrying = stolen;
-            p.carryFromBase = base;
-            p.carryFromSlot = sIdx;
-            p.squash = 1.25;
-
-            const def = PET_CATALOG[stolen.typeId];
-            const rar = RARITIES[def.rarity];
-            SFX.yoink();
-            if (rar.tier >= 4) {
-              if (!playCdnSfx('sfx_jackpot', 0.72)) SFX.rarityFanfare(rar.tier);
-            }
-            haptic('success');
-            addZoomPunch(rar.tier >= 4 ? 0.075 : 0.045);
-            addShake(rar.tier >= 4 ? 10 : 6);
-            if (rar.tier >= 4) triggerHitStop(0.08);
-            spawnShockwave(ped.x, ped.y, 120, rar.color, 9);
-            spawnSparkBurst(ped.x, ped.y, 20, [rar.color, '#ffffff', '#fef08a'], 120, 360);
-            spawnPopup(ped.x, ped.y - 44, rar.tier >= 5 ? 'MYTHIC YOINK!! 🔥' : 'YOINK!! 🔥', rar.color, 1.4);
-
-            // Enrage owner rival; stunned guards burst into enraged chase on wakeup
-            const owner = G.rivals.find(r => r.base === base);
-            if (owner) {
-              owner.enraged = true;
-              if (owner.stunTimer <= 0 && !owner.carrying) {
-                owner.aiState = 'CHASE_PLAYER';
-                owner.aiTimer = 12;
-                const starterGrace = owner.id === 'rival_0' && !G.firstHeistDone ? 1.15 : 0.75;
-                owner.slapCd = Math.max(owner.slapCd, starterGrace);
-                owner.speechText = pick(['HEY!! STOP! 😡', 'MY LUCKY GOD!', 'GET BACK HERE!']);
-                owner.speechTimer = 2.4;
-              }
-            }
-            updateHUD(true);
+    // Auto-grab pet from Rival Villa pedestal when empty-handed
+    if (!p.carryPet && p.stunTimer <= 0) {
+      for (const v of S.villas) {
+        for (const ped of v.pedestals) {
+          if (ped.pet && dist2D(p.x, p.z, ped.x, ped.z) < 2.15) {
+            grabPetFromPedestal(v, ped);
             break;
           }
         }
-        if (p.carrying) break;
+        if (p.carryPet) break;
       }
     }
 
-    // 3b. Recover dropped stolen pet off the ground before owner reclaims it
-    if (!p.carrying && G.droppedPets.length > 0) {
-      for (let i = G.droppedPets.length - 1; i >= 0; i--) {
-        const dp = G.droppedPets[i];
-        if (dp.playerLock > 0) continue;
-        if (dist(p.x, p.y, dp.x, dp.y) < 54) {
-          G.droppedPets.splice(i, 1);
-          p.carrying = dp.pet;
-          p.carryFromBase = dp.fromBase;
-          p.carryFromSlot = dp.fromSlot;
-          p.squash = 1.22;
-          SFX.yoink();
-          haptic('success');
-          spawnSparkBurst(dp.x, dp.y, 14, ['#fde047', '#ffffff', '#67e8f9'], 100, 280);
-          spawnPopup(dp.x, dp.y - 42, 'RECOVERED! 🔥', '#fde047', 1.25);
-          const owner = G.rivals.find(r => r.base === dp.fromBase);
-          if (owner) {
-            owner.enraged = true;
-            if (owner.stunTimer <= 0 && !owner.carrying) {
-              owner.aiState = 'CHASE_PLAYER';
-              owner.aiTimer = 12;
-              owner.slapCd = Math.max(owner.slapCd, 0.55);
-            }
-          }
-          updateHUD(true);
-          break;
-        }
-      }
-    }
-
-    // 4. Check CONVEYOR PROXIMITY BUY (0.32s hold ring so you never accidentally waste cash brushing past!)
-    let nearConv = null;
-    let nearDist = 92;
-    if (!p.carrying) {
-      for (const item of G.conveyorPets) {
-        const d = dist(p.x, p.y, item.x, item.y);
-        if (d < nearDist) {
-          nearDist = d;
-          nearConv = item;
-        }
-      }
-    }
-    if (nearConv && G.cash >= nearConv.cost && findBestPlayerSlotFor(nearConv.pet).idx !== -1) {
-      if (p.buyTargetId === nearConv.id) {
-        p.buyProgress += dt / 0.32;
-        if (p.buyProgress >= 1) {
-          p.buyTargetId = null;
-          p.buyProgress = 0;
-          buyConveyorItem(nearConv);
-        }
-      } else {
-        p.buyTargetId = nearConv.id;
-        p.buyProgress = 0.08;
-      }
-    } else {
-      p.buyTargetId = null;
-      p.buyProgress = 0;
+    // Auto-deposit carried pet when entering Home Vault Pad!
+    if (p.carryPet && p.z > 10.6 && Math.abs(p.x) < 7.2) {
+      depositCarriedPet();
     }
   }
 
-  function updateBasesAndEconomy(dt) {
+  function stepGuards(dt) {
     const cfg = getCfg();
-    const mult = rebirthMult();
+    const aggr = cfg.rivalAggression === 'chaos' ? 1.24 : cfg.rivalAggression === 'chill' ? 0.80 : 1.0;
+    const p = S.player;
 
-    for (let i = 0; i < G.bases.length; i++) {
-      const b = G.bases[i];
+    for (const g of S.guards) {
+      const u = g.mesh.userData;
 
-      // Laser Door Timers
-      if (b.id === 'player') {
-        if (b.locked) {
-          b.doorTimer -= dt;
-          if (b.doorTimer <= 0) {
-            b.locked = false;
-            b.doorTimer = 0;
-            spawnPopup(b.doorCenter.x, b.doorCenter.y - 20, 'DOOR OPEN!', '#4ade80', 1.0);
-          }
-        }
-      } else {
-        b.doorTimer -= dt;
-        if (b.doorTimer <= 0) {
-          b.locked = !b.locked;
-          b.doorTimer = b.locked ? 12 : clamp(cfg.doorOpenSeconds, 6, 24);
+      if (g.flashTimer > 0) {
+        g.flashTimer = Math.max(0, g.flashTimer - dt);
+        const em = g.flashTimer > 0 ? 0xffffff : 0x000000;
+        const ei = g.flashTimer > 0 ? 1.2 : 0;
+        for (const m of u.flashMats) {
+          m.emissive.setHex(em);
+          m.emissiveIntensity = ei;
         }
       }
 
-      // Pedestal cash generation every 1.0s
-      for (const ped of b.pedestals) {
-        if (ped.bounce > 0) ped.bounce = Math.max(0, ped.bounce - dt * 3.5);
-        if (!ped.pet) continue;
+      if (u.starsGroup.visible) {
+        u.starsGroup.rotation.y += dt * 5.8; // Comic 3D stars spin strictly on Y!
+      }
 
-        ped.incomeTick -= dt;
-        if (ped.incomeTick <= 0) {
-          ped.incomeTick += 1.0;
-          if (b.id === 'player') {
-            const inc = petRate(ped.pet, mult);
-            ped.cashPile = Math.min(ped.cashPile + inc, inc * 120);
-            ped.bounce = Math.max(ped.bounce, 0.35);
-            spawnPopup(ped.x + rand(-14, 14), ped.y - 44, '+' + fmtMoney(inc), '#4ade80', 0.92, -52);
+      // Airborne 3D Tumble Physics after KO Slap!
+      if (g.state === 'tumble') {
+        g.vy -= 30.0 * dt;
+        g.x += g.vx * dt;
+        g.y += g.vy * dt;
+        g.z += g.vz * dt;
+        g.vx *= Math.pow(0.45, dt);
+        g.vz *= Math.pow(0.45, dt);
+
+        // Bounce off island edges so guards never fall out of sight
+        if (Math.abs(g.x) > ISLAND_HALF_X - 1.2) {
+          g.x = clamp(g.x, -ISLAND_HALF_X + 1.2, ISLAND_HALF_X - 1.2);
+          g.vx *= -0.6;
+        }
+        if (Math.abs(g.z) > ISLAND_HALF_Z - 1.2) {
+          g.z = clamp(g.z, -ISLAND_HALF_Z + 1.2, ISLAND_HALF_Z - 1.2);
+          g.vz *= -0.6;
+        }
+
+        u.tumblePivot.rotation.x += g.tumbleRX * dt;
+        u.tumblePivot.rotation.z += g.tumbleRZ * dt;
+
+        if (g.y <= 0) {
+          g.y = 0;
+          if (Math.abs(g.vy) > 4.2) {
+            g.vy = Math.abs(g.vy) * 0.38;
+            g.vx *= 0.65;
+            g.vz *= 0.65;
+            spawnParticles(g.x, 0.3, g.z, 5, 0xf7dca9);
           } else {
-            const rv = G.rivals.find(r => r.base === b);
-            if (rv) rv.cash += petRate(ped.pet, 1) * 0.5;
+            g.state = 'dazed';
+            g.vy = 0;
+            g.vx = 0;
+            g.vz = 0;
+            u.tumblePivot.rotation.set(Math.PI * 0.45, 0, 0);
           }
         }
-      }
-    }
-  }
-
-  function moveActorToward(actor, tx, ty, speed, dt) {
-    const dx = tx - actor.x;
-    const dy = ty - actor.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 8) {
-      actor.vx *= 0.8;
-      actor.vy *= 0.8;
-      return true;
-    }
-    const nx = dx / d;
-    const ny = dy / d;
-    actor.vx = lerp(actor.vx, nx * speed, 1 - Math.exp(-10 * dt));
-    actor.vy = lerp(actor.vy, ny * speed, 1 - Math.exp(-10 * dt));
-    actor.facing = Math.atan2(ny, nx);
-    if (Math.abs(nx) > 0.12) actor.faceDir = nx < 0 ? -1 : 1;
-    actor.walkCycle += dt * 10;
-    actor.x += actor.vx * dt;
-    actor.y += actor.vy * dt;
-    return false;
-  }
-
-  function steerToPoint(actor, destX, destY, speed, dt) {
-    // Smart doorway routing if entering/exiting a base
-    const curBase = G.bases.find(b => isInsideBase(actor.x, actor.y, b, -6));
-    const dstBase = G.bases.find(b => isInsideBase(destX, destY, b, -6));
-
-    if (curBase && curBase !== dstBase) {
-      // Exit through current base's doorway first
-      if (dist(actor.x, actor.y, curBase.doorOut.x, curBase.doorOut.y) > 48) {
-        const dIn = dist(actor.x, actor.y, curBase.doorIn.x, curBase.doorIn.y);
-        const target = dIn > 42 && isInsideBase(actor.x, actor.y, curBase, 24) ? curBase.doorIn : curBase.doorOut;
-        moveActorToward(actor, target.x, target.y, speed, dt);
-        return false;
-      }
-    }
-    if (dstBase && curBase !== dstBase) {
-      // Approach destination base's doorway before walking inside
-      if (dist(actor.x, actor.y, dstBase.doorOut.x, dstBase.doorOut.y) > 58 &&
-          dist(actor.x, actor.y, dstBase.doorIn.x, dstBase.doorIn.y) > 95) {
-        moveActorToward(actor, dstBase.doorOut.x, dstBase.doorOut.y, speed, dt);
-        return false;
-      }
-    }
-    return moveActorToward(actor, destX, destY, speed, dt);
-  }
-
-  function updateRivals(dt) {
-    const cfg = getCfg();
-    const aggr = cfg.rivalAggression === 'chaos' ? 1.5 : cfg.rivalAggression === 'chill' ? 0.6 : 1.0;
-    const home = G.bases[0];
-    const p = G.player;
-
-    if (G.raidCooldown > 0) G.raidCooldown -= dt * aggr;
-    if (G.sirenCooldown > 0) G.sirenCooldown -= dt;
-
-    let activeThief = null;
-
-    for (const rv of G.rivals) {
-      const prevX = rv.x;
-      const prevY = rv.y;
-
-      if (rv.slapCd > 0) rv.slapCd = Math.max(0, rv.slapCd - dt);
-      if (rv.zapCd > 0) rv.zapCd = Math.max(0, rv.zapCd - dt);
-      if (rv.hitFlash > 0) rv.hitFlash = Math.max(0, rv.hitFlash - dt);
-      if (rv.speechTimer > 0) rv.speechTimer = Math.max(0, rv.speechTimer - dt);
-      rv.squash = lerp(rv.squash, 1, 1 - Math.exp(-12 * dt));
-
-      // Restock empty rival base so arena always has juicy targets!
-      const occupied = rv.base.pedestals.filter(s => !!s.pet).length;
-      if (occupied < 2) {
-        rv.restockTimer += dt;
-        if (rv.restockTimer > 8.5) {
-          rv.restockTimer = 0;
-          const empty = rv.base.pedestals.find(s => !s.pet);
-          if (empty) {
-            const tierPool = rv.id === 'rival_3'
-              ? ['dragon', 'capybara', 'galaxy_cat']
-              : rv.id === 'rival_2'
-                ? ['shark', 'dragon', 'capybara']
-                : ['frog', 'shark', 'dragon'];
-            empty.pet = makePet(pick(tierPool), rollMutation(G.rebirths));
-            empty.bounce = 1;
-          }
-        }
-      } else {
-        rv.restockTimer = 0;
+        g.mesh.position.set(g.x, g.y, g.z);
+        continue;
       }
 
-      // Ragdoll physics when slapped!
-      if (rv.stunTimer > 0) {
-        rv.stunTimer = Math.max(0, rv.stunTimer - dt);
-        rv.x += rv.vx * dt;
-        rv.y += rv.vy * dt;
-        rv.ragdollZ += rv.ragdollVz * dt;
-        rv.ragdollVz -= 1150 * dt;
-        if (rv.ragdollZ <= 0) {
-          rv.ragdollZ = 0;
-          if (Math.abs(rv.ragdollVz) > 120) {
-            rv.ragdollVz = -rv.ragdollVz * 0.44;
-            rv.vx *= 0.62;
-            rv.vy *= 0.62;
-            spawnDust(rv.x, rv.y, 'rgba(255,255,255,0.65)');
-          } else {
-            rv.ragdollVz = 0;
-            rv.vx *= Math.exp(-9 * dt);
-            rv.vy *= Math.exp(-9 * dt);
-          }
-        }
-        rv.ragdollAngle += rv.ragdollSpin * dt;
-        rv.ragdollSpin *= Math.exp(-2.2 * dt);
-        resolveArenaAndBases(rv, rv.id, prevX, prevY, rv.poise <= 0 && rv.ragdollZ > 8);
-        if (rv.stunTimer <= 0) {
-          rv.ragdollAngle = 0;
-          rv.ragdollZ = 0;
-          if (rv.poise <= 0) {
-            rv.poise = rv.maxPoise;
-            rv.poiseResetTimer = 0;
-          }
-          if (p.carrying && p.carryFromBase === rv.base && !rv.carrying) {
-            rv.enraged = true;
-            rv.aiState = 'CHASE_PLAYER';
-            rv.aiTimer = 12;
-            rv.slapCd = Math.max(rv.slapCd, 0.45);
-            rv.speechText = pick(['GET BACK HERE!! 😡', 'MY LUCKY GOD!', 'NOT SO FAST!!']);
-            rv.speechTimer = 2.0;
-          } else {
-            rv.enraged = false;
-            rv.aiState = 'PATROL';
-            rv.aiTimer = 1.2;
-          }
+      if (g.state === 'dazed') {
+        g.x += g.vx * dt;
+        g.z += g.vz * dt;
+        g.vx *= Math.pow(0.05, dt);
+        g.vz *= Math.pow(0.05, dt);
+        g.y = Math.max(0, g.y + g.vy * dt);
+        if (g.y > 0) g.vy -= 26 * dt;
+        else g.vy = 0;
+        resolveCollisions(g, 0.78);
+        g.mesh.position.set(g.x, g.y, g.z);
+
+        g.dazeTimer -= dt;
+        if (g.dazeTimer <= 0) {
+          u.tumblePivot.rotation.set(0, 0, 0);
+          u.starsGroup.visible = false;
+          if (g.hp <= 0) g.hp = g.maxHp;
+          g.state = g.enrageTimer > 0 ? 'chase' : 'patrol';
         }
         continue;
       }
 
-      if (rv.poise < rv.maxPoise && rv.poiseResetTimer > 0) {
-        rv.poiseResetTimer -= dt;
-        if (rv.poiseResetTimer <= 0) {
-          rv.poise = rv.maxPoise;
-        }
+      const dPlayer = dist2D(g.x, g.z, p.x, p.z);
+      const playerSafeInHome = p.z > 10.8 && Math.abs(p.x) < 7.2;
+      const aggroRadius = (p.carryPet ? 14.5 : 7.2) * aggr;
+
+      if (!playerSafeInHome && (dPlayer < aggroRadius || g.enrageTimer > 0)) {
+        g.state = 'chase';
+        g.enrageTimer = Math.max(0, g.enrageTimer - dt);
+        u.alertGroup.visible = true;
+        u.alertGroup.position.y = 2.52 + Math.sin(S.time * 10) * 0.14;
+      } else {
+        g.state = 'patrol';
+        u.alertGroup.visible = false;
       }
 
-      // Keep Rival 0 politely guarding in front of their Golden Dragon Egg until player completes first heist!
-      if (rv.id === 'rival_0' && !G.firstHeistDone && rv.aiState !== 'CHASE_PLAYER') {
-        const guardX = 395 + Math.sin(G.time * 1.6) * 32;
-        const guardY = 995;
-        moveActorToward(rv, guardX, guardY, 85, dt);
-        resolveArenaAndBases(rv, rv.id, prevX, prevY, false);
+      let tx = g.homeX;
+      let tz = g.homeZ;
+      let spd = 3.2;
+
+      if (g.state === 'chase') {
+        tx = p.x;
+        tz = p.z;
+        spd = (g.isElite ? 6.8 : 6.1) * aggr;
+      } else {
+        g.patrolPhase += dt * 0.85;
+        tx = g.homeX + Math.cos(g.patrolPhase) * 2.8;
+        tz = g.homeZ + Math.sin(g.patrolPhase * 1.3) * 2.2;
+      }
+
+      const dx = tx - g.x;
+      const dz = tz - g.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.3) {
+        const vx = (dx / d) * spd;
+        const vz = (dz / d) * spd;
+        g.x += vx * dt;
+        g.z += vz * dt;
+        g.rotY = angleLerp(g.rotY, Math.atan2(vx, vz), Math.min(1, dt * 10));
+        g.walkPhase += dt * spd * 1.5;
+      }
+      resolveCollisions(g, 0.78);
+      // Keep guards out of player's Home Vault
+      if (g.z > 9.8 && Math.abs(g.x) < 7.5) g.z = 9.8;
+
+      g.mesh.position.set(g.x, 0, g.z);
+      g.mesh.rotation.y = g.rotY;
+      const st = Math.sin(g.walkPhase);
+      u.lLeg.rotation.x = st * 0.7;
+      u.rLeg.rotation.x = -st * 0.7;
+      u.lArm.rotation.x = g.state === 'chase' ? -1.1 + st * 0.4 : -st * 0.5;
+      u.rArm.rotation.x = g.state === 'chase' ? -1.1 - st * 0.4 : st * 0.5;
+
+      // Guard tackle check!
+      if (g.state === 'chase' && dPlayer < 1.38 && p.hurtGrace <= 0 && !playerSafeInHome) {
+        p.hurtGrace = 1.4;
+        p.stunTimer = 0.42;
+        const pushNx = dPlayer > 0.01 ? (p.x - g.x) / dPlayer : 0;
+        const pushNz = dPlayer > 0.01 ? (p.z - g.z) / dPlayer : 1;
+        p.vx = pushNx * 11.5;
+        p.vz = pushNz * 11.5;
+        S.camShake = 0.30;
+        hapticMedium();
+        AudioEngine.playAlert();
+
+        if (p.carryPet) {
+          // Drop stolen pet back to a villa pedestal so player wants to slap guards next time!
+          const lost = p.carryPet;
+          attachCarryPet(null);
+          for (const v of S.villas) {
+            const empty = v.pedestals.find((sp) => !sp.pet);
+            if (empty) {
+              placePetOnPedestal(empty, lost);
+              break;
+            }
+          }
+          spawnPopup(p.x, 2.9, p.z, 'BONKED! SLAP GUARDS!', '#ff4757', 1.2);
+        } else {
+          spawnPopup(p.x, 2.6, p.z, 'BONK!', '#ff5a5f', 1.1);
+        }
+      }
+    }
+  }
+
+  function stepThieves(dt) {
+    const cfg = getCfg();
+    const aggr = cfg.rivalAggression === 'chaos' ? 1.3 : cfg.rivalAggression === 'chill' ? 0.75 : 1.0;
+
+    for (const th of S.thieves) {
+      const u = th.mesh.userData;
+      if (u.starsGroup.visible) u.starsGroup.rotation.y += dt * 6.0;
+
+      if (th.state === 'tumble') {
+        th.vy -= 30 * dt;
+        th.x += th.vx * dt;
+        th.y += th.vy * dt;
+        th.z += th.vz * dt;
+        th.vx *= Math.pow(0.45, dt);
+        th.vz *= Math.pow(0.45, dt);
+        th.x = clamp(th.x, -ISLAND_HALF_X + 1.2, ISLAND_HALF_X - 1.2);
+        th.z = clamp(th.z, -ISLAND_HALF_Z + 1.2, ISLAND_HALF_Z - 1.2);
+        u.tumblePivot.rotation.x += th.tumbleRX * dt;
+        u.tumblePivot.rotation.z += th.tumbleRZ * dt;
+
+        if (th.y <= 0) {
+          th.y = 0;
+          if (Math.abs(th.vy) > 4.0) {
+            th.vy = Math.abs(th.vy) * 0.35;
+          } else {
+            th.state = 'dazed';
+            th.vy = 0;
+            u.tumblePivot.rotation.set(Math.PI * 0.45, 0, 0);
+          }
+        }
+        th.mesh.position.set(th.x, th.y, th.z);
         continue;
       }
 
-      rv.aiTimer -= dt;
-      const baseSpd = rivalBaseSpeed();
+      if (th.state === 'dazed') {
+        th.dazeTimer -= dt;
+        if (th.dazeTimer <= 0) {
+          u.tumblePivot.rotation.set(0, 0, 0);
+          u.starsGroup.visible = false;
+          th.state = 'roam';
+          th.raidCooldown = rand(14, 22);
+        }
+        continue;
+      }
 
-      // Enraged chase whenever player is fleeing with a pet from this rival's base
-      if (p.carrying && p.carryFromBase === rv.base && !rv.carrying) {
-        rv.enraged = true;
-        if (rv.aiState !== 'CHASE_PLAYER') {
-          rv.aiState = 'CHASE_PLAYER';
-          rv.aiTimer = 12;
-          rv.slapCd = Math.max(rv.slapCd, 0.5);
-          rv.speechText = pick(['HEY!! STOP! 😡', 'MY LUCKY GOD!', 'GET BACK HERE!']);
-          rv.speechTimer = 2.2;
+      // Decide to sneak into Player Home Vault!
+      if (th.state === 'roam') {
+        th.raidCooldown -= dt * aggr;
+        const playerHasPets = S.homePedestals.some((sp) => !!sp.pet);
+        if (th.raidCooldown <= 0 && playerHasPets) {
+          const candidates = S.homePedestals.filter((sp) => !!sp.pet);
+          th.targetPed = pick(candidates);
+          th.state = 'raid_player';
         }
       }
 
-      // Trigger RAID ON PLAYER if player base is open & has pets
-      const playerPets = home.pedestals.filter(s => !!s.pet).length;
-      const alreadyRaiding = G.rivals.some(r => r.aiState === 'RAID_PLAYER' || r.aiState === 'FLEE_HOME');
-      if (
-        G.firstHeistDone &&
-        playerPets > 0 &&
-        !home.locked &&
-        G.raidCooldown <= 0 &&
-        !alreadyRaiding &&
-        rv.aiState === 'PATROL' &&
-        !rv.carrying
-      ) {
-        const targetSlot = home.pedestals.findIndex(s => !!s.pet);
-        if (targetSlot !== -1) {
-          rv.aiState = 'RAID_PLAYER';
-          rv.raidTargetBase = home;
-          rv.raidSlotIdx = targetSlot;
-          rv.aiTimer = 14;
-          rv.speechText = 'HEHE MINE! 😈';
-          rv.speechTimer = 2.6;
-          G.raidCooldown = Math.max(11, 20 / aggr);
-          showAlert('🚨 THIEF RAIDING YOUR BASE!', 'thief', 4.5);
-          if (G.sirenCooldown <= 0) {
-            G.sirenCooldown = 3.5;
-            SFX.siren();
-            haptic('warning');
+      let tx = th.roamX;
+      let tz = th.roamZ;
+      let spd = 4.6;
+
+      if (th.state === 'raid_player') {
+        if (!th.targetPed || !th.targetPed.pet) {
+          th.state = 'roam';
+          th.raidCooldown = 14;
+        } else {
+          tx = th.targetPed.x;
+          tz = th.targetPed.z;
+          spd = 5.4 * aggr;
+
+          // Alert player when thief approaches vault!
+          if (th.z > 6.5) S.thiefAlertTimer = 1.6;
+
+          // Vault Lock Energy Shield ZAPS sneaking thieves!
+          if (S.vaultLockTimer > 0 && th.z > 9.6 && Math.abs(th.x) < 7.2) {
+            th.state = 'tumble';
+            th.vx = rand(-5, 5);
+            th.vz = -14;
+            th.vy = 10.5;
+            th.tumbleRX = 11;
+            th.tumbleRZ = 9;
+            th.dazeTimer = 3.5;
+            u.starsGroup.visible = true;
+            spawnSlapShockwave(th.x, 10.5, 3.2, 0x26f7dc);
+            spawnPopup(th.x, 2.8, th.z, 'VAULT ZAPPED THIEF!', '#13b8a6', 1.2);
+            AudioEngine.playSlapHit(2);
+            continue;
+          }
+
+          // Grab player's pet if vault is unlocked!
+          if (dist2D(th.x, th.z, tx, tz) < 1.35) {
+            th.stolenPet = th.targetPed.pet;
+            placePetOnPedestal(th.targetPed, null);
+            recomputeIncome();
+            const sm = createPetMesh(th.stolenPet.id, th.stolenPet.mutation);
+            sm.scale.setScalar(0.75);
+            u.carryAnchor.add(sm);
+            th.stolenMesh = sm;
+            th.state = 'flee';
+            S.thiefAlertTimer = 5.0;
+            AudioEngine.playAlert();
+            spawnPopup(th.x, 3.0, th.z, 'THIEF STOLE PET! SLAP!', '#ff4757', 1.3);
           }
         }
-      }
-
-      // State Machine
-      if (rv.aiState === 'CHASE_PLAYER') {
-        if (p.carrying && p.carryFromBase === rv.base) {
-          rv.enraged = true;
-          const chaseSpd = baseSpd * ENRAGED_SPEED_MULT;
-          steerToPoint(rv, p.x, p.y, chaseSpd, dt);
-
-          rv.rageDustTimer -= dt;
-          if (rv.rageDustTimer <= 0) {
-            rv.rageDustTimer = 0.09;
-            spawnDust(rv.x - Math.cos(rv.facing) * 14, rv.y + 18, 'rgba(239, 68, 68, 0.65)');
-          }
-
-          if (dist(rv.x, rv.y, p.x, p.y) < 64 && rv.slapCd <= 0) {
-            // Enraged guard slaps player back and forces them to drop the stolen pet
-            rv.slapCd = 1.4;
-            rv.squash = 1.28;
-            rv.enraged = false;
-            const dropped = p.carrying;
-            const fromBase = p.carryFromBase || rv.base;
-            const fromSlot = p.carryFromSlot;
-            p.carrying = null;
-            p.carryFromBase = null;
-            p.carryFromSlot = -1;
-
-            const ang = Math.atan2(p.y - rv.y, p.x - rv.x);
-            p.vx = Math.cos(ang) * 520;
-            p.vy = Math.sin(ang) * 520;
-            p.stunTimer = 0.4;
-            p.hitFlash = 0.3;
-
-            G.droppedPets.push({
-              pet: dropped,
-              x: p.x,
-              y: p.y,
-              z: 24,
-              vx: -Math.cos(ang) * 105,
-              vy: -Math.sin(ang) * 105,
-              vz: 300,
-              fromBase,
-              fromSlot,
-              playerLock: 0.68,
-              reclaimDelay: 0.72,
-              returnTimer: 2.1,
-            });
-
-            triggerHitStop(0.055);
-            addShake(14);
-            addZoomPunch(0.05);
-            SFX.slap(true);
-            playCdnSfx('sfx_slap', 0.72);
-            haptic('error');
-            spawnShockwave(p.x, p.y, 118, '#ef4444', 10);
-            spawnSparkBurst(p.x, p.y, 18, ['#ef4444', '#fde047', '#ffffff'], 140, 360);
-            spawnPopup(p.x, p.y - 46, 'DROPPED! 😱', '#f87171', 1.45);
-            rv.speechText = pick(['MINE AGAIN! 😤', 'HANDS OFF!', 'DROPPED IT!']);
-            rv.speechTimer = 1.8;
-            rv.aiState = 'PATROL';
-            rv.aiTimer = 1.6;
-            updateHUD(true);
-          }
-        } else {
-          rv.enraged = false;
-          rv.aiState = 'PATROL';
-          rv.aiTimer = 1.5;
-        }
-      } else if (rv.aiState === 'RAID_PLAYER') {
-        activeThief = rv;
-        if (home.locked && !isInsideBase(rv.x, rv.y, home, 10)) {
-          rv.speechText = 'DRATS! LOCKED!';
-          rv.speechTimer = 1.8;
-          rv.aiState = 'PATROL';
-          rv.aiTimer = 2.5;
-        } else {
-          const ped = home.pedestals[rv.raidSlotIdx];
-          if (!ped || !ped.pet) {
-            const alt = home.pedestals.findIndex(s => !!s.pet);
-            if (alt === -1) {
-              rv.aiState = 'PATROL';
-            } else {
-              rv.raidSlotIdx = alt;
-            }
-          } else {
-            const arrived = steerToPoint(rv, ped.x, ped.y, baseSpd, dt);
-            if (arrived || dist(rv.x, rv.y, ped.x, ped.y) < 42) {
-              rv.carrying = ped.pet;
-              rv.carryFromBase = home;
-              rv.carryFromSlot = rv.raidSlotIdx;
-              ped.pet = null;
-              recomputeCashPerSec();
-              rv.aiState = 'FLEE_HOME';
-              rv.speechText = 'YOINKED!! 🏃‍♂️';
-              rv.speechTimer = 3.0;
-              showAlert('🚨 THIEF STOLE YOUR PET! SLAP THEM!', 'thief', 5.0);
-              SFX.siren();
-              haptic('warning');
-              updateHUD(true);
-            }
-          }
-        }
-      } else if (rv.aiState === 'FLEE_HOME') {
-        if (rv.carryFromBase === home) activeThief = rv;
-        if (!rv.carrying) {
-          rv.aiState = 'PATROL';
-        } else {
-          const fleeSpd = rv.carryFromBase === home
-            ? thiefFleeSpeed()
-            : Math.min(260, 175 + (G.speedLv - 1) * 10);
-          const reached = steerToPoint(rv, rv.base.doorIn.x, rv.base.doorIn.y, fleeSpd, dt);
-          if (reached || isInsideBase(rv.x, rv.y, rv.base, 24)) {
-            const slot = rv.base.pedestals.findIndex(s => !s.pet);
-            if (slot !== -1) {
-              rv.base.pedestals[slot].pet = rv.carrying;
-            } else {
-              rv.base.pedestals[rv.base.pedestals.length - 1].pet = rv.carrying;
-            }
-            spawnPopup(rv.x, rv.y - 40, 'GOT AWAY! 😱', '#f87171', 1.25);
-            if (rv.carryFromBase === home) {
-              haptic('error');
-              showAlert('😱 ' + rv.name + ' STOLE YOUR PET! RAID THEM BACK!', 'thief', 3.6);
-            }
-            rv.carrying = null;
-            rv.carryFromBase = null;
-            rv.carryFromSlot = -1;
-            rv.aiState = 'PATROL';
-            rv.aiTimer = 3.0;
-            saveStateNow();
-          }
-        }
-      } else if (rv.aiState === 'RAID_RIVAL') {
-        const targetBase = rv.raidTargetBase;
-        if (!targetBase || (targetBase.locked && !isInsideBase(rv.x, rv.y, targetBase, 10)) || rv.aiTimer <= 0) {
-          rv.aiState = 'PATROL';
-          rv.aiTimer = 2.0;
-        } else {
-          const ped = targetBase.pedestals[rv.raidSlotIdx];
-          if (!ped || !ped.pet) {
-            rv.aiState = 'PATROL';
-          } else {
-            const arrived = steerToPoint(rv, ped.x, ped.y, baseSpd * 0.92, dt);
-            if (arrived || dist(rv.x, rv.y, ped.x, ped.y) < 42) {
-              rv.carrying = ped.pet;
-              rv.carryFromBase = targetBase;
-              rv.carryFromSlot = rv.raidSlotIdx;
-              ped.pet = null;
-              rv.aiState = 'FLEE_HOME';
-              rv.speechText = 'YOINK! 😈';
-              rv.speechTimer = 2.0;
-            }
-          }
-        }
-      } else if (rv.aiState === 'BUY_CARPET') {
-        const target = G.conveyorPets.find(c => c.id === rv.targetConveyorId);
-        if (!target || rv.aiTimer <= 0) {
-          rv.aiState = 'PATROL';
-          rv.aiTimer = 2.0;
-        } else {
-          const reached = steerToPoint(rv, target.x, target.y, baseSpd * 0.95, dt);
-          if (reached || dist(rv.x, rv.y, target.x, target.y) < 52) {
-            const empty = rv.base.pedestals.findIndex(s => !s.pet);
-            const cIdx = G.conveyorPets.indexOf(target);
-            if (cIdx !== -1 && empty !== -1) {
-              G.conveyorPets.splice(cIdx, 1);
-              rv.carrying = target.pet;
-              rv.carryFromBase = null;
-              rv.carryFromSlot = -1;
-              rv.aiState = 'FLEE_HOME';
-              rv.speechText = 'NICE!! ✨';
-              rv.speechTimer = 1.6;
-            } else {
-              rv.aiState = 'PATROL';
-              rv.aiTimer = 2.0;
-            }
-          }
+      } else if (th.state === 'flee') {
+        tx = th.id === 0 ? -17.5 : 17.5;
+        tz = -12.5;
+        spd = 4.9;
+        S.thiefAlertTimer = 1.2;
+        if (dist2D(th.x, th.z, tx, tz) < 2.2) {
+          // Thief escaped with pet (keep player never empty if only 1 pet existed, respawn starter later)
+          if (th.stolenMesh) u.carryAnchor.remove(th.stolenMesh);
+          th.stolenMesh = null;
+          th.stolenPet = null;
+          th.state = 'roam';
+          th.raidCooldown = 22;
+          spawnPopup(th.x, 2.6, th.z, 'THIEF ESCAPED!', '#ff5a5f', 1.1);
         }
       } else {
-        // PATROL
-        rv.enraged = false;
-        const reached = steerToPoint(rv, rv.targetX, rv.targetY, baseSpd, dt);
-        if (reached || rv.aiTimer <= 0) {
-          rv.aiTimer = rand(2.2, 4.4);
-          const hasEmpty = rv.base.pedestals.some(s => !s.pet);
-          const roll = Math.random();
-          if (hasEmpty && G.conveyorPets.length > 0 && roll < 0.42) {
-            const candidate = pick(G.conveyorPets);
-            rv.aiState = 'BUY_CARPET';
-            rv.targetConveyorId = candidate.id;
-            rv.aiTimer = 6.5;
-          } else if (G.firstHeistDone && hasEmpty && roll < 0.62) {
-            // Occasionally raid another unlocked rival base for lively arena chaos!
-            const openRivals = G.bases.filter(b => b.id !== 'player' && b !== rv.base && !b.locked && b.pedestals.some(s => !!s.pet));
-            if (openRivals.length) {
-              const tb = pick(openRivals);
-              const si = tb.pedestals.findIndex(s => !!s.pet);
-              if (si !== -1) {
-                rv.aiState = 'RAID_RIVAL';
-                rv.raidTargetBase = tb;
-                rv.raidSlotIdx = si;
-                rv.aiTimer = 9;
-              }
-            }
-          } else {
-            // Patrol near own base or street
-            const inBase = Math.random() < 0.55;
-            if (inBase) {
-              rv.targetX = rv.base.x + rand(80, rv.base.w - 80);
-              rv.targetY = rv.base.y + rand(80, rv.base.h - 80);
-            } else {
-              rv.targetX = clamp(rv.base.doorOut.x + rand(-130, 130), ARENA_PAD + 60, WORLD_W - ARENA_PAD - 60);
-              rv.targetY = clamp(rv.base.doorOut.y + rand(-130, 130), ARENA_PAD + 60, WORLD_H - ARENA_PAD - 60);
-            }
-          }
+        if (dist2D(th.x, th.z, tx, tz) < 1.5) {
+          th.roamX = rand(-11, 11);
+          th.roamZ = rand(-8, 6);
         }
       }
 
-      resolveArenaAndBases(rv, rv.id, prevX, prevY, false);
-    }
-
-    // Keep red thief banner active while thief is actively stealing/fleeing
-    if (activeThief && G.alertTimer <= 0.2) {
-      showAlert('🚨 THIEF! SLAP ' + activeThief.name + '!', 'thief', 1.2);
+      const dx = tx - th.x;
+      const dz = tz - th.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.2) {
+        th.x += (dx / d) * spd * dt;
+        th.z += (dz / d) * spd * dt;
+        th.rotY = angleLerp(th.rotY, Math.atan2(dx, dz), Math.min(1, dt * 12));
+      }
+      resolveCollisions(th, 0.65);
+      th.mesh.position.set(th.x, 0, th.z);
+      th.mesh.rotation.y = th.rotY;
+      u.tumblePivot.position.y = Math.abs(Math.sin(S.time * 10 + th.id)) * 0.14;
     }
   }
 
-  function updateConveyorAndEntities(dt) {
-    // Spawn conveyor pets
-    G.conveyorSpawnTimer -= dt;
-    if (G.conveyorSpawnTimer <= 0) {
-      G.conveyorSpawnTimer = 3.35;
-      if (G.conveyorPets.length < 9) {
-        spawnConveyorPet();
+  function updateEffects(dt) {
+    const p = S.player;
+
+    // Expanding Golden Slap Shockwaves (strictly rotation.y!)
+    for (let i = S.shockwaves.length - 1; i >= 0; i--) {
+      const sw = S.shockwaves[i];
+      sw.age += dt;
+      const t = sw.age / sw.maxAge;
+      if (t >= 1) {
+        G.scene.remove(sw.group);
+        sw.mat.dispose();
+        sw.discMat.dispose();
+        S.shockwaves.splice(i, 1);
+        continue;
       }
+      const ease = 1 - Math.pow(1 - t, 3);
+      sw.group.scale.setScalar(lerp(0.35, sw.targetScale, ease));
+      sw.group.rotation.y += dt * 6.5;
+      sw.mat.opacity = (1 - t) * 0.92;
+      sw.discMat.opacity = (1 - t) * 0.5;
     }
 
-    for (let i = G.conveyorPets.length - 1; i >= 0; i--) {
-      const item = G.conveyorPets[i];
-      item.y += CONVEYOR.speed * dt;
-      item.hopPhase += dt * 7.5;
-      if (item.y > CONVEYOR.y + CONVEYOR.h - 14) {
-        G.conveyorPets.splice(i, 1);
-      }
-    }
-
-    // Dropped stolen pets bouncing on ground until recovered or returned to owner's pedestal
-    for (let i = G.droppedPets.length - 1; i >= 0; i--) {
-      const dp = G.droppedPets[i];
-      dp.playerLock = Math.max(0, dp.playerLock - dt);
-      dp.reclaimDelay = Math.max(0, dp.reclaimDelay - dt);
-      dp.returnTimer -= dt;
-
-      dp.x += dp.vx * dt;
-      dp.y += dp.vy * dt;
-      dp.vx *= Math.exp(-4.5 * dt);
-      dp.vy *= Math.exp(-4.5 * dt);
-      dp.z += dp.vz * dt;
-      dp.vz -= 1180 * dt;
-      if (dp.z <= 0) {
-        dp.z = 0;
-        if (Math.abs(dp.vz) > 90) {
-          dp.vz = -dp.vz * 0.45;
-          spawnDust(dp.x, dp.y + 8, 'rgba(254, 240, 138, 0.55)');
-        } else {
-          dp.vz = 0;
-        }
-      }
-      dp.x = clamp(dp.x, ARENA_PAD + 28, WORLD_W - ARENA_PAD - 28);
-      dp.y = clamp(dp.y, ARENA_PAD + 28, WORLD_H - ARENA_PAD - 28);
-      const dummy = { x: dp.x, y: dp.y, r: 22 };
-      for (const base of G.bases) {
-        for (const w of base.walls) resolveCircleRect(dummy, w);
-      }
-      dp.x = dummy.x;
-      dp.y = dummy.y;
-
-      const owner = G.rivals.find(r => r.base === dp.fromBase);
-      const ownerReclaimed = owner && owner.stunTimer <= 0 && dp.reclaimDelay <= 0 && dist(owner.x, owner.y, dp.x, dp.y) < 82;
-      if (dp.returnTimer <= 0 || ownerReclaimed) {
-        G.droppedPets.splice(i, 1);
-        const base = dp.fromBase;
-        let slotIdx = (dp.fromSlot >= 0 && base.pedestals[dp.fromSlot] && !base.pedestals[dp.fromSlot].pet)
-          ? dp.fromSlot
-          : base.pedestals.findIndex(s => !s.pet);
-        if (slotIdx === -1) slotIdx = base.pedestals.length - 1;
-        G.dashingPets.push({
-          pet: dp.pet,
-          x: dp.x,
-          y: dp.y,
-          targetBase: base,
-          slotIdx,
-          isRescue: false,
-          isReturn: true,
-          speed: 620,
-        });
-        spawnSparkBurst(dp.x, dp.y, 10, ['#f87171', '#fef08a'], 80, 220);
-      }
-    }
-
-    // Bought / Rescued / Returned dashing pets flying smoothly to target pedestal
-    for (let i = G.dashingPets.length - 1; i >= 0; i--) {
-      const dp = G.dashingPets[i];
-      const ped = dp.targetBase.pedestals[dp.slotIdx];
-      const dx = ped.x - dp.x;
-      const dy = ped.y - dp.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 22) {
-        G.dashingPets.splice(i, 1);
-        if (dp.isReturn) {
-          ped.pet = dp.pet;
-          ped.bounce = 1;
-          spawnShockwave(ped.x, ped.y, 96, '#f87171', 7);
-          spawnPopup(ped.x, ped.y - 42, 'RETURNED!', '#f87171', 1.1);
-        } else if (dp.isRescue) {
-          ped.pet = dp.pet;
-          ped.bounce = 1;
-          recomputeCashPerSec();
-          spawnShockwave(ped.x, ped.y, 110, '#4ade80', 8);
-          spawnPopup(ped.x, ped.y - 44, 'SAVED! 🛡️', '#4ade80', 1.3);
-          SFX.drop();
-          updateHUD(true);
-        } else {
-          placePetOnPlayerPedestal(dp.pet, dp.slotIdx, dp.replacedPet, false);
-        }
-      } else {
-        dp.x += (dx / d) * dp.speed * dt;
-        dp.y += (dy / d) * dp.speed * dt;
-        if (Math.random() < 0.35) {
-          spawnDust(dp.x, dp.y + 8, dp.isReturn ? 'rgba(248, 113, 113, 0.7)' : 'rgba(103, 232, 249, 0.7)');
-        }
-      }
-    }
-  }
-
-  function updateCoinsAndParticles(dt) {
-    const p = G.player;
-
-    if (G.coinComboTimer > 0) {
-      G.coinComboTimer -= dt;
-      if (G.coinComboTimer <= 0) G.coinCombo = 0;
-    }
-
-    for (let i = G.coins.length - 1; i >= 0; i--) {
-      const c = G.coins[i];
+    // Bouncing & Magnetic 3D Gold Coins
+    for (let i = S.coins.length - 1; i >= 0; i--) {
+      const c = S.coins[i];
       c.age += dt;
-      c.spin += dt * 13;
-
-      if (c.state === 'arc') {
+      c.mesh.rotation.y += dt * 7.5;
+      if (c.age < 0.34) {
+        c.vy -= 26 * dt;
         c.x += c.vx * dt;
-        c.y += c.vy * dt;
-        c.vx *= Math.exp(-3.2 * dt);
-        c.vy *= Math.exp(-3.2 * dt);
+        c.y = Math.max(0.35, c.y + c.vy * dt);
         c.z += c.vz * dt;
-        c.vz -= 1280 * dt;
-        if (c.z <= 0) {
-          c.z = 0;
-          if (Math.abs(c.vz) > 90) {
-            c.vz = -c.vz * 0.48;
-          } else {
-            c.vz = 0;
-          }
-        }
-        if (c.age >= c.delay) {
-          c.state = 'magnet';
-        }
-      } else {
+      } else if (c.magnet) {
         const dx = p.x - c.x;
-        const dy = (p.y - 10) - c.y;
-        const d = Math.hypot(dx, dy);
-        const spd = 760 + c.age * 520;
-        if (d < 34) {
-          G.cash += c.value;
-          G.coins.splice(i, 1);
-
-          // Pitch-escalating coin chime!
-          if (G.time - G.lastCoinSfx > 0.042) {
-            G.lastCoinSfx = G.time;
-            SFX.coin(G.coinCombo);
-            G.coinCombo = Math.min(PENTATONIC.length - 1, G.coinCombo + 1);
-            G.coinComboTimer = 0.55;
-            haptic('tap');
-            if (ui.cashPill) {
-              ui.cashPill.classList.add('pop');
-              clearTimeout(ui.cashPill._t);
-              ui.cashPill._t = setTimeout(() => ui.cashPill && ui.cashPill.classList.remove('pop'), 85);
-            }
+        const dy = 1.2 - c.y;
+        const dz = p.z - c.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d < 1.05 || c.age > 1.35) {
+          if (c.cash > 0) {
+            addCash(c.cash, true);
+            AudioEngine.playCoinTick(i);
           }
+          G.scene.remove(c.mesh);
+          S.coins.splice(i, 1);
           continue;
         }
-        c.x += (dx / d) * spd * dt;
-        c.y += (dy / d) * spd * dt;
-        c.z = lerp(c.z, 18, 1 - Math.exp(-10 * dt));
+        const pull = 24 * dt;
+        c.x += (dx / d) * pull;
+        c.y += (dy / d) * pull;
+        c.z += (dz / d) * pull;
       }
+      c.mesh.position.set(c.x, c.y, c.z);
     }
 
-    // Particles
-    for (let i = G.particles.length - 1; i >= 0; i--) {
-      const pt = G.particles[i];
+    // 3D Spark Particles
+    for (let i = S.particles.length - 1; i >= 0; i--) {
+      const pt = S.particles[i];
       pt.age += dt;
-      if (pt.age >= pt.life) {
-        G.particles.splice(i, 1);
+      if (pt.age >= pt.maxAge) {
+        G.scene.remove(pt.mesh);
+        S.particles.splice(i, 1);
         continue;
       }
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      if (pt.kind === 'confetti') {
-        pt.vy += 420 * dt;
-        pt.vx *= Math.exp(-1.5 * dt);
-        pt.rot += pt.vrot * dt;
-      } else if (pt.kind === 'spark') {
-        pt.vx *= Math.exp(-5.5 * dt);
-        pt.vy *= Math.exp(-5.5 * dt);
-        pt.rot += pt.vrot * dt;
-      } else {
-        pt.vx *= Math.exp(-4 * dt);
-        pt.vy *= Math.exp(-4 * dt);
-      }
+      pt.vy -= 18 * dt;
+      pt.mesh.position.x += pt.vx * dt;
+      pt.mesh.position.y = Math.max(0.1, pt.mesh.position.y + pt.vy * dt);
+      pt.mesh.position.z += pt.vz * dt;
+      pt.mesh.rotation.y += dt * 8;
+      const sc = 1 - pt.age / pt.maxAge;
+      pt.mesh.scale.setScalar(sc);
     }
 
-    // Shockwaves
-    for (let i = G.shockwaves.length - 1; i >= 0; i--) {
-      const sw = G.shockwaves[i];
-      sw.age += dt;
-      if (sw.age >= sw.life) {
-        G.shockwaves.splice(i, 1);
-        continue;
-      }
-      const t = sw.age / sw.life;
-      sw.r = lerp(14, sw.maxR, 1 - Math.pow(1 - t, 3));
-    }
-
-    // Floating Popups
-    for (let i = G.popups.length - 1; i >= 0; i--) {
-      const pop = G.popups[i];
+    // World-Space Popups
+    for (let i = S.popups.length - 1; i >= 0; i--) {
+      const pop = S.popups[i];
       pop.age += dt;
-      if (pop.age >= pop.life) {
-        G.popups.splice(i, 1);
-        continue;
-      }
-      pop.y += pop.vy * dt;
-      pop.vy *= Math.exp(-2.6 * dt);
+      pop.y += dt * 1.45;
+      if (pop.age >= pop.maxAge) S.popups.splice(i, 1);
     }
   }
 
   function updateCamera(dt) {
-    const p = G.player;
-    const lookX = clamp(p.vx * 0.14, -65, 65);
-    const lookY = clamp(p.vy * 0.14, -65, 65);
-    // Gentle bias toward conveyor on opening frame so player sees all 3 landmarks immediately
-    const introBiasX = !G.firstHeistDone ? 45 : 0;
-    const introBiasY = !G.firstHeistDone ? -55 : 0;
+    if (!G.camera) return;
+    S.camZoom = lerp(S.camZoom, 0, Math.min(1, dt * 8.5));
+    S.camShake = Math.max(0, S.camShake - dt * 1.6);
 
-    const targetX = clamp(p.x + lookX + introBiasX, VIEW_W * 0.5, WORLD_W - VIEW_W * 0.5);
-    const targetY = clamp(p.y + lookY + introBiasY, VIEW_H * 0.5 - 40, WORLD_H - VIEW_H * 0.5 + 80);
+    const aspect = G.viewW / Math.max(1, G.viewH);
+    const portraitZoom = aspect < 0.85 ? 1.24 : 1.0;
 
-    G.camX = lerp(G.camX, targetX, 1 - Math.exp(-8.5 * dt));
-    G.camY = lerp(G.camY, targetY, 1 - Math.exp(-8.5 * dt));
-
-    // Spring-damped zoom punch
-    const k = 150;
-    const damp = 15;
-    const force = (1 - G.camZoom) * k - G.camZoomVel * damp;
-    G.camZoomVel += force * dt;
-    G.camZoom += G.camZoomVel * dt;
-
-    // Screen shake decay
-    if (G.shakeMag > 0.1) {
-      G.shakeX = (Math.random() * 2 - 1) * G.shakeMag;
-      G.shakeY = (Math.random() * 2 - 1) * G.shakeMag;
-      G.shakeMag *= Math.exp(-15 * dt);
-    } else {
-      G.shakeMag = 0;
-      G.shakeX = 0;
-      G.shakeY = 0;
-    }
-  }
-
-  function step(dt) {
-    G.time += dt;
-
-    // Hit-stop freeze! World pauses while micro-shake vibrates for ultra-crispy impact!
-    if (G.hitStop > 0) {
-      G.hitStop = Math.max(0, G.hitStop - dt);
-      G.shakeX = (Math.random() * 2 - 1) * Math.max(6, G.shakeMag);
-      G.shakeY = (Math.random() * 2 - 1) * Math.max(6, G.shakeMag);
+    if (S.phase === 'title') {
+      // Lush sunlit cinematic resort courtyard + tropical sky dome showcase orbit!
+      const ang = Math.sin(S.time * 0.25) * 0.28;
+      const rad = 25 * portraitZoom;
+      G.camera.position.set(Math.sin(ang) * rad, 11.2 * portraitZoom, Math.cos(ang) * rad * 0.85 + 3.2);
+      G.camera.lookAt(0, 3.2, -9.5);
       return;
     }
 
-    updatePlayer(dt);
-    updateBasesAndEconomy(dt);
-    updateRivals(dt);
-    updateConveyorAndEntities(dt);
-    updateCoinsAndParticles(dt);
-    updateCamera(dt);
-
-    // Smooth cash counter roll-up
-    G.displayCash = lerp(G.displayCash, G.cash, 1 - Math.exp(-16 * dt));
-    if (Math.abs(G.displayCash - G.cash) < 1) G.displayCash = G.cash;
-
-    // Timers for banners & auto-save
-    if (G.alertTimer > 0) {
-      G.alertTimer -= dt;
-      if (G.alertTimer <= 0 && ui.alertBanner) {
-        ui.alertBanner.classList.add('hidden');
-      }
-    }
-    if (G.shareToastTimer > 0) {
-      G.shareToastTimer -= dt;
-      if (G.shareToastTimer <= 0 && ui.heistShareToast) {
-        ui.heistShareToast.classList.add('hidden');
-      }
-    }
-
-    G.saveTimer += dt;
-    if (G.saveTimer >= 5.0) {
-      G.saveTimer = 0;
-      saveStateNow();
-    }
-
-    updateHUD(false);
-  }
-
-  // ===== STYLIZED PROCEDURAL CANVAS ART =====
-  function roundRectPath(c, x, y, w, h, r) {
-    const rr = Math.min(r, w * 0.5, h * 0.5);
-    c.beginPath();
-    c.moveTo(x + rr, y);
-    c.arcTo(x + w, y, x + w, y + h, rr);
-    c.arcTo(x + w, y + h, x, y + h, rr);
-    c.arcTo(x, y + h, x, y, rr);
-    c.arcTo(x, y, x + w, y, rr);
-    c.closePath();
-  }
-
-  function drawBadgePill(c, x, y, text, bg, border, textColor, fontSize) {
-    c.save();
-    c.font = '900 ' + (fontSize || 15) + 'px Fredoka, Nunito, system-ui, sans-serif';
-    const tw = c.measureText(text).width;
-    const pw = tw + 18;
-    const ph = (fontSize || 15) + 10;
-    roundRectPath(c, x - pw * 0.5, y - ph * 0.5, pw, ph, ph * 0.5);
-    c.fillStyle = bg;
-    c.fill();
-    c.lineWidth = 2.5;
-    c.strokeStyle = border;
-    c.stroke();
-    c.fillStyle = textColor || '#ffffff';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, x, y + 0.5);
-    c.restore();
-  }
-
-  function drawLuckyGod(c, pet, x, y, scale, time, opts) {
-    const def = PET_CATALOG[pet.typeId] || PET_CATALOG.duck;
-    const rar = RARITIES[def.rarity];
-    const s = scale || 1;
-    const t = time || G.time;
-    const phase = pet.bobPhase || 0;
-    const bob = Math.sin(t * 5.2 + phase) * 3.5;
-    const spriteImg = getReadySprite(PET_SPRITE_MAP[pet.typeId]);
-
-    c.save();
-    c.translate(x, y + bob);
-    c.scale(s, s);
-
-    // Crisp ground shadow beneath grounded pets
-    if (spriteImg && !(opts && opts.noShadow)) {
-      const shS = clamp(1 - bob / 42, 0.78, 1.08);
-      c.fillStyle = 'rgba(5, 9, 22, 0.42)';
-      c.beginPath();
-      c.ellipse(0, 25 - bob * 0.6, 24 * shS, 9.5 * shS, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    // Radiant glow / rarity aura beneath sprite or high-tier Lucky God
-    if (spriteImg || rar.tier >= 3) {
-      const pulse = 1 + Math.sin(t * 6 + phase) * 0.08;
-      const auraR = (rar.tier >= 5 ? 42 : rar.tier >= 4 ? 38 : 34) * pulse;
-      const aura = c.createRadialGradient(0, 4, 4, 0, 4, auraR);
-      aura.addColorStop(0, rar.color + '88');
-      aura.addColorStop(0.58, rar.glow + '38');
-      aura.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = aura;
-      c.beginPath();
-      c.arc(0, 4, auraR, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    // Rainbow or Gold mutation aura ring
-    if (pet.mutation === 'rainbow') {
-      const hue = (t * 160) % 360;
-      c.save();
-      c.beginPath();
-      c.arc(0, 0, (spriteImg ? 36 : 32) + Math.sin(t * 8) * 2.5, 0, Math.PI * 2);
-      c.fillStyle = 'hsla(' + hue + ', 95%, 65%, 0.28)';
-      c.fill();
-      c.lineWidth = 3.5;
-      c.strokeStyle = 'hsl(' + ((hue + 60) % 360) + ', 100%, 72%)';
-      c.stroke();
-      c.restore();
-    } else if (pet.mutation === 'gold') {
-      c.save();
-      c.beginPath();
-      c.arc(0, 0, (spriteImg ? 34 : 30) + Math.sin(t * 7) * 2, 0, Math.PI * 2);
-      c.fillStyle = 'rgba(251, 191, 36, 0.28)';
-      c.fill();
-      c.lineWidth = 3;
-      c.strokeStyle = '#fde047';
-      c.stroke();
-      c.restore();
-    }
-
-    if (spriteImg) {
-      const breath = Math.sin(t * 5.2 + phase);
-      const sx = 1 + breath * 0.045;
-      const sy = 1 - breath * 0.045;
-      c.save();
-      if (opts && opts.flipX) c.scale(opts.flipX, 1);
-      c.scale(sx, sy);
-      const targetSize = pet.typeId === 'egg_dragon' || pet.typeId === 'dragon' ? 74 : 78;
-      drawSpriteFit(c, spriteImg, targetSize, -2);
-      c.restore();
-    } else {
-    const goldTint = pet.mutation === 'gold';
-    const rainHue = (t * 150) % 360;
-    const rainTint = pet.mutation === 'rainbow';
-
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    c.strokeStyle = '#12172b';
-    c.lineWidth = 3.2;
-
-    if (pet.typeId === 'egg_dragon') {
-      // Glowing Legendary Golden Dragon Egg with golden cracks & peeking crown!
-      const grd = c.createRadialGradient(-8, -10, 4, 0, 2, 30);
-      grd.addColorStop(0, '#fef9c3');
-      grd.addColorStop(0.55, '#fbbf24');
-      grd.addColorStop(1, '#b45309');
-      c.beginPath();
-      c.moveTo(0, -28);
-      c.bezierCurveTo(20, -26, 25, 2, 20, 18);
-      c.bezierCurveTo(15, 28, -15, 28, -20, 18);
-      c.bezierCurveTo(-25, 2, -20, -26, 0, -28);
-      c.fillStyle = grd;
-      c.fill();
-      c.stroke();
-
-      // Glowing emerald dragon-crack across middle
-      c.beginPath();
-      c.moveTo(-19, -2);
-      c.lineTo(-9, -8);
-      c.lineTo(0, 2);
-      c.lineTo(10, -7);
-      c.lineTo(19, 0);
-      c.strokeStyle = '#4ade80';
-      c.lineWidth = 3.5;
-      c.stroke();
-
-      // Cute dragon eyes peeking out of the glowing crack!
-      c.fillStyle = '#052e16';
-      c.beginPath();
-      c.arc(-7, 6, 3.2, 0, Math.PI * 2);
-      c.arc(7, 6, 3.2, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(-8, 5, 1.3, 0, Math.PI * 2);
-      c.arc(6, 5, 1.3, 0, Math.PI * 2);
-      c.fill();
-
-      // Little dragon crown on top of egg
-      c.fillStyle = '#fef08a';
-      c.strokeStyle = '#12172b';
-      c.lineWidth = 2.4;
-      c.beginPath();
-      c.moveTo(-10, -23);
-      c.lineTo(-12, -34);
-      c.lineTo(-4, -28);
-      c.lineTo(0, -37);
-      c.lineTo(4, -28);
-      c.lineTo(12, -34);
-      c.lineTo(10, -23);
-      c.closePath();
-      c.fill();
-      c.stroke();
-
-      // Specular highlight
-      c.fillStyle = 'rgba(255,255,255,0.55)';
-      c.beginPath();
-      c.ellipse(-8, -13, 4, 8, -0.35, 0, Math.PI * 2);
-      c.fill();
-    } else if (pet.typeId === 'duck') {
-      // COMMON: Duck Bot
-      const bodyCol = rainTint ? 'hsl(' + rainHue + ',95%,62%)' : (goldTint ? '#fde047' : '#facc15');
-      // Antenna
-      c.beginPath();
-      c.moveTo(0, -20);
-      c.lineTo(0, -30);
-      c.stroke();
-      c.fillStyle = '#38bdf8';
-      c.beginPath();
-      c.arc(0, -32, 4, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Body
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.ellipse(0, 7, 21, 16, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Head
-      c.beginPath();
-      c.arc(0, -10, 15, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Cyber visor
-      c.fillStyle = '#0ea5e9';
-      roundRectPath(c, -12, -16, 24, 9, 4);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#bae6fd';
-      c.fillRect(-8, -14, 10, 3);
-      // Orange bill
-      c.fillStyle = '#fb923c';
-      c.beginPath();
-      c.ellipse(0, -3, 9, 4.5, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Metal wing
-      c.fillStyle = '#94a3b8';
-      c.beginPath();
-      c.ellipse(-16, 7, 6, 9, 0.3, 0, Math.PI * 2);
-      c.ellipse(16, 7, 6, 9, -0.3, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-    } else if (pet.typeId === 'frog') {
-      // RARE: Cyber Frog
-      const bodyCol = rainTint ? 'hsl(' + rainHue + ',90%,58%)' : (goldTint ? '#fbbf24' : '#4ade80');
-      // Chubby body
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.ellipse(0, 4, 22, 18, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Belly core
-      c.fillStyle = '#bbf7d0';
-      c.beginPath();
-      c.ellipse(0, 10, 13, 9, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#22d3ee';
-      c.beginPath();
-      c.arc(0, 10, 4.5, 0, Math.PI * 2);
-      c.fill();
-      // Eye bumps
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.arc(-11, -14, 9, 0, Math.PI * 2);
-      c.arc(11, -14, 9, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Cyber sunglasses
-      c.fillStyle = '#0284c7';
-      roundRectPath(c, -19, -18, 16, 10, 3);
-      c.fill();
-      c.stroke();
-      roundRectPath(c, 3, -18, 16, 10, 3);
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-3, -14);
-      c.lineTo(3, -14);
-      c.stroke();
-      // Smile
-      c.beginPath();
-      c.arc(0, -1, 10, 0.15, Math.PI - 0.15);
-      c.stroke();
-    } else if (pet.typeId === 'shark') {
-      // EPIC: Laser Shark
-      const bodyCol = rainTint ? 'hsl(' + rainHue + ',88%,60%)' : (goldTint ? '#f59e0b' : '#6366f1');
-      // Dorsal fin
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.moveTo(-4, -18);
-      c.lineTo(6, -34);
-      c.lineTo(13, -15);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      // Chunky shark body
-      c.beginPath();
-      c.ellipse(0, 2, 24, 19, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // White belly
-      c.fillStyle = '#e0e7ff';
-      c.beginPath();
-      c.ellipse(0, 9, 17, 10, 0, 0, Math.PI * 2);
-      c.fill();
-      // Cheeky toothy grin
-      c.fillStyle = '#1e1b4b';
-      c.beginPath();
-      c.arc(0, 4, 12, 0.05, Math.PI - 0.05);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      for (let tx = -7; tx <= 7; tx += 7) {
-        c.beginPath();
-        c.moveTo(tx - 3, 4);
-        c.lineTo(tx, 10);
-        c.lineTo(tx + 3, 4);
-        c.fill();
-      }
-      // Eyes
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(-9, -6, 4.5, 0, Math.PI * 2);
-      c.arc(9, -6, 4.5, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#0f172a';
-      c.beginPath();
-      c.arc(-8, -6, 2.2, 0, Math.PI * 2);
-      c.arc(10, -6, 2.2, 0, Math.PI * 2);
-      c.fill();
-      // Head Laser Cannon!
-      c.fillStyle = '#e879f9';
-      roundRectPath(c, -8, -24, 18, 9, 3);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#fdf4ff';
-      c.beginPath();
-      c.arc(11, -19.5, 3.8 + Math.sin(t * 14) * 1.2, 0, Math.PI * 2);
-      c.fill();
-    } else if (pet.typeId === 'dragon') {
-      // LEGENDARY: Gold Dragon
-      const wingFlap = Math.sin(t * 11) * 5;
-      const bodyCol = rainTint ? 'hsl(' + rainHue + ',95%,60%)' : '#fbbf24';
-      // Wings
-      c.fillStyle = '#f97316';
-      c.beginPath();
-      c.moveTo(-14, 0);
-      c.lineTo(-32, -14 + wingFlap);
-      c.lineTo(-24, 10 + wingFlap * 0.5);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(14, 0);
-      c.lineTo(32, -14 + wingFlap);
-      c.lineTo(24, 10 + wingFlap * 0.5);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      // Horns
-      c.fillStyle = '#fef08a';
-      c.beginPath();
-      c.moveTo(-10, -16);
-      c.lineTo(-17, -31);
-      c.lineTo(-4, -20);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(10, -16);
-      c.lineTo(17, -31);
-      c.lineTo(4, -20);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      // Body + Head
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.ellipse(0, 6, 19, 17, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#ef4444';
-      c.beginPath();
-      c.ellipse(0, 10, 11, 10, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = bodyCol;
-      c.beginPath();
-      c.arc(0, -9, 15, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Fierce cute eyes
-      c.fillStyle = '#10b981';
-      c.beginPath();
-      c.arc(-6, -10, 4, 0, Math.PI * 2);
-      c.arc(6, -10, 4, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(-7, -11, 1.5, 0, Math.PI * 2);
-      c.arc(5, -11, 1.5, 0, Math.PI * 2);
-      c.fill();
-    } else if (pet.typeId === 'capybara') {
-      // MYTHIC: Rainbow Capybara with tangerine on head!
-      const h1 = (t * 130) % 360;
-      const grd = c.createLinearGradient(-22, -20, 22, 20);
-      grd.addColorStop(0, 'hsl(' + h1 + ', 95%, 68%)');
-      grd.addColorStop(0.5, 'hsl(' + ((h1 + 110) % 360) + ', 95%, 68%)');
-      grd.addColorStop(1, 'hsl(' + ((h1 + 220) % 360) + ', 95%, 68%)');
-      // Floating halo
-      c.strokeStyle = '#fef08a';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.ellipse(0, -34, 15, 4.5, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.strokeStyle = '#12172b';
-      c.lineWidth = 3.2;
-      // Round ears
-      c.fillStyle = grd;
-      c.beginPath();
-      c.arc(-14, -16, 6, 0, Math.PI * 2);
-      c.arc(14, -16, 6, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Chunky chill body
-      roundRectPath(c, -22, -16, 44, 38, 17);
-      c.fillStyle = grd;
-      c.fill();
-      c.stroke();
-      // Snout
-      c.fillStyle = 'rgba(255,255,255,0.4)';
-      roundRectPath(c, -11, -3, 22, 14, 7);
-      c.fill();
-      // Chill smug eyes (- -)
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(-12, -7);
-      c.lineTo(-5, -7);
-      c.moveTo(5, -7);
-      c.lineTo(12, -7);
-      c.stroke();
-      // Nose
-      c.fillStyle = '#12172b';
-      c.beginPath();
-      c.ellipse(0, 2, 4, 2.5, 0, 0, Math.PI * 2);
-      c.fill();
-      // Iconic Orange Tangerine on head!
-      c.fillStyle = '#fb923c';
-      c.beginPath();
-      c.arc(0, -21, 7.5, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#4ade80';
-      c.beginPath();
-      c.ellipse(4, -27, 4, 2, -0.5, 0, Math.PI * 2);
-      c.fill();
-    } else {
-      // SECRET: Galaxy Cat
-      // Orbiting Saturn Ring (back)
-      c.save();
-      c.rotate(Math.sin(t * 2.5) * 0.2);
-      c.strokeStyle = '#38bdf8';
-      c.lineWidth = 3.5;
-      c.beginPath();
-      c.ellipse(0, 6, 33, 10, 0, Math.PI, Math.PI * 2);
-      c.stroke();
-      c.restore();
-
-      const grd = c.createRadialGradient(-6, -8, 4, 0, 4, 28);
-      grd.addColorStop(0, '#c084fc');
-      grd.addColorStop(0.5, '#4338ca');
-      grd.addColorStop(1, '#1e1b4b');
-      // Cat ears
-      c.fillStyle = grd;
-      c.beginPath();
-      c.moveTo(-16, -8);
-      c.lineTo(-19, -29);
-      c.lineTo(-3, -17);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(16, -8);
-      c.lineTo(19, -29);
-      c.lineTo(3, -17);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      // Inner neon cyan ears
-      c.fillStyle = '#22d3ee';
-      c.beginPath();
-      c.moveTo(-14, -12);
-      c.lineTo(-15, -23);
-      c.lineTo(-7, -16);
-      c.closePath();
-      c.moveTo(14, -12);
-      c.lineTo(15, -23);
-      c.lineTo(7, -16);
-      c.closePath();
-      c.fill();
-      // Cosmic head & body
-      c.fillStyle = grd;
-      c.beginPath();
-      c.ellipse(0, 4, 22, 20, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Twinkling stars on fur
-      c.fillStyle = '#fef08a';
-      c.fillRect(-10, 8, 3, 3);
-      c.fillRect(8, 11, 2.5, 2.5);
-      c.fillRect(0, -10, 3, 3);
-      // Glowing cyan cat eyes
-      c.fillStyle = '#67e8f9';
-      c.beginPath();
-      c.arc(-8, -2, 4.5, 0, Math.PI * 2);
-      c.arc(8, -2, 4.5, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(-9, -3, 1.6, 0, Math.PI * 2);
-      c.arc(7, -3, 1.6, 0, Math.PI * 2);
-      c.fill();
-      // Front Saturn ring arc
-      c.save();
-      c.rotate(Math.sin(t * 2.5) * 0.2);
-      c.strokeStyle = '#e879f9';
-      c.lineWidth = 3.5;
-      c.beginPath();
-      c.ellipse(0, 6, 33, 10, 0, 0, Math.PI);
-      c.stroke();
-      c.restore();
-    }
-    }
-
-    // Orbiting sparkles for Legendary/Mythic/Secret
-    if (rar.tier >= 4) {
-      const spCount = rar.tier >= 5 ? 4 : 2;
-      for (let i = 0; i < spCount; i++) {
-        const a = t * 3.2 + (i * Math.PI * 2) / spCount;
-        const sx = Math.cos(a) * 28;
-        const sy = Math.sin(a) * 18 - 6;
-        c.fillStyle = i % 2 === 0 ? '#fef08a' : rar.color;
-        c.beginPath();
-        c.arc(sx, sy, 3.2, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-
-    c.restore();
-  }
-
-  function drawCharacter(c, opts) {
-    const {
-      x, y, color, facing, faceDir, speedRatio, walkCycle, squash, carrying, isPlayer,
-      hat, ragdollZ, ragdollAngle, stunned, hitFlash, name, speechText,
-      crownAura, slapAnim, slapAngle, slapHitRange,
-    } = opts;
-
-    const charSprite = getReadySprite(isPlayer ? 'hero_slap' : 'guard_rival');
-    const moveFactor = stunned ? 0 : (typeof speedRatio === 'number' ? speedRatio : 1);
-    const bob = stunned ? 0 : Math.abs(Math.sin(walkCycle)) * (charSprite ? 6.5 : 5.5) * moveFactor;
-    const tilt = stunned ? ragdollAngle : Math.sin(walkCycle) * 0.08 * moveFactor;
-    const walkStretch = stunned ? 0 : Math.sin(walkCycle * 2) * 0.07 * moveFactor;
-    const idleBreath = stunned ? 0 : Math.sin(G.time * 4.2 + (isPlayer ? 0 : 1.7)) * 0.025 * (1 - moveFactor);
-    const flipX = faceDir || (Math.cos(facing) < -0.05 ? -1 : 1);
-    const z = ragdollZ || 0;
-
-    c.save();
-    c.translate(x, y);
-
-    // Crisp ground shadow
-    const shScale = clamp(1 - z / 280, 0.4, 1);
-    c.fillStyle = 'rgba(5, 9, 22, 0.48)';
-    c.beginPath();
-    c.ellipse(0, 22, (charSprite ? 28 : 24) * shScale, (charSprite ? 12 : 11) * shScale, 0, 0, Math.PI * 2);
-    c.fill();
-
-    // Subtle identity/rarity ground aura beneath character sprites
-    if (charSprite) {
-      c.save();
-      const auraCol = isPlayer ? (crownAura ? '#fde047' : '#22d3ee') : (opts.enraged || opts.angry ? '#ef4444' : color);
-      const pulse = 1 + Math.sin(G.time * (opts.enraged ? 14 : opts.angry ? 10 : 5)) * (opts.enraged ? 0.12 : 0.07);
-      c.globalAlpha = isPlayer ? 0.34 : (opts.enraged ? 0.56 : opts.angry ? 0.42 : 0.28);
-      c.fillStyle = auraCol;
-      c.beginPath();
-      c.ellipse(0, 21, 31 * pulse * shScale, 13 * pulse * shScale, 0, 0, Math.PI * 2);
-      c.fill();
-      c.globalAlpha = opts.enraged ? 0.95 : 0.78;
-      c.strokeStyle = auraCol;
-      c.lineWidth = opts.enraged ? 4 : 2.6;
-      c.beginPath();
-      c.ellipse(0, 21, 31 * pulse * shScale, 13 * pulse * shScale, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
-    }
-
-    // Enraged red sprint ring on ground
-    if (opts.enraged) {
-      c.save();
-      const ragePulse = 1 + Math.sin(G.time * 16) * 0.12;
-      c.strokeStyle = 'rgba(239, 68, 68, 0.92)';
-      c.lineWidth = 4.5;
-      c.beginPath();
-      c.ellipse(0, 21, 40 * ragePulse * shScale, 17 * ragePulse * shScale, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
-    }
-
-    // Rebirth golden crown aura ring under player!
-    if (crownAura) {
-      c.save();
-      const pulse = 1 + Math.sin(G.time * 6) * 0.08;
-      c.strokeStyle = 'rgba(253, 224, 71, 0.85)';
-      c.lineWidth = 4;
-      c.beginPath();
-      c.ellipse(0, 20, 36 * pulse, 16 * pulse, 0, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
-    }
-
-    // Slap sweep arc + giant comic slap hand!
-    if (slapAnim > 0) {
-      const pNorm = 1 - slapAnim / 0.24;
-      const sweepStart = slapAngle - 1.15;
-      const sweepEnd = slapAngle + 1.15;
-      const handAng = lerp(sweepStart, sweepEnd, Math.min(1, pNorm * 1.45));
-      const arcR = Math.min(130, (slapHitRange || 140) * 0.72);
-
-      c.save();
-      c.globalAlpha = clamp(1 - pNorm * 0.85, 0, 1);
-      c.strokeStyle = '#fef08a';
-      c.lineWidth = 22 * (1 - pNorm * 0.5);
-      c.lineCap = 'round';
-      c.beginPath();
-      c.arc(0, 0, arcR * 0.78, sweepStart, handAng);
-      c.stroke();
-
-      c.strokeStyle = '#fb923c';
-      c.lineWidth = 9 * (1 - pNorm * 0.5);
-      c.beginPath();
-      c.arc(0, 0, arcR * 0.86, sweepStart + 0.15, handAng);
-      c.stroke();
-
-      // Giant glossy cartoon slap glove!
-      const hx = Math.cos(handAng) * arcR;
-      const hy = Math.sin(handAng) * arcR;
-      c.translate(hx, hy);
-      c.rotate(handAng + Math.PI * 0.5);
-      const handScale = 1 + (G.slapLv - 1) * 0.09;
-      c.scale(handScale, handScale);
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = '#101528';
-      c.lineWidth = 3.5;
-      roundRectPath(c, -16, -14, 32, 26, 10);
-      c.fill();
-      c.stroke();
-      // Fingers
-      for (let f = -11; f <= 11; f += 7.2) {
-        roundRectPath(c, f - 3.5, -26, 7, 15, 3.5);
-        c.fill();
-        c.stroke();
-      }
-      c.restore();
-    }
-
-    // Body transform (lift for jump/ragdoll + squash & stretch)
-    c.save();
-    c.translate(0, -bob - z);
-    c.rotate(tilt);
-    const sx = (squash || 1) + walkStretch + idleBreath;
-    const sy = Math.max(0.7, 2 - sx);
-
-    if (charSprite) {
-      c.save();
-      c.scale(sx * flipX, sy);
-      const spriteSize = isPlayer ? 92 : 88;
-      if (opts.enraged) {
-        c.shadowColor = '#ef4444';
-        c.shadowBlur = 22;
-        drawSpriteFit(c, charSprite, spriteSize, -12);
-        c.shadowBlur = 10;
-      }
-      drawSpriteFit(c, charSprite, spriteSize, -12);
-      c.shadowBlur = 0;
-      if (hitFlash > 0) {
-        c.globalCompositeOperation = 'lighter';
-        c.globalAlpha = clamp(hitFlash * 3.5, 0, 0.85);
-        drawSpriteFit(c, charSprite, spriteSize, -12);
-      }
-      c.restore();
-
-      if (isPlayer && crownAura) {
-        c.fillStyle = '#fde047';
-        c.strokeStyle = '#78350f';
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.moveTo(-14, -42);
-        c.lineTo(-16, -57);
-        c.lineTo(-6, -49);
-        c.lineTo(0, -60);
-        c.lineTo(6, -49);
-        c.lineTo(16, -57);
-        c.lineTo(14, -42);
-        c.closePath();
-        c.fill();
-        c.stroke();
-      }
-
-      if (stunned) {
-        for (let i = 0; i < 3; i++) {
-          const a = G.time * 9 + (i * Math.PI * 2) / 3;
-          c.fillStyle = '#fde047';
-          c.beginPath();
-          c.arc(Math.cos(a) * 26, -46 + Math.sin(a) * 7, 4.5, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
-    } else {
-    c.scale(sx, sy);
-
-    // Little swinging feet
-    const footOff = stunned ? 0 : Math.sin(walkCycle) * 7;
-    c.fillStyle = '#1e293b';
-    c.strokeStyle = '#0f172a';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.ellipse(-10, 18 + footOff * 0.5, 7, 5, 0, 0, Math.PI * 2);
-    c.ellipse(10, 18 - footOff * 0.5, 7, 5, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-
-    // Chunky chibi-bean body
-    const bodyColor = hitFlash > 0 ? '#ffffff' : color;
-    if (opts.enraged) {
-      c.save();
-      c.strokeStyle = '#ef4444';
-      c.lineWidth = 9;
-      c.shadowColor = '#ef4444';
-      c.shadowBlur = 16;
-      roundRectPath(c, -22, -24, 44, 44, 20);
-      c.stroke();
-      c.restore();
-    }
-    c.fillStyle = bodyColor;
-    c.strokeStyle = opts.enraged ? '#ef4444' : '#101528';
-    c.lineWidth = opts.enraged ? 4.5 : 3.8;
-    roundRectPath(c, -22, -24, 44, 44, 20);
-    c.fill();
-    c.stroke();
-
-    // Glossy 3D highlight crescent
-    c.fillStyle = 'rgba(255, 255, 255, 0.34)';
-    c.beginPath();
-    c.ellipse(-8, -14, 9, 5, -0.4, 0, Math.PI * 2);
-    c.fill();
-
-    // Arms (raised overhead when carrying!)
-    c.fillStyle = bodyColor;
-    c.lineWidth = 3.2;
-    if (carrying) {
-      c.beginPath();
-      c.ellipse(-20, -24, 7, 11, -0.3, 0, Math.PI * 2);
-      c.ellipse(20, -24, 7, 11, 0.3, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-    } else {
-      c.beginPath();
-      c.ellipse(-24, 2 + footOff * 0.4, 6.5, 9, 0.25, 0, Math.PI * 2);
-      c.ellipse(24, 2 - footOff * 0.4, 6.5, 9, -0.25, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-    }
-
-    // Expressive Face looking in movement direction
-    const lookX = Math.cos(facing) * 5.5;
-    const lookY = Math.sin(facing) * 3.5;
-
-    if (stunned) {
-      // Spiral/X dizzy cartoon eyes!
-      c.strokeStyle = '#101528';
-      c.lineWidth = 3;
-      [-8, 8].forEach(ex => {
-        c.beginPath();
-        c.moveTo(ex - 4, -8);
-        c.lineTo(ex + 4, 0);
-        c.moveTo(ex + 4, -8);
-        c.lineTo(ex - 4, 0);
-        c.stroke();
-      });
-      c.fillStyle = '#ef4444';
-      c.beginPath();
-      c.arc(0, 8, 5, 0, Math.PI * 2);
-      c.fill();
-    } else {
-      // Big expressive cartoon eyes
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = '#101528';
-      c.lineWidth = 2.4;
-      c.beginPath();
-      c.arc(-8 + lookX * 0.5, -5 + lookY * 0.4, 6.2, 0, Math.PI * 2);
-      c.arc(8 + lookX * 0.5, -5 + lookY * 0.4, 6.2, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-
-      c.fillStyle = '#0f172a';
-      c.beginPath();
-      c.arc(-8 + lookX * 0.85, -5 + lookY * 0.7, 3.1, 0, Math.PI * 2);
-      c.arc(8 + lookX * 0.85, -5 + lookY * 0.7, 3.1, 0, Math.PI * 2);
-      c.fill();
-
-      // Eye shine
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(-9.2 + lookX * 0.85, -6.5 + lookY * 0.7, 1.3, 0, Math.PI * 2);
-      c.arc(6.8 + lookX * 0.85, -6.5 + lookY * 0.7, 1.3, 0, Math.PI * 2);
-      c.fill();
-
-      // Angry brows if chasing/raiding, happy grin otherwise
-      if (opts.angry) {
-        c.strokeStyle = '#101528';
-        c.lineWidth = 3.2;
-        c.beginPath();
-        c.moveTo(-14, -14);
-        c.lineTo(-4, -10);
-        c.moveTo(14, -14);
-        c.lineTo(4, -10);
-        c.stroke();
-      } else {
-        c.strokeStyle = '#101528';
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.arc(lookX * 0.4, 4 + lookY * 0.3, 5.5, 0.2, Math.PI - 0.2);
-        c.stroke();
-      }
-    }
-
-    // Accessories / Hats
-    if (isPlayer) {
-      if (crownAura) {
-        // Golden Rebirth Crown!
-        c.fillStyle = '#fde047';
-        c.strokeStyle = '#78350f';
-        c.lineWidth = 2.6;
-        c.beginPath();
-        c.moveTo(-14, -22);
-        c.lineTo(-16, -37);
-        c.lineTo(-6, -29);
-        c.lineTo(0, -40);
-        c.lineTo(6, -29);
-        c.lineTo(16, -37);
-        c.lineTo(14, -22);
-        c.closePath();
-        c.fill();
-        c.stroke();
-      } else {
-        // Sleek Cyan Arcade Headband
-        c.fillStyle = '#fef08a';
-        c.strokeStyle = '#101528';
-        c.lineWidth = 2.4;
-        roundRectPath(c, -21, -21, 42, 7, 3.5);
-        c.fill();
-        c.stroke();
-      }
-    } else if (hat === 'propeller') {
-      c.fillStyle = '#ef4444';
-      c.strokeStyle = '#101528';
-      c.lineWidth = 2.4;
-      c.beginPath();
-      c.arc(0, -22, 13, Math.PI, 0);
-      c.fill();
-      c.stroke();
-      const spinW = Math.max(3, Math.abs(Math.cos(G.time * 16)) * 18);
-      c.fillStyle = '#fde047';
-      c.fillRect(-spinW, -37, spinW * 2, 4);
-    } else if (hat === 'chef') {
-      c.fillStyle = '#ffffff';
-      c.strokeStyle = '#101528';
-      c.lineWidth = 2.4;
-      c.beginPath();
-      c.arc(-7, -30, 8, 0, Math.PI * 2);
-      c.arc(7, -30, 8, 0, Math.PI * 2);
-      c.arc(0, -34, 9, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillRect(-13, -27, 26, 7);
-    } else if (hat === 'shades') {
-      c.fillStyle = '#0f172a';
-      roundRectPath(c, -17, -11, 15, 9, 3);
-      c.fill();
-      roundRectPath(c, 2, -11, 15, 9, 3);
-      c.fill();
-      c.fillStyle = '#38bdf8';
-      c.fillRect(-14, -9, 5, 3);
-      c.fillRect(5, -9, 5, 3);
-    } else if (hat === 'crown') {
-      c.fillStyle = '#fbbf24';
-      c.strokeStyle = '#101528';
-      c.lineWidth = 2.4;
-      c.beginPath();
-      c.moveTo(-12, -22);
-      c.lineTo(-13, -34);
-      c.lineTo(-4, -27);
-      c.lineTo(0, -36);
-      c.lineTo(4, -27);
-      c.lineTo(13, -34);
-      c.lineTo(12, -22);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-
-    // Orbiting dizzy stars when stunned!
-    if (stunned) {
-      for (let i = 0; i < 3; i++) {
-        const a = G.time * 9 + (i * Math.PI * 2) / 3;
-        c.fillStyle = '#fde047';
-        c.beginPath();
-        c.arc(Math.cos(a) * 24, -32 + Math.sin(a) * 7, 4.5, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-    }
-
-    c.restore(); // end body transform
-
-    // Hoisted Lucky God overhead!
-    if (carrying) {
-      const carryY = charSprite ? -74 - bob - z : -56 - bob - z;
-      drawLuckyGod(c, carrying, 0, carryY, 0.94, G.time, { noShadow: true, flipX });
-    }
-
-    const headTop = charSprite ? -62 : -46;
-    const carryOff = carrying ? (charSprite ? 58 : 44) : 0;
-
-    // Enraged comic indicator
-    if (opts.enraged) {
-      const rPop = 1 + Math.sin(G.time * 18) * 0.14;
-      c.save();
-      c.translate(28, headTop + 14 - z - carryOff);
-      c.scale(rPop, rPop);
-      c.font = '900 22px Fredoka, Nunito, system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('💢', 0, 0);
-      c.restore();
-    }
-
-    // Name tag (for rivals)
-    if (name) {
-      drawBadgePill(
-        c,
-        0,
-        headTop - z - carryOff,
-        opts.enraged ? '😡 ' + name : name,
-        opts.enraged ? 'rgba(153, 27, 27, 0.94)' : 'rgba(15, 23, 49, 0.85)',
-        opts.enraged ? '#ef4444' : color,
-        '#ffffff',
-        12
-      );
-    }
-
-    // Guard poise pips for tough bases 2-4
-    if (opts.poiseActive && opts.maxPoise > 1) {
-      const pipY = headTop - 19 - z - carryOff;
-      const gap = 15;
-      const startX = -((opts.maxPoise - 1) * gap) * 0.5;
-      for (let i = 0; i < opts.maxPoise; i++) {
-        const filled = i < opts.poise;
-        c.fillStyle = filled ? '#38bdf8' : 'rgba(15, 23, 42, 0.85)';
-        c.strokeStyle = filled ? '#ffffff' : '#64748b';
-        c.lineWidth = 2.2;
-        c.beginPath();
-        c.arc(startX + i * gap, pipY, 5.2, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-      }
-    }
-
-    // Speech bubble
-    if (speechText) {
-      const speechOff = opts.poiseActive ? 39 : 28;
-      drawBadgePill(c, 0, headTop - speechOff - z - carryOff, speechText, '#ffffff', '#101528', '#101528', 13);
-    }
-
-    c.restore();
-  }
-
-  // ===== WORLD RENDERING =====
-  function renderFloor(c) {
-    // Rich twilight-indigo arcade plaza
-    c.fillStyle = '#10172d';
-    c.fillRect(0, 0, WORLD_W, WORLD_H);
-
-    // Arena floor slab
-    roundRectPath(c, ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2, 34);
-    c.fillStyle = '#182242';
-    c.fill();
-    c.lineWidth = 8;
-    c.strokeStyle = '#33487a';
-    c.stroke();
-
-    // Subtle crisp plaza tiles
-    c.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-    c.lineWidth = 2;
-    const step = 80;
-    c.beginPath();
-    for (let x = ARENA_PAD + step; x < WORLD_W - ARENA_PAD; x += step) {
-      c.moveTo(x, ARENA_PAD);
-      c.lineTo(x, WORLD_H - ARENA_PAD);
-    }
-    for (let y = ARENA_PAD + step; y < WORLD_H - ARENA_PAD; y += step) {
-      c.moveTo(ARENA_PAD, y);
-      c.lineTo(WORLD_W - ARENA_PAD, y);
-    }
-    c.stroke();
-
-    // Neon center plaza stripes
-    c.fillStyle = 'rgba(34, 211, 238, 0.05)';
-    c.fillRect(170, 1085, 450, 120);
-  }
-
-  function renderConveyor(c) {
-    const { x, y, w, h } = CONVEYOR;
-
-    // Soft spotlight aura around Red Carpet
-    const glow = c.createLinearGradient(x - 45, 0, x + w + 45, 0);
-    glow.addColorStop(0, 'rgba(244, 63, 94, 0)');
-    glow.addColorStop(0.5, 'rgba(244, 63, 94, 0.22)');
-    glow.addColorStop(1, 'rgba(244, 63, 94, 0)');
-    c.fillStyle = glow;
-    c.fillRect(x - 45, y - 20, w + 90, h + 40);
-
-    // Gold carpet rail base
-    roundRectPath(c, x - 12, y - 10, w + 24, h + 20, 22);
-    c.fillStyle = '#b45309';
-    c.fill();
-    c.lineWidth = 4;
-    c.strokeStyle = '#fde047';
-    c.stroke();
-
-    // Velvet Red Carpet track
-    roundRectPath(c, x, y, w, h, 14);
-    const vel = c.createLinearGradient(x, y, x + w, y);
-    vel.addColorStop(0, '#991b1b');
-    vel.addColorStop(0.25, '#dc2626');
-    vel.addColorStop(0.5, '#ef4444');
-    vel.addColorStop(0.75, '#dc2626');
-    vel.addColorStop(1, '#991b1b');
-    c.fillStyle = vel;
-    c.fill();
-
-    // Scrolling golden chevrons
-    c.save();
-    roundRectPath(c, x, y, w, h, 14);
-    c.clip();
-    const offset = (G.time * CONVEYOR.speed) % 64;
-    c.strokeStyle = 'rgba(254, 240, 138, 0.36)';
-    c.lineWidth = 6;
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    for (let cy = y - 64 + offset; cy < y + h + 64; cy += 64) {
-      c.beginPath();
-      c.moveTo(x + 28, cy);
-      c.lineTo(x + w * 0.5, cy + 26);
-      c.lineTo(x + w - 28, cy);
-      c.stroke();
-    }
-    c.restore();
-
-    // Summon Gate Arch at top & Recycle Arch at bottom
-    roundRectPath(c, x - 20, y - 34, w + 40, 44, 14);
-    c.fillStyle = '#1e1b4b';
-    c.fill();
-    c.lineWidth = 4;
-    c.strokeStyle = '#fde047';
-    c.stroke();
-    c.fillStyle = '#fef08a';
-    c.font = '900 18px Fredoka, Nunito, system-ui, sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('★ LUCKY CARPET ★', x + w * 0.5, y - 12);
-
-    // Draw parading Lucky Gods on the Red Carpet
-    for (const item of G.conveyorPets) {
-      const def = PET_CATALOG[item.pet.typeId];
-      const rar = RARITIES[def.rarity];
-      const hop = Math.abs(Math.sin(item.hopPhase)) * 7;
-
-      // Spotlight disc
-      c.fillStyle = rar.color;
-      c.globalAlpha = 0.24;
-      c.beginPath();
-      c.ellipse(item.x, item.y + 18, 36, 15, 0, 0, Math.PI * 2);
-      c.fill();
-      c.globalAlpha = 1;
-
-      // Vertical rarity light beam for Epic+
-      if (rar.tier >= 3) {
-        const beam = c.createLinearGradient(item.x, item.y - 120, item.x, item.y + 18);
-        beam.addColorStop(0, 'rgba(255,255,255,0)');
-        beam.addColorStop(1, rar.glow + '55');
-        c.fillStyle = beam;
-        c.fillRect(item.x - 24, item.y - 120, 48, 138);
-      }
-
-      drawLuckyGod(c, item.pet, item.x, item.y - hop, 0.96, G.time);
-
-      // Buy progress ring if player is standing next to it!
-      if (G.player.buyTargetId === item.id && G.player.buyProgress > 0) {
-        c.save();
-        c.strokeStyle = '#4ade80';
-        c.lineWidth = 6;
-        c.beginPath();
-        c.arc(item.x, item.y, 44, -Math.PI * 0.5, -Math.PI * 0.5 + G.player.buyProgress * Math.PI * 2);
-        c.stroke();
-        c.restore();
-      }
-
-      // Crisp Price & Rate Badges
-      const canBuy = G.cash >= item.cost;
-      const rateVal = petRate(item.pet, rebirthMult());
-      drawBadgePill(
-        c,
-        item.x,
-        item.y + 34,
-        fmtMoney(item.cost),
-        canBuy ? '#15803d' : '#1e293b',
-        canBuy ? '#4ade80' : '#64748b',
-        canBuy ? '#ffffff' : '#cbd5e1',
-        14
-      );
-      drawBadgePill(
-        c,
-        item.x,
-        item.y - 44,
-        (item.pet.mutation !== 'none' ? MUTATIONS[item.pet.mutation].label + ' ' : '') + '+' + fmtMoney(rateVal) + '/s',
-        rar.dark,
-        rar.color,
-        '#ffffff',
-        12
-      );
+    const p = S.player;
+    const zoomFactor = (1 - S.camZoom) * portraitZoom;
+    const targetX = p.x * 0.92 + p.vx * 0.16;
+    const targetZ = p.z * 0.92 + p.vz * 0.16 + 15.8 * zoomFactor;
+    const targetY = 17.2 * zoomFactor;
+
+    const sx = S.camShake > 0 ? rand(-S.camShake, S.camShake) : 0;
+    const sy = S.camShake > 0 ? rand(-S.camShake, S.camShake) * 0.6 : 0;
+
+    G.camera.position.x = lerp(G.camera.position.x, targetX, Math.min(1, dt * 7.5)) + sx;
+    G.camera.position.y = lerp(G.camera.position.y, targetY, Math.min(1, dt * 7.5)) + sy;
+    G.camera.position.z = lerp(G.camera.position.z, targetZ, Math.min(1, dt * 7.5));
+    G.camera.lookAt(p.x * 0.95, 0.9, p.z * 0.95 - 1.6);
+
+    // Keep crisp 2048x2048 dynamic shadow frustum centered near player
+    if (G.sun) {
+      G.sun.position.set(p.x + 22, 34, p.z - 20);
+      G.sun.target.position.set(p.x, 0, p.z);
+      G.sun.target.updateMatrixWorld();
     }
   }
 
-  function renderBases(c) {
-    const mult = rebirthMult();
-
-    for (const b of G.bases) {
-      // Base outer shadow
-      roundRectPath(c, b.x - 4, b.y + 8, b.w + 8, b.h + 8, 28);
-      c.fillStyle = 'rgba(5, 8, 20, 0.55)';
-      c.fill();
-
-      // Base Floor
-      roundRectPath(c, b.x, b.y, b.w, b.h, 24);
-      c.fillStyle = b.floor;
-      c.fill();
-
-      // Subtle inner floor glow for Player Base
-      if (b.id === 'player') {
-        const g = c.createRadialGradient(b.x + b.w * 0.5, b.y + b.h * 0.5, 20, b.x + b.w * 0.5, b.y + b.h * 0.5, 280);
-        g.addColorStop(0, 'rgba(34, 211, 238, 0.18)');
-        g.addColorStop(1, 'rgba(34, 211, 238, 0.02)');
-        c.fillStyle = g;
-        c.fill();
-      }
-
-      // Base Name Floor Watermark
-      c.save();
-      c.fillStyle = b.color;
-      c.globalAlpha = 0.24;
-      c.font = '900 32px Fredoka, Nunito, system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(b.name, b.x + b.w * 0.5, b.id === 'player' ? b.y + 82 : b.y + b.h * 0.5);
-      c.restore();
-
-      // Solid Neon-Trimmed Walls
-      for (const w of b.walls) {
-        roundRectPath(c, w.x, w.y, w.w, w.h, 8);
-        c.fillStyle = '#1e293b';
-        c.fill();
-        c.lineWidth = 3.5;
-        c.strokeStyle = b.color;
-        c.stroke();
-      }
-
-      // Player Base Walk-Over LOCK PAD
-      if (b.lockPad) {
-        const lp = b.lockPad;
-        const pulse = 1 + Math.sin(G.time * 5.5) * 0.06;
-        c.save();
-        c.beginPath();
-        c.arc(lp.x, lp.y, lp.r * pulse, 0, Math.PI * 2);
-        c.fillStyle = b.locked ? 'rgba(14, 165, 233, 0.35)' : 'rgba(34, 197, 94, 0.32)';
-        c.fill();
-        c.lineWidth = 4;
-        c.strokeStyle = b.locked ? '#38bdf8' : '#4ade80';
-        c.stroke();
-
-        // Countdown progress arc when locked
-        if (b.locked && b.doorTimer > 0) {
-          c.strokeStyle = '#fef08a';
-          c.lineWidth = 5;
-          c.beginPath();
-          c.arc(lp.x, lp.y, lp.r + 5, -Math.PI * 0.5, -Math.PI * 0.5 + (b.doorTimer / 18) * Math.PI * 2);
-          c.stroke();
-        }
-
-        c.fillStyle = '#ffffff';
-        c.font = '900 16px Fredoka, Nunito, system-ui, sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(b.locked ? '🔒 ' + Math.ceil(b.doorTimer) + 's' : '🔒 LOCK', lp.x, lp.y);
-        c.restore();
-      }
-
-      // Pedestals
-      for (const ped of b.pedestals) {
-        const hasPet = !!ped.pet;
-        const rar = hasPet ? RARITIES[PET_CATALOG[ped.pet.typeId].rarity] : null;
-        const pScale = 1 + ped.bounce * 0.16;
-
-        // Glowing Rarity Light Pillar shooting up!
-        if (hasPet) {
-          const beamH = rar.tier >= 4 ? 145 : 95;
-          const beamG = c.createLinearGradient(ped.x, ped.y - beamH, ped.x, ped.y);
-          beamG.addColorStop(0, 'rgba(255,255,255,0)');
-          beamG.addColorStop(1, rar.glow + (rar.tier >= 4 ? '66' : '38'));
-          c.fillStyle = beamG;
-          c.fillRect(ped.x - 28, ped.y - beamH, 56, beamH);
-        }
-
-        // Pedestal plinth (3D cylinder feel)
-        c.save();
-        c.translate(ped.x, ped.y);
-        c.scale(pScale, pScale);
-        c.fillStyle = '#0f172a';
-        c.beginPath();
-        c.ellipse(0, 12, 38, 19, 0, 0, Math.PI * 2);
-        c.fill();
-
-        c.fillStyle = hasPet ? rar.dark : '#1e293b';
-        c.strokeStyle = hasPet ? rar.color : (b.id === 'player' ? 'rgba(34,211,238,0.45)' : 'rgba(148,163,184,0.35)');
-        c.lineWidth = 3.5;
-        c.beginPath();
-        c.ellipse(0, 4, 36, 17, 0, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-
-        c.fillStyle = hasPet ? rar.color : 'rgba(255,255,255,0.08)';
-        c.globalAlpha = hasPet ? 0.32 : 1;
-        c.beginPath();
-        c.ellipse(0, 2, 26, 11, 0, 0, Math.PI * 2);
-        c.fill();
-        c.globalAlpha = 1;
-        c.restore();
-
-        // Physical Coin Pile Pad on Player Pedestals!
-        if (b.id === 'player' && ped.cashPile >= 1) {
-          const stackH = clamp(Math.floor(Math.log10(ped.cashPile + 1) * 3.5), 2, 11);
-          const px = ped.x;
-          const py = ped.y + 28;
-          for (let k = 0; k < stackH; k++) {
-            c.fillStyle = k % 2 === 0 ? '#fbbf24' : '#fde047';
-            c.strokeStyle = '#78350f';
-            c.lineWidth = 1.8;
-            c.beginPath();
-            c.ellipse(px, py - k * 4.2, 17, 7.5, 0, 0, Math.PI * 2);
-            c.fill();
-            c.stroke();
-          }
-          drawBadgePill(c, px, py + 15, fmtMoney(ped.cashPile), '#14532d', '#4ade80', '#fef08a', 12);
-        }
-
-        // Pet on pedestal!
-        if (hasPet) {
-          drawLuckyGod(c, ped.pet, ped.x, ped.y - 20, 1.04, G.time);
-          const rate = petRate(ped.pet, b.id === 'player' ? mult : 1);
-          const badgePrefix = ped.pet.mutation !== 'none' ? MUTATIONS[ped.pet.mutation].label + ' ' : '';
-          drawBadgePill(
-            c,
-            ped.x,
-            ped.y - 64,
-            badgePrefix + '+' + fmtMoney(rate) + '/s',
-            rar.dark,
-            rar.color,
-            '#ffffff',
-            13
-          );
-        }
-      }
-
-      // Laser Doorway!
-      renderLaserDoor(c, b);
-    }
+  // ===== 2D FX OVERLAY (VIRTUAL THUMBSTICK, WORLD LABELS, HP PIPS, DIRECTION ARROWS, POPUPS) =====
+  function project3D(wx, wy, wz) {
+    if (!G.camera) return null;
+    G.tmpV.set(wx, wy, wz);
+    G.tmpV.project(G.camera);
+    if (G.tmpV.z > 1) return null;
+    return {
+      x: (G.tmpV.x * 0.5 + 0.5) * G.viewW,
+      y: (-G.tmpV.y * 0.5 + 0.5) * G.viewH,
+    };
   }
 
-  function renderLaserDoor(c, b) {
-    const isH = b.doorSide === 'top' || b.doorSide === 'bottom';
-    const x1 = isH ? b.doorMin : (b.doorSide === 'left' ? b.x + 8 : b.x + b.w - 8);
-    const y1 = isH ? (b.doorSide === 'top' ? b.y + 8 : b.y + b.h - 8) : b.doorMin;
-    const x2 = isH ? b.doorMax : x1;
-    const y2 = isH ? y1 : b.doorMax;
-
-    // Pylons at door ends
-    const pylonCol = b.locked ? '#ef4444' : '#22c55e';
-    [[x1, y1], [x2, y2]].forEach(([px, py]) => {
-      c.fillStyle = '#0f172a';
-      c.strokeStyle = pylonCol;
-      c.lineWidth = 3.5;
-      c.beginPath();
-      c.arc(px, py, 13, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = pylonCol;
-      c.beginPath();
-      c.arc(px, py, 5.5, 0, Math.PI * 2);
-      c.fill();
-    });
-
-    if (b.locked) {
-      // Crackling RED laser shield beams!
-      c.save();
-      c.shadowColor = '#ef4444';
-      c.shadowBlur = 18;
-      for (let line = -1; line <= 1; line++) {
-        c.strokeStyle = line === 0 ? '#ffffff' : '#ef4444';
-        c.lineWidth = line === 0 ? 3 : 6;
-        c.beginPath();
-        const segs = 8;
-        for (let s = 0; s <= segs; s++) {
-          const t = s / segs;
-          const jitter = (s === 0 || s === segs) ? 0 : Math.sin(G.time * 28 + s * 2.1 + line) * 3.5;
-          const lx = lerp(x1, x2, t) + (isH ? 0 : line * 5 + jitter);
-          const ly = lerp(y1, y2, t) + (isH ? line * 5 + jitter : 0);
-          if (s === 0) c.moveTo(lx, ly);
-          else c.lineTo(lx, ly);
-        }
-        c.stroke();
-      }
-      c.restore();
-    } else {
-      // Flashing GREEN OPEN laser threshold!
-      const pulse = 0.45 + Math.sin(G.time * 7) * 0.3;
-      c.save();
-      c.strokeStyle = 'rgba(74, 222, 128, ' + pulse + ')';
-      c.lineWidth = 5;
-      c.setLineDash([12, 10]);
-      c.beginPath();
-      c.moveTo(x1, y1);
-      c.lineTo(x2, y2);
-      c.stroke();
-      c.restore();
-    }
-
-    // Floating Door Status Pill
-    const mx = (x1 + x2) * 0.5;
-    const my = (y1 + y2) * 0.5;
-    const txt = b.id === 'player'
-      ? (b.locked ? '🔒 LOCKED ' + Math.ceil(b.doorTimer) + 's' : 'OPEN (STEP LOCK)')
-      : (b.locked ? '🔒 LOCKED ' + Math.ceil(b.doorTimer) + 's' : '🟢 OPEN ' + Math.ceil(b.doorTimer) + 's');
-
-    drawBadgePill(
-      c,
-      mx,
-      my,
-      txt,
-      b.locked ? '#7f1d1d' : '#14532d',
-      b.locked ? '#f87171' : '#4ade80',
-      '#ffffff',
-      13
-    );
-  }
-
-  function renderWorldGuideArrows(c) {
-    const p = G.player;
-
-    // 1. FIRST HEIST GOLDEN WORLD-SPACE ARROW (0.5s instant hook!)
-    if (!G.firstHeistDone) {
-      let targetX, targetY, label, col, bg;
-      if (!p.carrying) {
-        const eggPed = G.bases[1].pedestals[0];
-        targetX = eggPed.x;
-        targetY = eggPed.y;
-        label = 'SLAP & STEAL!';
-        col = '#fef08a';
-        bg = '#b45309';
-      } else {
-        const homePed = G.bases[0].pedestals[0];
-        targetX = homePed.x;
-        targetY = homePed.y;
-        label = 'BRING HOME!';
-        col = '#67e8f9';
-        bg = '#0e7490';
-      }
-
-      const ang = Math.atan2(targetY - p.y, targetX - p.x);
-      const d = dist(p.x, p.y, targetX, targetY);
-      const bounce = Math.sin(G.time * 9) * 10;
-
-      if (d > 55) {
-        const ax = p.x + Math.cos(ang) * Math.min(d - 42, 108 + bounce);
-        const ay = p.y + Math.sin(ang) * Math.min(d - 42, 108 + bounce);
-
-        c.save();
-        c.translate(ax, ay);
-        c.rotate(ang);
-        c.fillStyle = col;
-        c.strokeStyle = '#101528';
-        c.lineWidth = 4;
-        c.beginPath();
-        c.moveTo(28, 0);
-        c.lineTo(-14, -20);
-        c.lineTo(-5, 0);
-        c.lineTo(-14, 20);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        c.restore();
-
-        drawBadgePill(c, targetX, targetY - 94 + Math.sin(G.time * 7) * 6, label, bg, col, '#ffffff', 16);
-      }
-    }
-
-    // 2. If carrying any pet later, gentle cyan home beacon
-    if (G.firstHeistDone && p.carrying) {
-      const home = G.bases[0];
-      const ang = Math.atan2(home.doorIn.y - p.y, home.doorIn.x - p.x);
-      const d = dist(p.x, p.y, home.doorIn.x, home.doorIn.y);
-      if (d > 140) {
-        const ax = p.x + Math.cos(ang) * 90;
-        const ay = p.y + Math.sin(ang) * 90;
-        c.save();
-        c.translate(ax, ay);
-        c.rotate(ang);
-        c.fillStyle = '#22d3ee';
-        c.strokeStyle = '#101528';
-        c.lineWidth = 3.5;
-        c.beginPath();
-        c.moveTo(22, 0);
-        c.lineTo(-10, -15);
-        c.lineTo(-4, 0);
-        c.lineTo(-10, 15);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        c.restore();
-      }
-    }
-  }
-
-  function renderOffscreenIndicators(c) {
-    // Pulsing edge-of-screen arrow for active THIEF raiding your base!
-    const thief = G.rivals.find(r => (r.aiState === 'RAID_PLAYER' || (r.aiState === 'FLEE_HOME' && r.carryFromBase === G.bases[0])) && r.stunTimer <= 0);
-    if (!thief) return;
-
-    const sx = (thief.x - G.camX) * G.camZoom + VIEW_W * 0.5;
-    const sy = (thief.y - G.camY) * G.camZoom + VIEW_H * 0.5;
-    if (sx > 40 && sx < VIEW_W - 40 && sy > 110 && sy < VIEW_H - 220) return;
-
-    const ang = Math.atan2(sy - VIEW_H * 0.5, sx - VIEW_W * 0.5);
-    const ix = clamp(VIEW_W * 0.5 + Math.cos(ang) * 290, 56, VIEW_W - 56);
-    const iy = clamp(VIEW_H * 0.5 + Math.sin(ang) * 430, 150, VIEW_H - 245);
-
-    c.save();
-    c.translate(ix, iy);
-    const pulse = 1 + Math.sin(G.time * 14) * 0.12;
-    c.scale(pulse, pulse);
-    c.rotate(ang);
-    c.fillStyle = '#ef4444';
-    c.strokeStyle = '#fef08a';
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(26, 0);
-    c.lineTo(-14, -18);
-    c.lineTo(-6, 0);
-    c.lineTo(-14, 18);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.restore();
-
-    drawBadgePill(c, ix, iy + 32, '🚨 THIEF!', '#991b1b', '#fecaca', '#ffffff', 13);
-  }
-
-  function renderCoinsAndFX(c) {
-    // Shockwaves
-    for (const sw of G.shockwaves) {
-      const alpha = clamp(1 - sw.age / sw.life, 0, 1);
-      c.save();
-      c.globalAlpha = alpha;
-      c.strokeStyle = sw.color;
-      c.lineWidth = sw.lineW * alpha;
-      c.beginPath();
-      c.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
-    }
-
-    // Physical Gold Coins with ground shadow & spinning gleam!
-    for (const coin of G.coins) {
-      const shS = clamp(1 - coin.z / 180, 0.35, 1);
-      c.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      c.beginPath();
-      c.ellipse(coin.x, coin.y + 8, 9 * shS, 4.5 * shS, 0, 0, Math.PI * 2);
-      c.fill();
-
-      const w = Math.max(3.5, Math.abs(Math.cos(coin.spin)) * 11);
-      c.save();
-      c.translate(coin.x, coin.y - coin.z);
-      c.fillStyle = '#fbbf24';
-      c.strokeStyle = '#78350f';
-      c.lineWidth = 2.2;
-      c.beginPath();
-      c.ellipse(0, 0, w, 11, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#fef9c3';
-      c.beginPath();
-      c.ellipse(-w * 0.2, -2, w * 0.42, 6, 0, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    }
-
-    // Particles
-    for (const pt of G.particles) {
-      const alpha = clamp(1 - pt.age / pt.life, 0, 1);
-      c.save();
-      c.globalAlpha = alpha;
-      c.translate(pt.x, pt.y);
-      if (pt.kind === 'confetti') {
-        c.rotate(pt.rot);
-        c.fillStyle = pt.color;
-        c.fillRect(-pt.w * 0.5, -pt.h * 0.5, pt.w, pt.h);
-      } else if (pt.kind === 'spark') {
-        c.rotate(pt.rot);
-        c.fillStyle = pt.color;
-        c.beginPath();
-        c.moveTo(0, -pt.size);
-        c.lineTo(pt.size * 0.38, 0);
-        c.lineTo(0, pt.size);
-        c.lineTo(-pt.size * 0.38, 0);
-        c.closePath();
-        c.fill();
-      } else {
-        c.fillStyle = pt.color;
-        c.beginPath();
-        c.arc(0, 0, pt.size * (1.2 - alpha * 0.4), 0, Math.PI * 2);
-        c.fill();
-      }
-      c.restore();
-    }
-
-    // Bold Comic Popups with elastic pop-in!
-    for (const pop of G.popups) {
-      const t = pop.age / pop.life;
-      const elastic = t < 0.16 ? lerp(0.3, 1.22, t / 0.16) : (t < 0.28 ? lerp(1.22, 1, (t - 0.16) / 0.12) : 1);
-      const alpha = t > 0.68 ? clamp(1 - (t - 0.68) / 0.32, 0, 1) : 1;
-      c.save();
-      c.globalAlpha = alpha;
-      c.translate(pop.x, pop.y);
-      c.scale(pop.scale * elastic, pop.scale * elastic);
-      c.font = '900 28px Fredoka, Nunito, system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.lineWidth = 7;
-      c.lineJoin = 'round';
-      c.strokeStyle = '#0c1224';
-      c.strokeText(pop.text, 0, 0);
-      c.fillStyle = pop.color;
-      c.fillText(pop.text, 0, 0);
-      c.restore();
-    }
-  }
-
-  function renderThumbstick(c) {
-    if (!G.stick.active) return;
-    const { originX, originY, dx, dy } = G.stick;
-    const maxR = 62;
-    c.save();
-    c.beginPath();
-    c.arc(originX, originY, maxR, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(15, 23, 49, 0.42)';
-    c.fill();
-    c.lineWidth = 4;
-    c.strokeStyle = 'rgba(103, 232, 249, 0.72)';
-    c.stroke();
-
-    c.beginPath();
-    c.arc(originX + dx * maxR, originY + dy * maxR, 28, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(34, 211, 238, 0.85)';
-    c.fill();
-    c.lineWidth = 3.5;
-    c.strokeStyle = '#ffffff';
-    c.stroke();
-    c.restore();
-  }
-
-  function render() {
+  function renderFX() {
+    const ctx = G.fxCtx;
     if (!ctx) return;
-    ctx.save();
-    ctx.fillStyle = '#0c1224';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.setTransform(G.fxDpr, 0, 0, G.fxDpr, 0, 0);
+    ctx.clearRect(0, 0, G.viewW, G.viewH);
 
-    // Camera World Transform
-    ctx.save();
-    ctx.translate(VIEW_W * 0.5 + G.shakeX, VIEW_H * 0.5 + G.shakeY);
-    ctx.scale(G.camZoom, G.camZoom);
-    ctx.translate(-G.camX, -G.camY);
+    if (S.phase !== 'play') return;
 
-    renderFloor(ctx);
-    renderConveyor(ctx);
-    renderBases(ctx);
+    const p = S.player;
 
-    // Dropped stolen pets bouncing on ground
-    for (const dp of G.droppedPets) {
-      const pulse = 1 + Math.sin(G.time * 14) * 0.1;
-      const shS = clamp(1 - dp.z / 200, 0.45, 1);
+    // 1. Crisp minimal name/rate labels above nearby Villa pets & Guard 2-HP pips
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (const v of S.villas) {
+      for (const ped of v.pedestals) {
+        if (!ped.pet) continue;
+        if (dist2D(p.x, p.z, ped.x, ped.z) > 15.5) continue;
+        const pt = project3D(ped.x, 2.75, ped.z);
+        if (!pt) continue;
+        const rar = RARITY_META[ped.pet.rarity];
+        const txt = ped.pet.shortName + ' · +' + fmtMoney(ped.pet.rate) + '/s';
+        ctx.font = '800 10.5px "SF Pro Rounded", system-ui, sans-serif';
+        const tw = ctx.measureText(txt).width + 14;
+        ctx.fillStyle = 'rgba(255, 250, 242, 0.88)';
+        roundRect(ctx, pt.x - tw / 2, pt.y - 10, tw, 20, 10);
+        ctx.fill();
+        ctx.strokeStyle = rar.css;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#2d1f18';
+        ctx.fillText(txt, pt.x, pt.y + 0.5);
+      }
+    }
+
+    // 2. Rival Guard 2-HP Pips (shown when damaged or chasing!)
+    for (const g of S.guards) {
+      if (g.state !== 'chase' && g.hp === g.maxHp) continue;
+      if (g.state === 'tumble') continue;
+      const pt = project3D(g.x, 2.65, g.z);
+      if (!pt) continue;
+      for (let i = 0; i < g.maxHp; i++) {
+        const px = pt.x + (i - (g.maxHp - 1) / 2) * 14;
+        ctx.beginPath();
+        ctx.arc(px, pt.y, 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = i < g.hp ? '#ff5a5f' : 'rgba(255,250,242,0.55)';
+        ctx.fill();
+        ctx.strokeStyle = '#fffaf2';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+
+    // 3. Directional Guide Pointer (to Home Vault when carrying, or Thief when raiding!)
+    const activeThief = S.thieves.find((t) => t.state === 'flee' || (t.state === 'raid_player' && t.z > 6.5));
+    let guideTarget = null;
+    if (activeThief) {
+      guideTarget = { x: activeThief.x, z: activeThief.z, color: '#ff4757', label: 'SLAP THIEF' };
+    } else if (p.carryPet) {
+      guideTarget = { x: 0, z: 12.2, color: '#13b8a6', label: 'HOME VAULT' };
+    } else if (S.chestActive) {
+      guideTarget = { x: 0, z: -1.0, color: '#ff9f1c', label: 'RAID CHEST' };
+    }
+
+    if (guideTarget && dist2D(p.x, p.z, guideTarget.x, guideTarget.z) > 4.2) {
+      const pScreen = project3D(p.x, 1.0, p.z);
+      const tScreen = project3D(guideTarget.x, 1.0, guideTarget.z);
+      if (pScreen && tScreen) {
+        const ang = Math.atan2(tScreen.y - pScreen.y, tScreen.x - pScreen.x);
+        const r = 56;
+        const ax = pScreen.x + Math.cos(ang) * r;
+        const ay = pScreen.y + Math.sin(ang) * r;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = guideTarget.color;
+        ctx.strokeStyle = '#fffaf2';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(-7, -7);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-7, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 4. Floating World-Space Comic Popups
+    for (const pop of S.popups) {
+      const pt = project3D(pop.x, pop.y, pop.z);
+      if (!pt) continue;
+      const t = pop.age / pop.maxAge;
+      const alpha = t < 0.7 ? 1 : (1 - t) / 0.3;
+      const sc = pop.scale * (t < 0.14 ? lerp(0.65, 1.15, t / 0.14) : 1.0);
       ctx.save();
-      ctx.fillStyle = 'rgba(5, 9, 22, 0.42)';
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.translate(pt.x, pt.y);
+      ctx.scale(sc, sc);
+      ctx.font = '900 15px "SF Pro Rounded", system-ui, sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 250, 242, 0.96)';
+      ctx.strokeText(pop.text, 0, 0);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, 0, 0);
+      ctx.restore();
+    }
+
+    // 5. Tactile Floating Virtual Thumbstick
+    if (S.stick.active) {
+      ctx.save();
       ctx.beginPath();
-      ctx.ellipse(dp.x, dp.y + 18, 26 * shS, 11 * shS, 0, 0, Math.PI * 2);
+      ctx.arc(S.stick.ox, S.stick.oy, 46, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 250, 242, 0.32)';
       ctx.fill();
-      ctx.strokeStyle = dp.playerLock <= 0 ? '#fde047' : '#f87171';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255, 250, 242, 0.85)';
+      ctx.stroke();
+
+      const kx = S.stick.ox + S.stick.dx * 38;
+      const ky = S.stick.oy + S.stick.dy * 38;
       ctx.beginPath();
-      ctx.ellipse(dp.x, dp.y + 18, 34 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+      ctx.arc(kx, ky, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 159, 28, 0.88)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fffaf2';
       ctx.stroke();
       ctx.restore();
-      drawLuckyGod(ctx, dp.pet, dp.x, dp.y - 12 - dp.z, 0.96, G.time * 1.4, { noShadow: true });
     }
+  }
 
-    // Dashing bought/rescued/returned pets
-    for (const dp of G.dashingPets) {
-      drawLuckyGod(ctx, dp.pet, dp.x, dp.y - 16, 0.95, G.time * 1.6, { noShadow: true });
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ===== RENDER PIPELINE =====
+  function render3D() {
+    if (!G.renderer || !G.scene || !G.camera) return;
+
+    if (G.postEnabled && G.post) {
+      G.renderer.setRenderTarget(G.post.sceneRT);
+      G.renderer.clear();
+      G.renderer.render(G.scene, G.camera);
+
+      G.renderer.setRenderTarget(G.post.bloomA);
+      G.renderer.render(G.post.sceneBright, G.post.postCam);
+
+      G.renderer.setRenderTarget(G.post.bloomB);
+      G.renderer.render(G.post.sceneBlurV, G.post.postCam);
+
+      G.renderer.setRenderTarget(null);
+      G.renderer.render(G.post.sceneComp, G.post.postCam);
+    } else {
+      G.renderer.setRenderTarget(null);
+      G.renderer.render(G.scene, G.camera);
     }
-
-    // Y-Sorted Actors (Player + 4 Rivals)
-    const actors = G.rivals.map(rv => ({
-      y: rv.y,
-      draw: () => drawCharacter(ctx, {
-        x: rv.x,
-        y: rv.y,
-        color: rv.color,
-        facing: rv.facing,
-        faceDir: rv.faceDir,
-        speedRatio: clamp(Math.hypot(rv.vx, rv.vy) / 110, 0, 1),
-        walkCycle: rv.walkCycle,
-        squash: rv.squash,
-        carrying: rv.carrying,
-        isPlayer: false,
-        hat: rv.hat,
-        ragdollZ: rv.ragdollZ,
-        ragdollAngle: rv.ragdollAngle,
-        stunned: rv.stunTimer > 0 && rv.poise <= 0,
-        hitFlash: rv.hitFlash,
-        name: rv.name,
-        speechText: rv.speechTimer > 0 ? rv.speechText : '',
-        angry: rv.aiState === 'CHASE_PLAYER' || rv.aiState === 'RAID_PLAYER',
-        enraged: rv.enraged && rv.aiState === 'CHASE_PLAYER' && rv.stunTimer <= 0,
-        poise: rv.poise,
-        maxPoise: rv.maxPoise,
-        poiseActive: rv.maxPoise > 1 && !rv.carrying && rv.stunTimer <= 0 && G.slapLv < rv.breakSlapLv && getCfg().slapPower < 1.75,
-      }),
-    }));
-
-    const p = G.player;
-    actors.push({
-      y: p.y,
-      draw: () => drawCharacter(ctx, {
-        x: p.x,
-        y: p.y,
-        color: '#22d3ee',
-        facing: p.facing,
-        faceDir: p.faceDir,
-        speedRatio: clamp(Math.hypot(p.vx, p.vy) / 140, 0, 1),
-        walkCycle: p.walkCycle,
-        squash: p.squash,
-        carrying: p.carrying,
-        isPlayer: true,
-        stunned: p.stunTimer > 0,
-        hitFlash: p.hitFlash,
-        crownAura: G.rebirths > 0,
-        slapAnim: p.slapAnim,
-        slapAngle: p.slapAngle,
-        slapHitRange: p.slapHitRange,
-      }),
-    });
-
-    actors.sort((a, b) => a.y - b.y);
-    for (const a of actors) a.draw();
-
-    renderWorldGuideArrows(ctx);
-    renderCoinsAndFX(ctx);
-    ctx.restore(); // end camera world transform
-
-    renderOffscreenIndicators(ctx);
-    renderThumbstick(ctx);
-    ctx.restore();
   }
 
   // ===== HUD SYNC =====
-  let lastHudTick = 0;
+  function updateHUD(force = false) {
+    if (!UI.cashVal) return;
 
-  function updateHUD(force) {
-    if (!ui.cashVal) return;
-    if (!force && G.time - lastHudTick < 0.08) return;
-    lastHudTick = G.time;
+    const wholeCash = Math.floor(S.cash);
+    if (force || wholeCash !== S.lastHudCash) {
+      S.lastHudCash = wholeCash;
+      UI.cashVal.textContent = fmtMoney(wholeCash);
+    }
+    UI.rateVal.textContent = '+' + fmtMoney(S.cashRate) + '/s';
 
-    ui.cashVal.textContent = fmtMoney(G.displayCash);
-    ui.rateVal.textContent = '+' + fmtMoney(G.cashPerSec) + '/s';
-
-    if (G.rebirths > 0) {
-      ui.rebirthBadge.classList.remove('hidden');
-      ui.rebirthMult.textContent = 'x' + rebirthMult();
+    // Lock chip
+    if (S.vaultLockTimer > 0) {
+      UI.lockChip.classList.remove('hidden');
+      UI.lockVal.textContent = Math.ceil(S.vaultLockTimer) + 's';
     } else {
-      ui.rebirthBadge.classList.add('hidden');
+      UI.lockChip.classList.add('hidden');
     }
 
-    const home = G.bases[0];
-    if (home && home.locked) {
-      ui.lockBadge.classList.remove('hidden');
-      ui.lockTimer.textContent = Math.ceil(home.doorTimer) + 's';
+    // Combo chip
+    if (S.combo >= 2 && S.comboTimer > 0) {
+      UI.comboChip.classList.remove('hidden');
+      UI.comboVal.textContent = S.combo + '× SLAP';
     } else {
-      ui.lockBadge.classList.add('hidden');
+      UI.comboChip.classList.add('hidden');
     }
 
-    // Carry Banner (suppresses share toast while carrying so they never overlap)
-    if (G.player.carrying) {
-      const def = PET_CATALOG[G.player.carrying.typeId];
-      ui.carryText.textContent = 'CARRYING ' + def.shortName + '!';
-      ui.carryBanner.classList.remove('hidden');
-      ui.heistShareToast.classList.add('hidden');
+    // Top-Center: Thief Alert OR Carrying Pet OR Slim Micro-Goal Pill
+    if (S.thiefAlertTimer > 0) {
+      UI.goalPill.classList.add('hidden');
+      UI.carryPill.classList.remove('hidden');
+      UI.carryPill.classList.add('alert-mode');
+      UI.carryHead.textContent = 'THIEF AT VAULT!';
+      UI.carrySub.textContent = 'RACE BACK & SLAP THEM!';
+    } else if (S.player.carryPet) {
+      UI.goalPill.classList.add('hidden');
+      UI.carryPill.classList.remove('hidden');
+      UI.carryPill.classList.remove('alert-mode');
+      UI.carryHead.textContent = 'HAUL TO BASE!';
+      UI.carrySub.textContent = S.player.carryPet.name.toUpperCase() + ' · +' + fmtMoney(S.player.carryPet.rate) + '/s';
     } else {
-      ui.carryBanner.classList.add('hidden');
-      if (G.shareToastTimer > 0) ui.heistShareToast.classList.remove('hidden');
+      UI.carryPill.classList.add('hidden');
+      UI.goalPill.classList.remove('hidden');
+      const g = getCurrentGoal();
+      const reward = Math.round(g.reward * (1 + S.microIdx * 0.16));
+      UI.goalText.textContent = g.text + ' · +' + fmtMoney(reward);
+      UI.goalTimer.textContent = Math.ceil(S.microTimer) + 's';
+      UI.goalFill.style.width = clamp((S.microProgress / g.target) * 100, 0, 100).toFixed(0) + '%';
     }
 
-    // Upgrades
-    const sCost = slapCost();
-    const spCost = speedCost();
-    const rCost = rebirthCost();
+    // SLAP SVG circular cooldown ring (circumference 2*pi*39 = 245.04)
+    const cdFrac = S.player.slapCdMax > 0 ? clamp(S.player.slapCd / S.player.slapCdMax, 0, 1) : 0;
+    UI.slapCdCircle.style.strokeDashoffset = (245.04 * cdFrac).toFixed(1);
+    UI.slapBtn.classList.toggle('cooldown', cdFrac > 0.04);
 
-    ui.slapLv.textContent = 'LV ' + G.slapLv;
-    ui.slapCost.textContent = fmtMoney(sCost);
-    ui.upgSlap.classList.toggle('ready', G.cash >= sCost);
-    ui.upgSlap.classList.toggle('locked', G.cash < sCost);
+    // Upgrades affordability & drawer labels
+    const keys = ['speed', 'slap', 'vault'];
+    let anyAffordable = false;
+    keys.forEach((k) => {
+      const lv = S.upgrades[k];
+      const cost = getUpgradeCost(k);
+      const canBuy = S.cash >= cost && lv < 10;
+      if (canBuy) anyAffordable = true;
 
-    ui.speedLv.textContent = 'LV ' + G.speedLv;
-    ui.speedCost.textContent = fmtMoney(spCost);
-    ui.upgSpeed.classList.toggle('ready', G.cash >= spCost);
-    ui.upgSpeed.classList.toggle('locked', G.cash < spCost);
+      const btn = k === 'speed' ? UI.upgSpeedBtn : k === 'slap' ? UI.upgSlapBtn : UI.upgVaultBtn;
+      const lvEl = k === 'speed' ? UI.speedLv : k === 'slap' ? UI.slapLv : UI.vaultLv;
+      const costEl = k === 'speed' ? UI.speedCost : k === 'slap' ? UI.slapCost : UI.vaultCost;
 
-    const nextMult = rebirthMult() * 2;
-    ui.rebirthTitle.textContent = 'REBIRTH x' + nextMult;
-    ui.rebirthSub.textContent = 'KEEP x' + nextMult + ' FOREVER';
-    ui.rebirthCost.textContent = fmtMoney(rCost);
-    ui.rebirthFill.style.width = clamp((G.cash / rCost) * 100, 0, 100).toFixed(1) + '%';
-    ui.upgRebirth.classList.toggle('ready', G.cash >= rCost);
-    ui.upgRebirth.classList.toggle('locked', G.cash < rCost);
-
-    // SLAP button visual pulse when a rival is in slap range!
-    const nearRival = G.rivals.some(rv => rv.stunTimer <= 0.25 && dist(G.player.x, G.player.y, rv.x, rv.y) < playerSlapRange() + 45);
-    ui.slapBtn.classList.toggle('target-near', nearRival && G.player.slapCd <= 0);
-    ui.slapBtn.classList.toggle('cooldown', G.player.slapCd > 0.05);
-  }
-
-  function updateMuteUI() {
-    if (ui.muteBtn) {
-      ui.muteBtn.textContent = G.muted ? '🔇' : '🔊';
-    }
-  }
-
-  // ===== 720x1080 MYTHIC HEIST SHARE CARD =====
-  function pickShowcasePet() {
-    const pBase = G.bases[0];
-    let best = G.lastBestHeistPet ? makePet(G.lastBestHeistPet.typeId, G.lastBestHeistPet.mutation) : null;
-    let bestVal = best ? petRate(best, 1) : 0;
-    if (pBase) {
-      for (const ped of pBase.pedestals) {
-        if (!ped.pet) continue;
-        const r = petRate(ped.pet, 1);
-        if (r > bestVal) {
-          bestVal = r;
-          best = ped.pet;
-        }
-      }
-    }
-    return best || makePet('egg_dragon', 'none');
-  }
-
-  function generateShareCardCanvas() {
-    const cv = document.createElement('canvas');
-    cv.width = 720;
-    cv.height = 1080;
-    const c = cv.getContext('2d');
-
-    // Vibrant Arcade Poster Background
-    const bg = c.createRadialGradient(360, 420, 60, 360, 520, 680);
-    bg.addColorStop(0, '#312e81');
-    bg.addColorStop(0.5, '#171c3d');
-    bg.addColorStop(1, '#080c1c');
-    c.fillStyle = bg;
-    c.fillRect(0, 0, 720, 1080);
-
-    // Golden Sunburst Rays
-    c.save();
-    c.translate(360, 440);
-    for (let i = 0; i < 16; i++) {
-      c.rotate((Math.PI * 2) / 16);
-      c.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.09)' : 'rgba(232, 121, 249, 0.06)';
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(-42, -620);
-      c.lineTo(42, -620);
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
-
-    // Decorative outer frame
-    roundRectPath(c, 22, 22, 676, 1036, 36);
-    c.lineWidth = 8;
-    c.strokeStyle = '#fbbf24';
-    c.stroke();
-
-    // Title Banner
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = '900 54px Fredoka, Nunito, system-ui, sans-serif';
-    c.lineWidth = 10;
-    c.strokeStyle = '#090d1f';
-    c.strokeText('SLAP & STEAL', 360, 96);
-    c.fillStyle = '#fef08a';
-    c.fillText('SLAP & STEAL', 360, 96);
-
-    c.font = '900 34px Fredoka, Nunito, system-ui, sans-serif';
-    c.lineWidth = 7;
-    c.strokeText('LUCKY GODS', 360, 146);
-    c.fillStyle = '#38bdf8';
-    c.fillText('LUCKY GODS', 360, 146);
-
-    // MYTHIC HEIST Ribbon
-    drawBadgePill(c, 360, 212, '🔥 MYTHIC HEIST CARD 🔥', '#be185d', '#fef08a', '#ffffff', 24);
-
-    // Hero Pedestal & Showcase Pet
-    const heroPet = pickShowcasePet();
-    const heroDef = PET_CATALOG[heroPet.typeId];
-    const heroRar = RARITIES[heroDef.rarity];
-
-    const beam = c.createLinearGradient(360, 240, 360, 560);
-    beam.addColorStop(0, 'rgba(255,255,255,0)');
-    beam.addColorStop(1, heroRar.glow + '66');
-    c.fillStyle = beam;
-    c.fillRect(230, 240, 260, 320);
-
-    // Pedestal base
-    c.fillStyle = heroRar.dark;
-    c.strokeStyle = heroRar.color;
-    c.lineWidth = 6;
-    c.beginPath();
-    c.ellipse(360, 520, 145, 52, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-
-    // Draw oversized Hero Lucky God
-    drawLuckyGod(c, heroPet, 360, 415, 3.0, 0.8);
-
-    // Hero Pet Label
-    const mutTxt = heroPet.mutation !== 'none' ? MUTATIONS[heroPet.mutation].label + ' · ' : '';
-    drawBadgePill(c, 360, 576, mutTxt + heroDef.name.toUpperCase(), heroRar.dark, heroRar.color, '#ffffff', 22);
-
-    // Peak $/sec Hero Stat Box
-    const peak = Math.max(G.bestCashPerSec, G.cashPerSec);
-    roundRectPath(c, 58, 628, 604, 128, 28);
-    c.fillStyle = 'rgba(6, 78, 59, 0.85)';
-    c.fill();
-    c.lineWidth = 5;
-    c.strokeStyle = '#4ade80';
-    c.stroke();
-
-    c.font = '800 22px Fredoka, Nunito, system-ui, sans-serif';
-    c.fillStyle = '#a7f3d0';
-    c.fillText('PEAK INCOME RATE', 360, 662);
-
-    c.font = '900 62px Fredoka, Nunito, system-ui, sans-serif';
-    c.lineWidth = 8;
-    c.strokeStyle = '#052e16';
-    c.strokeText('+' + fmtMoney(peak) + '/SEC', 360, 718);
-    c.fillStyle = '#fef08a';
-    c.fillText('+' + fmtMoney(peak) + '/SEC', 360, 718);
-
-    // 3 Stat Tiles
-    const stats = [
-      { k: 'RIVALS SLAPPED', v: String(G.totalSlaps), col: '#fb923c' },
-      { k: 'HEISTS PULLED',  v: String(G.totalHeists), col: '#38bdf8' },
-      { k: 'REBIRTH BOOST',  v: '👑 x' + rebirthMult(), col: '#f472b6' },
-    ];
-    stats.forEach((st, i) => {
-      const bx = 58 + i * 206;
-      roundRectPath(c, bx, 782, 192, 114, 22);
-      c.fillStyle = 'rgba(15, 23, 49, 0.92)';
-      c.fill();
-      c.lineWidth = 3.5;
-      c.strokeStyle = st.col;
-      c.stroke();
-
-      c.font = '800 15px Fredoka, Nunito, system-ui, sans-serif';
-      c.fillStyle = '#cbd5e1';
-      c.fillText(st.k, bx + 96, 816);
-
-      c.font = '900 34px Fredoka, Nunito, system-ui, sans-serif';
-      c.fillStyle = st.col;
-      c.fillText(st.v, bx + 96, 862);
+      lvEl.textContent = lv >= 10 ? 'MAX' : 'LV ' + lv;
+      costEl.textContent = lv >= 10 ? 'MAX' : fmtMoney(cost);
+      btn.classList.toggle('affordable', canBuy);
+      btn.disabled = lv >= 10;
     });
+    UI.upgDot.classList.toggle('hidden', !anyAffordable);
 
-    // Squad Strip
-    const pBase = G.bases[0];
-    const squad = pBase ? pBase.pedestals.map(s => s.pet).filter(Boolean) : [];
-    for (let i = 0; i < 6; i++) {
-      const sx = 110 + i * 100;
-      c.fillStyle = 'rgba(15, 23, 49, 0.85)';
-      c.strokeStyle = squad[i] ? RARITIES[PET_CATALOG[squad[i].typeId].rarity].color : '#334155';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(sx, 960, 38, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      if (squad[i]) {
-        drawLuckyGod(c, squad[i], sx, 962, 0.88, 0.5, { noShadow: true });
-      }
+    if (S.vaultLockTimer > 0) {
+      UI.lockNowBtn.disabled = true;
+      UI.lockNowText.textContent = 'LOCKED ' + Math.ceil(S.vaultLockTimer) + 's';
+    } else if (S.vaultLockCd > 0) {
+      UI.lockNowBtn.disabled = true;
+      UI.lockNowText.textContent = 'WAIT ' + Math.ceil(S.vaultLockCd) + 's';
+    } else {
+      UI.lockNowBtn.disabled = false;
+      UI.lockNowText.textContent = 'LOCK VAULT';
     }
-
-    c.font = '800 18px Fredoka, Nunito, system-ui, sans-serif';
-    c.fillStyle = '#94a3b8';
-    c.fillText('CAN YOU STEAL MORE THAN ME? · ASTROCADE', 360, 1028);
-
-    return cv;
   }
 
-  async function openShareCard() {
-    SFX.unlock();
-    SFX.upgrade();
-    haptic('tap');
-    const cardCanvas = generateShareCardCanvas();
-    const peak = Math.max(G.bestCashPerSec, G.cashPerSec);
-    const heroPet = pickShowcasePet();
-    const heroDef = PET_CATALOG[heroPet.typeId];
+  function updateSoundUI() {
+    UI.soundOnIcon.classList.toggle('hidden', AudioEngine.muted);
+    UI.soundOffIcon.classList.toggle('hidden', !AudioEngine.muted);
+  }
 
+  // ===== CLOUD PERSISTENCE, LEADERBOARD & SHARE POSTCARD =====
+  let lastSubmittedScore = 0;
+  function submitScoreDebounced() {
+    const score = Math.floor(S.bestRate);
+    if (score <= lastSubmittedScore || score <= 0) return;
+    lastSubmittedScore = score;
+    const L = getLib();
+    if (L && typeof L.addPlayerScoreToLeaderboard === 'function') {
+      Promise.resolve(L.addPlayerScoreToLeaderboard(score)).catch(() => {});
+    }
+  }
+
+  async function saveCloudState() {
+    const L = getLib();
+    if (!L || typeof L.saveUserGameState !== 'function') return;
     try {
-      const shareResult = await lib.share?.({
-        image: cardCanvas,
-        title: ('MYTHIC HEIST · +' + fmtMoney(peak) + '/s').slice(0, 48),
-        description: ('Stole ' + heroDef.name + ' & slapped ' + G.totalSlaps + ' rivals in SLAP & STEAL: LUCKY GODS!').slice(0, 120),
-        text: ('I hit +' + fmtMoney(peak) + '/sec (x' + rebirthMult() + ' Rebirth) in SLAP & STEAL: LUCKY GODS! Can you raid my base?').slice(0, 140),
+      await L.saveUserGameState({
+        cash: Math.floor(S.cash),
+        bestRate: Math.floor(S.bestRate),
+        slaps: S.slaps,
+        heists: S.heists,
+        upgrades: { ...S.upgrades },
+        bestPetName: S.bestPetName,
+        bestPetRate: S.bestPetRate,
+        homePets: S.homePedestals.map((sp) => (sp.pet ? { id: sp.pet.id, mutation: sp.pet.mutation } : null)),
       });
-      if (shareResult !== undefined || (typeof lib !== 'undefined' && typeof lib.share === 'function')) {
-        haptic('success');
+    } catch (_) {}
+  }
+
+  async function loadCloudState() {
+    const L = getLib();
+    if (L && typeof L.getUserGameState === 'function') {
+      try {
+        const res = await L.getUserGameState();
+        const data = res && (res.state || res.data || res);
+        if (data && typeof data === 'object') {
+          if (typeof data.cash === 'number' && isFinite(data.cash)) S.cash = Math.max(S.cash, data.cash);
+          if (typeof data.bestRate === 'number') S.bestRate = Math.max(S.bestRate, data.bestRate);
+          if (typeof data.slaps === 'number') S.slaps = Math.max(0, data.slaps);
+          if (typeof data.heists === 'number') S.heists = Math.max(0, data.heists);
+          if (data.upgrades && typeof data.upgrades === 'object') {
+            S.upgrades.speed = clamp(Number(data.upgrades.speed) || 1, 1, 10);
+            S.upgrades.slap = clamp(Number(data.upgrades.slap) || 1, 1, 10);
+            S.upgrades.vault = clamp(Number(data.upgrades.vault) || 1, 1, 10);
+            updateGloveScale();
+          }
+          if (Array.isArray(data.homePets)) {
+            let restored = 0;
+            data.homePets.slice(0, S.homePedestals.length).forEach((hp, idx) => {
+              if (hp && hp.id && PET_TYPES[hp.id]) {
+                placePetOnPedestal(S.homePedestals[idx], makePetData(hp.id, hp.mutation || 'normal'));
+                restored++;
+              }
+            });
+            if (restored > 0) recomputeIncome();
+          }
+        }
+      } catch (_) {}
+    }
+    await refreshLeaderboard();
+  }
+
+  async function refreshLeaderboard() {
+    const L = getLib();
+    let entries = [];
+    if (L && typeof L.getTopNEntriesFromLeaderboard === 'function') {
+      try {
+        const res = await L.getTopNEntriesFromLeaderboard(5);
+        const list = Array.isArray(res) ? res : (res && Array.isArray(res.entries) ? res.entries : []);
+        entries = list.map((e) => ({
+          name: String(e.username || e.name || 'BANDIT').slice(0, 14).toUpperCase(),
+          score: Math.floor(Number(e.score) || 0),
+          isMe: !!e.isCurrentUser,
+        }));
+      } catch (_) {}
+    }
+    if (!entries.length) {
+      entries = FALLBACK_LB.map((r) => ({ ...r, isMe: false }));
+    }
+    // Merge player's current peak rate cleanly
+    if (!entries.some((e) => e.isMe) && S.bestRate > 0) {
+      entries.push({ name: 'YOU', score: Math.floor(S.bestRate), isMe: true });
+      entries.sort((a, b) => b.score - a.score);
+      entries = entries.slice(0, 5);
+    }
+    S.globalLeaderboard = entries;
+  }
+
+  function renderLeaderboardModal() {
+    UI.statBestRate.textContent = fmtMoney(S.bestRate) + '/s';
+    UI.statSlaps.textContent = String(S.slaps);
+    UI.statHeists.textContent = String(S.heists);
+
+    UI.lbList.innerHTML = S.globalLeaderboard.map((e, i) => (
+      '<li class="lb-item' + (e.isMe ? ' me' : '') + '">' +
+        '<span class="lb-rank">' + (i + 1) + '</span>' +
+        '<span class="lb-name">' + e.name + '</span>' +
+        '<span class="lb-score num">' + fmtMoney(e.score) + '/s</span>' +
+      '</li>'
+    )).join('');
+  }
+
+  function renderShareCardCanvas() {
+    const sc = UI.shareCanvas;
+    const ctx = sc.getContext('2d');
+    const w = sc.width;
+    const h = sc.height;
+
+    // Sunny tropical postcard gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#22b8cf');
+    bg.addColorStop(0.55, '#ffd9a8');
+    bg.addColorStop(1, '#fff5e6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Live 3D WebGL Courtyard Snapshot framed cleanly
+    if (UI.canvas) {
+      try {
+        ctx.save();
+        roundRect(ctx, 28, 76, w - 56, 286, 20);
+        ctx.clip();
+        const cw = UI.canvas.width;
+        const ch = UI.canvas.height;
+        const targetAspect = (w - 56) / 286;
+        const srcAspect = cw / Math.max(1, ch);
+        let sx = 0, sy = 0, sw = cw, sh = ch;
+        if (srcAspect > targetAspect) {
+          sw = ch * targetAspect;
+          sx = (cw - sw) * 0.5;
+        } else {
+          sh = cw / targetAspect;
+          sy = (ch - sh) * 0.42;
+        }
+        ctx.drawImage(UI.canvas, sx, sy, sw, sh, 28, 76, w - 56, 286);
+        ctx.restore();
+        ctx.strokeStyle = '#fffaf2';
+        ctx.lineWidth = 5;
+        roundRect(ctx, 28, 76, w - 56, 286, 20);
+        ctx.stroke();
+      } catch (_) {}
+    }
+
+    // Header
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fffaf2';
+    ctx.font = '900 30px "SF Pro Rounded", system-ui, sans-serif';
+    ctx.fillText('SLAP & STEAL: LUCKY GODS', w / 2, 46);
+
+    // Stat badges along bottom
+    const stats = [
+      ['PEAK $/SEC', fmtMoney(S.bestRate) + '/s'],
+      ['SLAPS LANDED', String(S.slaps)],
+      ['PRIZE PET', S.bestPetName.toUpperCase().slice(0, 15)],
+    ];
+    stats.forEach(([k, val], idx) => {
+      const bx = 28 + idx * 226;
+      ctx.fillStyle = 'rgba(255, 250, 242, 0.94)';
+      roundRect(ctx, bx, 382, 212, 92, 16);
+      ctx.fill();
+      ctx.strokeStyle = '#ff9f1c';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#755847';
+      ctx.font = '800 13px "SF Pro Rounded", system-ui, sans-serif';
+      ctx.fillText(k, bx + 106, 412);
+      ctx.fillStyle = '#2d1f18';
+      ctx.font = '900 20px "SF Pro Rounded", system-ui, sans-serif';
+      ctx.fillText(val, bx + 106, 448, 192);
+    });
+  }
+
+  async function triggerSharePostcard() {
+    const L = getLib();
+    const text = 'My Tropical Vault hits ' + fmtMoney(S.bestRate) + '/s with ' + S.slaps + ' guard slaps in SLAP & STEAL: LUCKY GODS!';
+    try {
+      if (L && typeof L.share === 'function') {
+        await L.share({ title: 'SLAP & STEAL: LUCKY GODS', text });
+        UI.shareStatus.textContent = 'Shared resort postcard!';
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ title: 'SLAP & STEAL: LUCKY GODS', text });
+        UI.shareStatus.textContent = 'Shared resort postcard!';
         return;
       }
     } catch (_) {}
+    UI.shareStatus.textContent = 'Postcard ready — screenshot to flex your vault!';
+  }
 
-    // Fallback preview modal
+  // ===== VIEWPORT RESIZE (STRICT document.body.clientWidth || window.innerWidth) =====
+  function resizeViewport() {
+    const w = Math.max(1, document.body.clientWidth || window.innerWidth || 720);
+    const h = Math.max(1, document.body.clientHeight || window.innerHeight || 1280);
+    G.viewW = w;
+    G.viewH = h;
+
+    if (G.renderer && G.camera) {
+      G.renderer.setSize(w, h, false);
+      G.camera.aspect = w / h;
+      G.camera.updateProjectionMatrix();
+      resizePostPipeline(w, h);
+    }
+
+    if (UI.fxCanvas) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      G.fxDpr = dpr;
+      UI.fxCanvas.width = Math.max(1, Math.round(w * dpr));
+      UI.fxCanvas.height = Math.max(1, Math.round(h * dpr));
+    }
+  }
+
+  // ===== INITIALIZE THREE.JS 3D SCENE, PMREM IBL & 2-PASS POST =====
+  function init3D() {
+    if (!THREE || !UI.canvas) return;
     try {
-      ui.sharePreview.src = cardCanvas.toDataURL('image/png');
-    } catch (_) {}
-    ui.shareModal.classList.remove('hidden');
-  }
+      const renderer = new THREE.WebGLRenderer({
+        canvas: UI.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.89;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      G.renderer = renderer;
+      G.webglOk = true;
+      G.tmpV = new THREE.Vector3();
+      G.tmpV2 = new THREE.Vector3();
 
-  async function openLeaderboardModal() {
-    SFX.unlock();
-    SFX.upgrade();
-    haptic('tap');
-    submitScoreIfMilestone(true);
-    await refreshLeaderboard();
+      const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+      initSharedAssets(maxAniso);
 
-    ui.statBestRate.textContent = fmtMoney(Math.max(G.bestCashPerSec, G.cashPerSec)) + '/s';
-    ui.statSlaps.textContent = String(G.totalSlaps);
-    ui.statHeists.textContent = String(G.totalHeists);
-    ui.statRebirth.textContent = 'x' + rebirthMult();
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x88dce8);
+      scene.fog = new THREE.FogExp2(0xdff6fa, 0.0032);
+      G.scene = scene;
 
-    ui.lbList.innerHTML = '';
-    const medals = ['🥇', '🥈', '🥉'];
-    G.leaderboard.forEach((entry, idx) => {
-      const row = document.createElement('div');
-      row.className = 'lb-row' + (entry.isMe ? ' me' : '');
-      const rank = document.createElement('span');
-      rank.className = 'lb-rank num';
-      rank.textContent = medals[idx] || ('#' + (idx + 1));
-      const name = document.createElement('span');
-      name.className = 'lb-name';
-      name.textContent = entry.name;
-      const sc = document.createElement('span');
-      sc.className = 'lb-score num';
-      sc.textContent = '+' + fmtMoney(entry.score) + '/s';
-      row.appendChild(rank);
-      row.appendChild(name);
-      row.appendChild(sc);
-      ui.lbList.appendChild(row);
-    });
+      // Sky Dome Shader + Bake into PMREMGenerator for Real Sky IBL
+      G.skyMat = createSkyDomeMaterial(false);
+      G.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(155, 28, 18), G.skyMat);
+      scene.add(G.skyMesh);
 
-    ui.lbModal.classList.remove('hidden');
-  }
+      try {
+        const envScene = new THREE.Scene();
+        const envSkyMat = createSkyDomeMaterial(true);
+        const envDome = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 14), envSkyMat);
+        envScene.add(envDome);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envRT = pmrem.fromScene(envScene, 0.04);
+        scene.environment = envRT.texture;
+        pmrem.dispose();
+        envSkyMat.dispose();
+      } catch (_) {}
 
-  // ===== INPUT BINDINGS =====
-  function clientToCanvas(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: (clientX - rect.left) * (VIEW_W / rect.width),
-      y: (clientY - rect.top) * (VIEW_H / rect.height),
-    };
-  }
+      // 3-Point Tropical Resort Lighting + 2048x2048 PCFSoftShadowMap
+      const hemi = new THREE.HemisphereLight(0xfffbf0, 0xc48656, 1.04);
+      scene.add(hemi);
+      G.hemi = hemi;
 
-  function screenToWorld(sx, sy) {
-    return {
-      x: (sx - VIEW_W * 0.5) / G.camZoom + G.camX,
-      y: (sy - VIEW_H * 0.5) / G.camZoom + G.camY,
-    };
-  }
+      const sun = new THREE.DirectionalLight(0xfff5db, 1.75);
+      sun.position.set(22, 34, -20);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.near = 6;
+      sun.shadow.camera.far = 96;
+      const fr = 26;
+      sun.shadow.camera.left = -fr;
+      sun.shadow.camera.right = fr;
+      sun.shadow.camera.top = fr;
+      sun.shadow.camera.bottom = -fr;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.03;
+      scene.add(sun);
+      scene.add(sun.target);
+      G.sun = sun;
 
-  function handleQuickCanvasTap(sx, sy) {
-    const w = screenToWorld(sx, sy);
+      const rim = new THREE.DirectionalLight(0xff8e72, 0.55);
+      rim.position.set(-22, 16, 24);
+      scene.add(rim);
+      G.rim = rim;
 
-    // 1. Tap a conveyor pet to instant-buy if close enough & affordable!
-    if (!G.player.carrying) {
-      for (const item of G.conveyorPets) {
-        if (dist(w.x, w.y, item.x, item.y) < 58 && dist(G.player.x, G.player.y, item.x, item.y) < 175) {
-          if (G.cash >= item.cost) {
-            buyConveyorItem(item);
-          } else {
-            spawnPopup(item.x, item.y - 34, 'NEED ' + fmtMoney(item.cost), '#f87171', 1.0);
-            SFX.laserZap();
-          }
-          return;
-        }
-      }
+      const w = Math.max(1, document.body.clientWidth || window.innerWidth || 720);
+      const h = Math.max(1, document.body.clientHeight || window.innerHeight || 1280);
+      G.viewW = w;
+      G.viewH = h;
+
+      const camera = new THREE.PerspectiveCamera(42, w / h, 0.4, 240);
+      camera.position.set(0, 18, 24);
+      camera.lookAt(0, 1, 0);
+      G.camera = camera;
+
+      // Build Resort World + Player + Villas + Guards + Thieves
+      buildResortWorld();
+      G.playerGroup = buildPlayerMesh();
+      G.playerGroup.position.set(S.player.x, 0, S.player.z);
+      scene.add(G.playerGroup);
+      seedInitialPetsAndEntities();
+
+      // 2-Pass HDR Bloom + ACES Filmic Post-Processing
+      G.post = createPostPipeline(renderer, w, h);
+      G.postEnabled = !!G.post;
+
+      resizeViewport();
+    } catch (_) {
+      G.webglOk = false;
     }
+  }
 
-    // 2. Tap own occupied pedestal when all 6 slots are full to sell for 60% cash
-    const home = G.bases[0];
-    const occupiedCount = home.pedestals.filter(s => !!s.pet).length;
-    if (occupiedCount === home.pedestals.length) {
-      for (const ped of home.pedestals) {
-        if (ped.pet && dist(w.x, w.y, ped.x, ped.y) < 46 && dist(G.player.x, G.player.y, ped.x, ped.y) < 180) {
-          const val = Math.round(petCost(ped.pet) * 0.6);
-          ped.pet = null;
-          recomputeCashPerSec();
-          spawnCoinFountain(ped.x, ped.y, 16, val, true);
-          spawnPopup(ped.x, ped.y - 42, 'SOLD +' + fmtMoney(val), '#38bdf8', 1.15);
-          SFX.coin(4);
-          saveStateNow();
-          updateHUD(true);
-          return;
-        }
-      }
-    }
+  // ===== UI & INPUT BINDING =====
+  function cacheUI() {
+    const $ = (id) => document.getElementById(id);
+    UI.canvas = $('gameCanvas');
+    UI.fxCanvas = $('fxCanvas');
+    G.fxCtx = UI.fxCanvas ? UI.fxCanvas.getContext('2d') : null;
+    UI.hud = $('hud');
+    UI.cashPill = $('cashPill');
+    UI.cashVal = $('cashVal');
+    UI.rateVal = $('rateVal');
+    UI.lockChip = $('lockChip');
+    UI.lockVal = $('lockVal');
+    UI.comboChip = $('comboChip');
+    UI.comboVal = $('comboVal');
+    UI.goalPill = $('goalPill');
+    UI.goalText = $('goalText');
+    UI.goalTimer = $('goalTimer');
+    UI.goalFill = $('goalFill');
+    UI.carryPill = $('carryPill');
+    UI.carryHead = $('carryHead');
+    UI.carrySub = $('carrySub');
+    UI.trophyBtn = $('trophyBtn');
+    UI.soundBtn = $('soundBtn');
+    UI.soundOnIcon = $('soundOnIcon');
+    UI.soundOffIcon = $('soundOffIcon');
+    UI.upgToggleBtn = $('upgToggleBtn');
+    UI.upgDot = $('upgDot');
+    UI.upgDrawer = $('upgDrawer');
+    UI.lockNowBtn = $('lockNowBtn');
+    UI.lockNowText = $('lockNowText');
+    UI.upgSpeedBtn = $('upgSpeedBtn');
+    UI.speedLv = $('speedLv');
+    UI.speedCost = $('speedCost');
+    UI.upgSlapBtn = $('upgSlapBtn');
+    UI.slapLv = $('slapLv');
+    UI.slapCost = $('slapCost');
+    UI.upgVaultBtn = $('upgVaultBtn');
+    UI.vaultLv = $('vaultLv');
+    UI.vaultCost = $('vaultCost');
+    UI.slapBtn = $('slapBtn');
+    UI.slapCdCircle = $('slapCdCircle');
+    UI.titleOverlay = $('titleOverlay');
+    UI.playBtn = $('playBtn');
+    UI.rouletteModal = $('rouletteModal');
+    UI.rouletteTrack = $('rouletteTrack');
+    UI.rouletteResult = $('rouletteResult');
+    UI.rouletteClaimBtn = $('rouletteClaimBtn');
+    UI.lbModal = $('lbModal');
+    UI.lbCloseBtn = $('lbCloseBtn');
+    UI.lbList = $('lbList');
+    UI.statBestRate = $('statBestRate');
+    UI.statSlaps = $('statSlaps');
+    UI.statHeists = $('statHeists');
+    UI.openShareBtn = $('openShareBtn');
+    UI.shareModal = $('shareModal');
+    UI.shareCloseBtn = $('shareCloseBtn');
+    UI.shareCanvas = $('shareCanvas');
+    UI.shareStatus = $('shareStatus');
+    UI.shareActionBtn = $('shareActionBtn');
+    UI.editBanner = $('editBanner');
+  }
+
+  function startPlay() {
+    if (S.phase === 'play') return;
+    S.phase = 'play';
+    UI.titleOverlay.classList.add('hidden');
+    UI.hud.classList.remove('hidden');
+    AudioEngine.unlock();
+    AudioEngine.syncBgm();
+    hapticMedium();
+    updateHUD(true);
+  }
+
+  function toggleUpgradesDrawer(forceState) {
+    S.drawerOpen = typeof forceState === 'boolean' ? forceState : !S.drawerOpen;
+    UI.upgDrawer.classList.toggle('hidden', !S.drawerOpen);
+    UI.upgToggleBtn.setAttribute('aria-expanded', S.drawerOpen ? 'true' : 'false');
+    hapticLight();
   }
 
   function bindInputs() {
-    const onUserGesture = () => {
-      SFX.unlock();
-    };
-    window.addEventListener('pointerdown', onUserGesture, { passive: true });
-    window.addEventListener('keydown', onUserGesture, { passive: true });
-    document.addEventListener('visibilitychange', () => {
-      syncBgm();
+    window.addEventListener('resize', resizeViewport);
+    document.addEventListener('visibilitychange', () => AudioEngine.syncBgm());
+
+    UI.playBtn.addEventListener('click', startPlay);
+
+    // Canvas Virtual Thumbstick
+    UI.canvas.addEventListener('pointerdown', (e) => {
+      AudioEngine.unlock();
+      if (S.phase !== 'play' || S.rouletteOpen) return;
+      if (S.drawerOpen) toggleUpgradesDrawer(false);
+      if (S.stick.active) return;
+      const rect = UI.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      S.stick.active = true;
+      S.stick.id = e.pointerId;
+      S.stick.ox = x;
+      S.stick.oy = y;
+      S.stick.cx = x;
+      S.stick.cy = y;
+      S.stick.dx = 0;
+      S.stick.dy = 0;
+      try { UI.canvas.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
-    canvas.addEventListener('pointerdown', (e) => {
-      SFX.unlock();
-      if (G.stick.active) return;
-      const pt = clientToCanvas(e.clientX, e.clientY);
-      G.stick.active = true;
-      G.stick.pointerId = e.pointerId;
-      G.stick.originX = pt.x;
-      G.stick.originY = pt.y;
-      G.stick.currX = pt.x;
-      G.stick.currY = pt.y;
-      G.stick.dx = 0;
-      G.stick.dy = 0;
-      G.stick.downTime = performance.now();
-      G.stick.maxDrag = 0;
-      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-    });
-
-    canvas.addEventListener('pointermove', (e) => {
-      if (!G.stick.active || e.pointerId !== G.stick.pointerId) return;
-      const pt = clientToCanvas(e.clientX, e.clientY);
-      G.stick.currX = pt.x;
-      G.stick.currY = pt.y;
-      const ox = pt.x - G.stick.originX;
-      const oy = pt.y - G.stick.originY;
+    UI.canvas.addEventListener('pointermove', (e) => {
+      if (!S.stick.active || e.pointerId !== S.stick.id) return;
+      const rect = UI.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const ox = x - S.stick.ox;
+      const oy = y - S.stick.oy;
       const d = Math.hypot(ox, oy);
-      if (d > G.stick.maxDrag) G.stick.maxDrag = d;
-      const maxR = 62;
+      const maxR = 46;
       if (d > 4) {
-        const clamped = Math.min(d, maxR) / maxR;
-        G.stick.dx = (ox / d) * clamped;
-        G.stick.dy = (oy / d) * clamped;
+        const k = Math.min(d, maxR) / maxR;
+        S.stick.dx = (ox / d) * k;
+        S.stick.dy = (oy / d) * k;
       } else {
-        G.stick.dx = 0;
-        G.stick.dy = 0;
+        S.stick.dx = 0;
+        S.stick.dy = 0;
       }
     });
 
-    const endStick = (e) => {
-      if (!G.stick.active || e.pointerId !== G.stick.pointerId) return;
-      const elapsed = performance.now() - G.stick.downTime;
-      const wasTap = elapsed < 220 && G.stick.maxDrag < 18;
-      const tapX = G.stick.originX;
-      const tapY = G.stick.originY;
-      G.stick.active = false;
-      G.stick.pointerId = null;
-      G.stick.dx = 0;
-      G.stick.dy = 0;
-      if (wasTap) handleQuickCanvasTap(tapX, tapY);
+    const releaseStick = (e) => {
+      if (!S.stick.active || e.pointerId !== S.stick.id) return;
+      S.stick.active = false;
+      S.stick.id = null;
+      S.stick.dx = 0;
+      S.stick.dy = 0;
     };
+    UI.canvas.addEventListener('pointerup', releaseStick);
+    UI.canvas.addEventListener('pointercancel', releaseStick);
 
-    canvas.addEventListener('pointerup', endStick);
-    canvas.addEventListener('pointercancel', endStick);
-
-    // SLAP! button (triggers immediately on pointerdown for ultra-low-latency mobile arcade feel!)
-    ui.slapBtn.addEventListener('pointerdown', (e) => {
+    // Tactile SLAP button (pointerdown for instant arcade punch!)
+    UI.slapBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      performPlayerSlap();
+      performSlap();
     });
 
-    ui.upgSlap.addEventListener('click', buySlapUpgrade);
-    ui.upgSpeed.addEventListener('click', buySpeedUpgrade);
-    ui.upgRebirth.addEventListener('click', triggerRebirth);
-
-    ui.muteBtn.addEventListener('click', () => {
-      SFX.setMuted(!G.muted);
-      if (!G.muted) {
-        SFX.unlock();
-        SFX.coin(4);
-      }
-      updateMuteUI();
-      saveStateNow();
+    // Upgrades drawer & purchases
+    UI.upgToggleBtn.addEventListener('click', () => toggleUpgradesDrawer());
+    UI.upgSpeedBtn.addEventListener('click', () => buyUpgrade('speed'));
+    UI.upgSlapBtn.addEventListener('click', () => buyUpgrade('slap'));
+    UI.upgVaultBtn.addEventListener('click', () => buyUpgrade('vault'));
+    UI.lockNowBtn.addEventListener('click', () => {
+      AudioEngine.unlock();
+      activateVaultLock();
+      updateHUD(true);
     });
 
-    ui.lbBtn.addEventListener('click', openLeaderboardModal);
-    ui.lbClose.addEventListener('click', () => ui.lbModal.classList.add('hidden'));
-    ui.lbShareBtn.addEventListener('click', () => {
-      ui.lbModal.classList.add('hidden');
-      openShareCard();
+    // Sound toggle
+    UI.soundBtn.addEventListener('click', () => {
+      AudioEngine.setMuted(!AudioEngine.muted);
+      if (!AudioEngine.muted) AudioEngine.unlock();
+      updateSoundUI();
+      hapticLight();
     });
 
-    ui.shareBtn.addEventListener('click', openShareCard);
-    ui.heistShareToast.addEventListener('click', () => {
-      ui.heistShareToast.classList.add('hidden');
-      openShareCard();
+    // Leaderboard & Share Card
+    UI.trophyBtn.addEventListener('click', () => {
+      AudioEngine.unlock();
+      hapticLight();
+      renderLeaderboardModal();
+      UI.lbModal.classList.remove('hidden');
+      refreshLeaderboard().then(renderLeaderboardModal);
     });
-    ui.shareClose.addEventListener('click', () => ui.shareModal.classList.add('hidden'));
+    UI.lbCloseBtn.addEventListener('click', () => UI.lbModal.classList.add('hidden'));
+    UI.openShareBtn.addEventListener('click', () => {
+      UI.lbModal.classList.add('hidden');
+      renderShareCardCanvas();
+      UI.shareModal.classList.remove('hidden');
+    });
+    UI.shareCloseBtn.addEventListener('click', () => UI.shareModal.classList.add('hidden'));
+    UI.shareActionBtn.addEventListener('click', triggerSharePostcard);
+    UI.rouletteClaimBtn.addEventListener('click', claimRoulettePrize);
 
-    // Desktop keyboard support
+    // Keyboard Controls
     window.addEventListener('keydown', (e) => {
-      SFX.unlock();
+      AudioEngine.unlock();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
-      G.keys[e.code] = true;
-      if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') {
-        performPlayerSlap();
+      if (S.phase === 'title' && (e.code === 'Space' || e.code === 'Enter')) {
+        startPlay();
+        return;
+      }
+      S.keys[e.code] = true;
+      if (e.code === 'Space' || e.code === 'KeyE') {
+        performSlap();
+      } else if (e.code === 'KeyU') {
+        toggleUpgradesDrawer();
+      } else if (e.code === 'KeyL') {
+        activateVaultLock();
       } else if (e.code === 'Digit1') {
-        buySlapUpgrade();
+        buyUpgrade('speed');
       } else if (e.code === 'Digit2') {
-        buySpeedUpgrade();
+        buyUpgrade('slap');
       } else if (e.code === 'Digit3') {
-        triggerRebirth();
+        buyUpgrade('vault');
       } else if (e.code === 'KeyM') {
-        SFX.setMuted(!G.muted);
-        if (!G.muted) SFX.unlock();
-        updateMuteUI();
-        saveStateNow();
+        AudioEngine.setMuted(!AudioEngine.muted);
+        updateSoundUI();
       }
     });
-
     window.addEventListener('keyup', (e) => {
-      G.keys[e.code] = false;
+      S.keys[e.code] = false;
     });
-  }
-
-  // ===== RESPONSIVE 720x1280 FIT =====
-  function fitStage() {
-    const app = document.getElementById('app');
-    if (!app) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    if (vw === VIEW_W && vh === VIEW_H) {
-      app.style.transform = '';
-      return;
-    }
-    const scale = Math.min(vw / VIEW_W, vh / VIEW_H);
-    app.style.transform = 'scale(' + scale.toFixed(4) + ')';
   }
 
   // ===== MAIN LOOP =====
-  function frame(now) {
-    if (!lastFrameMs) lastFrameMs = now;
-    const dt = Math.min(DT_MAX, Math.max(0, (now - lastFrameMs) / 1000));
-    lastFrameMs = now;
+  let booted = false;
+  let lastMs = 0;
+
+  function loop(now) {
+    if (!lastMs) lastMs = now;
+    const dt = clamp((now - lastMs) / 1000, 0.001, DT_MAX);
+    lastMs = now;
 
     step(dt);
-    render();
-    rafId = requestAnimationFrame(frame);
+    render3D();
+    renderFX();
+    updateHUD(false);
+
+    requestAnimationFrame(loop);
   }
 
-  function cacheUI() {
-    const $ = (id) => document.getElementById(id);
-    canvas = $('game');
-    ctx = canvas.getContext('2d');
-    ui = {
-      cashPill: $('cash-pill'),
-      cashVal: $('cash-val'),
-      rateVal: $('rate-val'),
-      rebirthBadge: $('rebirth-badge'),
-      rebirthMult: $('rebirth-mult'),
-      lockBadge: $('lock-badge'),
-      lockTimer: $('lock-timer'),
-      shareBtn: $('share-btn'),
-      lbBtn: $('lb-btn'),
-      muteBtn: $('mute-btn'),
-      alertBanner: $('alert-banner'),
-      alertText: $('alert-text'),
-      carryBanner: $('carry-banner'),
-      carryText: $('carry-text'),
-      heistShareToast: $('heist-share-toast'),
-      heistShareText: $('heist-share-text'),
-      upgSlap: $('upg-slap'),
-      slapLv: $('slap-lv'),
-      slapCost: $('slap-cost'),
-      upgSpeed: $('upg-speed'),
-      speedLv: $('speed-lv'),
-      speedCost: $('speed-cost'),
-      upgRebirth: $('upg-rebirth'),
-      rebirthTitle: $('rebirth-title'),
-      rebirthSub: $('rebirth-sub'),
-      rebirthCost: $('rebirth-cost'),
-      rebirthFill: $('rebirth-fill'),
-      slapBtn: $('slap-btn'),
-      lbModal: $('lb-modal'),
-      lbClose: $('lb-close'),
-      lbList: $('lb-list'),
-      lbShareBtn: $('lb-share-btn'),
-      statBestRate: $('stat-best-rate'),
-      statSlaps: $('stat-slaps'),
-      statHeists: $('stat-heists'),
-      statRebirth: $('stat-rebirth'),
-      shareModal: $('share-modal'),
-      shareClose: $('share-close'),
-      sharePreview: $('share-preview'),
-      editBanner: $('edit-banner'),
-    };
-  }
+  // ===== VERIFICATION HOOK: window.__ss3d =====
+  window.__ss3d = {
+    getState() {
+      return {
+        phase: S.phase,
+        mode: S.mode,
+        postEnabled: G.postEnabled,
+        webglOk: G.webglOk,
+        cash: Math.floor(S.cash),
+        rate: S.cashRate,
+        slaps: S.slaps,
+        combo: S.combo,
+        heists: S.heists,
+        guardsKo: S.guardsKo,
+        carrying: S.player.carryPet ? S.player.carryPet.name : null,
+        petCount: S.homePedestals.filter((p) => !!p.pet).length,
+        vaultLocked: S.vaultLockTimer > 0,
+        upgrades: { ...S.upgrades },
+        microGoal: getCurrentGoal().text,
+        fps: Math.round(S.fps),
+        drawCalls: G.renderer ? G.renderer.info.render.calls : 0,
+        viewport: { w: G.viewW, h: G.viewH },
+      };
+    },
+    startPlay,
+    demoSlap() {
+      startPlay();
+      S.upgrades.slap = Math.max(S.upgrades.slap, 4);
+      updateGloveScale();
+      // Position player & two guards right in the sunlit plaza for dramatic mid-game slap shot!
+      S.player.x = -1.2;
+      S.player.z = 2.6;
+      S.player.rotY = 2.75;
+      S.player.stunTimer = 0;
+      const g0 = S.guards[0];
+      const g1 = S.guards[1];
+      if (g0) {
+        g0.state = 'chase';
+        g0.hp = 1;
+        g0.x = -0.3;
+        g0.z = 0.2;
+        g0.y = 0;
+        g0.mesh.position.set(g0.x, 0, g0.z);
+        g0.mesh.userData.tumblePivot.rotation.set(0, 0, 0);
+      }
+      if (g1) {
+        g1.state = 'chase';
+        g1.hp = 1;
+        g1.x = 1.2;
+        g1.z = 0.8;
+        g1.y = 0;
+        g1.mesh.position.set(g1.x, 0, g1.z);
+        g1.mesh.userData.tumblePivot.rotation.set(0, 0, 0);
+      }
+      S.hitStop = 0;
+      performSlap(true);
+      S.hitStop = 0; // Advance 4 frames so shockwave blooms & guards tumble in mid-air center-frame!
+      for (let i = 0; i < 4; i++) step(0.016);
+      render3D();
+      renderFX();
+      updateHUD(true);
+      return this.getState();
+    },
+    demoCarryMythic() {
+      startPlay();
+      // Stock Home Vault with glowing Mythic pets + activate Vault Lock + spawn Raid Chest + carry Rainbow Unicorn!
+      placePetOnPedestal(S.homePedestals[0], makePetData('shark', 'gold'));
+      placePetOnPedestal(S.homePedestals[1], makePetData('galaxy_cat', 'normal'));
+      placePetOnPedestal(S.homePedestals[2], makePetData('dragon_egg', 'gold'));
+      recomputeIncome();
+      S.cash = Math.max(S.cash, 4850);
+      S.vaultLockTimer = 16;
+      S.chestActive = true;
+      if (G.chestGroup) G.chestGroup.visible = true;
 
-  // ===== ASTROCADE ENTRYPOINT: run(mode) =====
+      S.player.x = 0.5;
+      S.player.z = 4.2;
+      S.player.rotY = 0.15;
+      attachCarryPet(makePetData('unicorn', 'rainbow'));
+
+      // Place an enraged Elite Guard chasing closely behind!
+      S.popups.length = 0;
+      const eg = S.guards.find((g) => g.isElite) || S.guards[0];
+      if (eg) {
+        eg.state = 'chase';
+        eg.enrageTimer = 12;
+        eg.hp = 2;
+        eg.x = -1.8;
+        eg.z = -1.6;
+        eg.y = 0;
+        eg.mesh.userData.tumblePivot.rotation.set(0, 0, 0);
+        eg.mesh.userData.alertGroup.visible = true;
+        eg.mesh.position.set(eg.x, 0, eg.z);
+      }
+      spawnCoinBurst(0, 1.8, 13.6, 8, 0, false);
+      spawnPopup(0.5, 3.6, 4.2, 'RAINBOW UNICORN ×5!', '#ec4899', 1.3);
+      for (let i = 0; i < 5; i++) step(0.016);
+      render3D();
+      renderFX();
+      updateHUD(true);
+      return this.getState();
+    },
+  };
+
+  // ===== ASTROCADE PLATFORM ENTRYPOINT: window.run(mode) =====
   async function run(mode) {
-    currentMode = mode === 'edit' ? 'edit' : 'play';
-    window.mode = currentMode;
+    S.mode = mode === 'edit' ? 'edit' : 'play';
+    window.mode = S.mode;
     const cfg = getCfg();
-
     const L = getLib();
+
     if (L && typeof L.showGameParameters === 'function') {
       L.showGameParameters({
         name: 'SLAP & STEAL: LUCKY GODS',
@@ -4940,9 +4739,7 @@
             min: 0.5,
             max: 2.5,
             step: 0.25,
-            onChange: (val) => {
-              cfg.slapPower = Number(val) || 1;
-            },
+            onChange: (val) => { cfg.slapPower = Number(val) || 1; },
           },
           'Income Multiplier': {
             key: 'incomeMultiplier',
@@ -4952,7 +4749,7 @@
             step: 0.5,
             onChange: (val) => {
               cfg.incomeMultiplier = Number(val) || 1;
-              recomputeCashPerSec();
+              recomputeIncome();
               updateHUD(true);
             },
           },
@@ -4962,9 +4759,7 @@
             min: 6,
             max: 24,
             step: 2,
-            onChange: (val) => {
-              cfg.doorOpenSeconds = Number(val) || 14;
-            },
+            onChange: (val) => { cfg.doorOpenSeconds = Number(val) || 14; },
           },
           'Rival Aggression': {
             key: 'rivalAggression',
@@ -4974,9 +4769,7 @@
               { label: 'Normal', value: 'normal' },
               { label: 'Chaos', value: 'chaos' },
             ],
-            onChange: (val) => {
-              cfg.rivalAggression = String(val || 'normal');
-            },
+            onChange: (val) => { cfg.rivalAggression = String(val || 'normal'); },
           },
         },
       });
@@ -4984,46 +4777,41 @@
 
     if (!booted) {
       booted = true;
-      preloadAssets();
+      AudioEngine.initAssets();
       cacheUI();
-      fitStage();
-      window.addEventListener('resize', fitStage);
-
-      G.bases = createBases();
-      G.rivals = createRivals(G.bases);
-      seedInitialConveyor();
+      init3D();
       bindInputs();
+      updateSoundUI();
 
-      if (currentMode !== 'edit') {
+      if (S.mode !== 'edit') {
         await loadCloudState();
       } else {
-        recomputeCashPerSec();
-        updateHUD(true);
+        recomputeIncome();
       }
-
-      lastFrameMs = performance.now();
-      rafId = requestAnimationFrame(frame);
+      updateHUD(true);
+      lastMs = performance.now();
+      requestAnimationFrame(loop);
     }
 
-    if (ui.editBanner) {
-      ui.editBanner.classList.toggle('hidden', currentMode !== 'edit');
+    if (UI.editBanner) {
+      UI.editBanner.classList.toggle('hidden', S.mode !== 'edit');
     }
   }
 
   window.run = run;
 
-  // Standalone browser preview auto-boot if Astrocade host is absent
-  function autoBootIfStandalone() {
+  // Standalone browser preview auto-boot if host harness is absent
+  function autoBoot() {
     setTimeout(() => {
       if (!booted && !getLib()) {
         run('play');
       }
-    }, 50);
+    }, 45);
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', autoBootIfStandalone);
+    document.addEventListener('DOMContentLoaded', autoBoot);
   } else {
-    autoBootIfStandalone();
+    autoBoot();
   }
 })();
