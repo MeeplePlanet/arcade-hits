@@ -4,151 +4,261 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>SWARM KING.io</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles.css" />
   
   <script src="platform-bridge.js"></script>
 </head>
 <body>
   <div id="app">
-    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
 
     <div id="hudLayer" class="hud-layer">
       <div class="hud-top">
-        <div class="hud-left">
-          <div class="pill hero-pill" id="armyPill">
-            <div class="hero-top-row">
-              <span class="era-badge" id="eraBadge">🪓 CAVEMAN</span>
-              <span class="era-next" id="eraNext">NEXT: 14</span>
-            </div>
-            <div class="army-row">
+        <!-- Top-Left: Bold Army Count + Evolution Tier Badge + Floating $CASH -->
+        <div class="hud-top-left">
+          <div class="army-card" id="armyCard">
+            <div class="army-count-row">
               <span class="army-val" id="armyVal">6</span>
-              <span class="army-lbl">WARRIORS</span>
+              <div class="tier-meta">
+                <span class="tier-badge" id="tierBadge">
+                  <svg class="tier-laurel" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
+                    <path d="M10 3l2.1 4.4 4.8.6-3.5 3.3.9 4.7-4.3-2.3-4.3 2.3.9-4.7-3.5-3.3 4.8-.6L10 3z" fill="currentColor" />
+                  </svg>
+                  <span id="tierName">BRONZE RECRUIT</span>
+                </span>
+                <span class="tier-next" id="tierNext">NEXT 12</span>
+              </div>
             </div>
-            <div class="era-bar-track">
-              <div class="era-bar-fill" id="eraBarFill"></div>
+            <div class="tier-bar-track">
+              <div class="tier-bar-fill" id="tierBarFill"></div>
             </div>
           </div>
 
-          <div class="pill gold-pill" id="goldPill">
-            <span class="gold-icon">🪙</span>
-            <span class="gold-val" id="goldVal">0</span>
-            <span class="streak-tag hidden" id="streakTag">2x</span>
+          <div class="cash-float" id="cashFloat" aria-label="Treasury">
+            <svg class="coin-svg" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
+              <defs>
+                <linearGradient id="olympCoin" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fff4c4" />
+                  <stop offset="50%" stop-color="#e5a934" />
+                  <stop offset="100%" stop-color="#a86d16" />
+                </linearGradient>
+              </defs>
+              <circle cx="14" cy="15" r="11" fill="#7c5218" opacity="0.28" />
+              <circle cx="14" cy="13.8" r="11" fill="url(#olympCoin)" stroke="#fffdf7" stroke-width="1.6" />
+              <circle cx="14" cy="13.8" r="7.4" fill="none" stroke="#9a6412" stroke-width="1.2" opacity="0.55" />
+              <path d="M14 9.2v9.2M16.2 11.1c0-.9-.9-1.5-2.2-1.5s-2.2.6-2.2 1.5c0 1 .9 1.4 2.2 1.7 1.3.3 2.2.7 2.2 1.8 0 1-.9 1.6-2.2 1.6s-2.2-.6-2.2-1.6" fill="none" stroke="#613b08" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span class="cash-val" id="cashVal">$0</span>
+            <span class="revenge-pill hidden" id="revengeHudPill">2× REVENGE</span>
           </div>
         </div>
 
-        <div class="hud-right">
-          <div class="lb-card">
-            <div class="lb-head">
-              <span class="lb-title">TOP ARMIES</span>
-              <button class="mute-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+        <!-- Top-Center: Clean Round Countdown / Wave Progress + Single Minimal Micro-Goal Chip -->
+        <div class="hud-top-center">
+          <div class="wave-pill" id="wavePill">
+            <span class="wave-timer" id="waveTimer">02:00</span>
+            <span class="wave-sep"></span>
+            <span class="wave-lbl" id="waveLbl">WAVE 1</span>
+            <div class="wave-track">
+              <div class="wave-fill" id="waveFill"></div>
             </div>
-            <div class="lb-rows" id="liveLbRows"></div>
           </div>
-          <div class="crushes-pill hidden" id="crushesPill">💥 <span id="crushesVal">0</span> CRUSHED</div>
+
+          <div class="goal-chip" id="goalChip">
+            <span class="goal-dot"></span>
+            <span class="goal-text" id="goalText">Reach 20 Units → +$180</span>
+            <div class="goal-track">
+              <div class="goal-fill" id="goalFill"></div>
+            </div>
+          </div>
+
+          <div class="combo-chip hidden" id="comboChip">
+            <span class="combo-text" id="comboText">×2 SWARM RAMPAGE</span>
+            <div class="combo-track">
+              <div class="combo-fill" id="comboFill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Compact Frosted Ivory Top-4 Squads + Circular Trophy & Sound Buttons -->
+        <div class="hud-top-right">
+          <div class="icon-btn-row">
+            <button class="ivory-icon-btn" id="trophyBtn" type="button" aria-label="Leaderboard">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="#c98e2b" />
+                <path d="M7 6H4.6A1.6 1.6 0 0 0 3 7.6c0 2.1 1.6 3.9 4 4.2M17 6h2.4A1.6 1.6 0 0 1 21 7.6c0 2.1-1.6 3.9-4 4.2" fill="none" stroke="#8a5a14" stroke-width="2" stroke-linecap="round" />
+                <path d="M12 14v4M8.5 20h7" fill="none" stroke="#8a5a14" stroke-width="2.1" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button class="ivory-icon-btn" id="soundBtn" type="button" aria-label="Toggle Sound">
+              <svg id="soundOnSvg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M4 9.5h4.2L13.5 5v14l-5.3-4.5H4z" fill="#2c241b" />
+                <path d="M16.8 8.6a4.8 4.8 0 0 1 0 6.8M19.3 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="#2c241b" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <svg id="soundOffSvg" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M4 9.5h4.2L13.5 5v14l-5.3-4.5H4z" fill="#8b7d6b" />
+                <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="#b93822" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="lb-mini" id="lbMini">
+            <div class="lb-mini-rows" id="liveLbRows"></div>
+          </div>
         </div>
       </div>
 
-      <div class="banner-stack" id="bannerStack"></div>
+      <!-- Transient Editorial Toast -->
+      <div class="toast-slot" id="toastSlot"></div>
 
-      <div class="steer-hint" id="steerHint">
-        <span class="hint-dot"></span>
-        <span>DRAG TO LEAD · SCOOP RECRUITS &amp; CRUSH RIVALS!</span>
-      </div>
-
-      <div class="hud-bottom">
-        <div class="bottom-left">
-          <div class="status-strip" id="statusStrip"></div>
-          <div class="minimap-wrap">
-            <canvas id="minimapCanvas" width="116" height="116"></canvas>
-            <div class="minimap-lbl">ARENA</div>
-          </div>
-        </div>
-
-        <button class="berserk-btn ready" id="berserkBtn" type="button" aria-label="Berserk Magnet">
-          <svg class="berserk-ring" viewBox="0 0 132 132" width="132" height="132" aria-hidden="true">
-            <circle class="berserk-ring-bg" cx="66" cy="66" r="59"></circle>
-            <circle class="berserk-ring-fg" id="berserkRingFg" cx="66" cy="66" r="59"></circle>
+      <!-- Minimal Airy Entry Hint (vanishes immediately on first drag/key) -->
+      <div class="entry-hint" id="entryHint">
+        <div class="entry-crest">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M3.5 17.5h17l-1.5-9.5-4.5 3.8L12 5.5l-2.5 6.3L5 8l-1.5 9.5z" fill="#b8842c" />
           </svg>
-          <div class="berserk-inner">
-            <span class="berserk-ico" id="berserkIco">🧲⚡</span>
-            <span class="berserk-lbl" id="berserkLbl">BERSERK</span>
-            <span class="berserk-sub" id="berserkSub">MAGNET</span>
+          <span>SWARM KING.io</span>
+        </div>
+        <div class="entry-sub">DRAG OR WASD · RECRUIT, EVOLVE &amp; ABSORB RIVALS</div>
+      </div>
+
+      <!-- Bottom-Right: Tactile Bronze-Gold BERSERK MAGNET Button w/ SVG Cooldown Ring -->
+      <div class="hud-bottom">
+        <div class="hud-bottom-spacer"></div>
+        <button class="magnet-btn ready" id="magnetBtn" type="button" aria-label="Berserk Magnet">
+          <svg class="magnet-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="magnet-ring-bg" cx="50" cy="50" r="44"></circle>
+            <circle class="magnet-ring-fg" id="magnetRingFg" cx="50" cy="50" r="44"></circle>
+          </svg>
+          <div class="magnet-inner">
+            <svg class="magnet-ico" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M6 4v7.2a6 6 0 0 0 12 0V4h-3.6v7.2a2.4 2.4 0 0 1-4.8 0V4H6z" fill="currentColor" />
+              <rect x="6" y="4" width="3.6" height="3" fill="#fffdf7" opacity="0.88" />
+              <rect x="14.4" y="4" width="3.6" height="3" fill="#fffdf7" opacity="0.88" />
+            </svg>
+            <span class="magnet-lbl" id="magnetLbl">MAGNET</span>
+            <span class="magnet-sub" id="magnetSub">READY</span>
           </div>
         </button>
       </div>
     </div>
 
+    <!-- Global Leaderboard Modal -->
+    <div id="lbModal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="ivory-modal lb-modal-card">
+        <div class="modal-head">
+          <div class="modal-title-wrap">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="#c98e2b" />
+              <path d="M12 14v4M8.5 20h7" fill="none" stroke="#8a5a14" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+            <span>OLYMPIC CHAMPIONS</span>
+          </div>
+          <button class="modal-close-btn" id="closeLbBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="global-lb-list" id="modalLbList"></div>
+      </div>
+    </div>
+
+    <!-- Result Overlay: Near-Miss + 2x Revenge Nemesis + 3 Cloud Upgrades + Share Card -->
     <div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="result-card">
+      <div class="ivory-modal result-card">
         <div class="res-header">
-          <div class="res-crown-pill" id="resEraPill">👑 KNIGHT</div>
-          <h1 class="res-title" id="resTitle">SWARM FALLEN!</h1>
-          <div class="res-cause" id="resCause">Overwhelmed by Crimson</div>
+          <div class="res-tier-pill" id="resTierPill">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path d="M3 15h14l-1.2-7.5-3.6 3L10 5l-2.2 5.5-3.6-3L3 15z" fill="currentColor" />
+            </svg>
+            <span id="resTierText">SOLAR PALADIN</span>
+          </div>
+          <h1 class="res-title" id="resTitle">LEGION FALLEN</h1>
+          <div class="res-cause" id="resCause">Overwhelmed by Sparta</div>
+        </div>
+
+        <div class="near-miss-strip hidden" id="nearMissStrip"></div>
+
+        <div class="revenge-banner hidden" id="revengeBanner">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path d="M10 2l2.4 5 5.6.7-4 3.8 1 5.5-5-2.7-5 2.7 1-5.5-4-3.8 5.6-.7L10 2z" fill="currentColor" />
+          </svg>
+          <span id="revengeText">2× REVENGE BOUNTY ON SPARTA NEXT RUN</span>
         </div>
 
         <div class="res-stats">
-          <div class="stat-box gold">
+          <div class="stat-box">
             <div class="stat-lbl">PEAK ARMY</div>
-            <div class="stat-val" id="resPeakArmy">0</div>
+            <div class="stat-val accent-gold" id="resPeakArmy">0</div>
           </div>
-          <div class="stat-box red">
-            <div class="stat-lbl">CRUSHED</div>
-            <div class="stat-val" id="resCrushes">0</div>
+          <div class="stat-box">
+            <div class="stat-lbl">ABSORBED</div>
+            <div class="stat-val accent-coral" id="resWipes">0</div>
           </div>
-          <div class="stat-box amber">
-            <div class="stat-lbl">GOLD EARNED</div>
-            <div class="stat-val" id="resGold">+$0</div>
+          <div class="stat-box">
+            <div class="stat-lbl">EARNED</div>
+            <div class="stat-val accent-bronze" id="resGold">+$0</div>
           </div>
-          <div class="stat-box cyan">
+          <div class="stat-box">
             <div class="stat-lbl">SCORE</div>
-            <div class="stat-val" id="resScore">0</div>
+            <div class="stat-val accent-aegean" id="resScore">0</div>
           </div>
         </div>
 
-        <div class="global-rank-strip">
-          <span class="gr-left" id="resBestScore">🏆 BEST: 0</span>
-          <span class="gr-right" id="resBankGold">🪙 BANK: $0</span>
+        <div class="bank-strip">
+          <span id="resBestScore">BEST: 0 PTS</span>
+          <span id="resBankGold">TREASURY: $0</span>
         </div>
 
         <div class="upgrade-section">
           <div class="sec-head">
-            <span>PERMANENT SWARM UPGRADES</span>
-            <span class="sec-hint">SAVES TO CLOUD</span>
+            <span>LEGION UPGRADES</span>
+            <span class="sec-hint">CLOUD SAVED</span>
           </div>
           <div class="upgrade-grid" id="upgradeGrid"></div>
         </div>
 
-        <div class="global-lb-section">
-          <div class="sec-head">
-            <span>GLOBAL TOP 5</span>
-            <span class="sec-hint">ALL-TIME</span>
-          </div>
-          <div class="global-lb-list" id="globalLbList"></div>
-        </div>
-
         <div class="res-actions">
-          <button class="btn-play-again" id="playAgainBtn" type="button">
-            <span>⚡ PLAY AGAIN</span>
+          <button class="btn-primary" id="playAgainBtn" type="button">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+              <path d="M5 3.8v12.4L16 10 5 3.8z" fill="currentColor" />
+            </svg>
+            <span id="playAgainLbl">MARCH AGAIN</span>
           </button>
-          <button class="btn-share" id="shareBtn" type="button">
-            <span>📸 SWARM GOD CARD</span>
+          <button class="btn-secondary" id="shareBtn" type="button">
+            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+              <rect x="3" y="5" width="14" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <circle cx="10" cy="10.5" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <path d="M7.5 5l1-1.8h3l1 1.8" fill="none" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+            <span>SHARE CARD</span>
           </button>
         </div>
         <div class="share-status" id="shareStatus"></div>
       </div>
     </div>
 
+    <!-- Share Card Preview Modal -->
     <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="share-modal">
-        <div class="share-modal-head">
-          <span>SWARM GOD CARD (720×1080)</span>
-          <button class="close-share-btn" id="closeShareBtn" type="button">✕</button>
+      <div class="ivory-modal share-modal">
+        <div class="modal-head">
+          <span>OLYMPIC LEGION CARD</span>
+          <button class="modal-close-btn" id="closeShareBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
         <img id="sharePreviewImg" alt="Swarm King Share Card" />
-        <button class="btn-play-again compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
+        <button class="btn-primary compact" id="closeShareDoneBtn" type="button">BACK TO RESULTS</button>
       </div>
     </div>
   </div>
+
+  <script src="three-lite.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

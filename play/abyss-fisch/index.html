@@ -10,55 +10,70 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
 
     <div id="hudLayer" class="hud-layer">
       <div class="hud-top">
         <div class="hud-left">
           <div class="cash-row">
-            <div class="glass-pill cash-pill" id="cashPill">
-              <span class="cash-ico">🪙</span>
+            <div class="sf-pill cash-pill" id="cashPill">
+              <span class="ico-wrap brass" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9.5" fill="#e5b85c" stroke="#8f6a20" stroke-width="1.8"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff7df" stroke-width="1.2" opacity="0.85"/><path d="M12 7.5v9M14.5 9.6c0-1-1.1-1.6-2.5-1.6s-2.4.6-2.4 1.6 1 1.4 2.4 1.7 2.5.7 2.5 1.8-1.1 1.7-2.5 1.7-2.5-.6-2.5-1.7" fill="none" stroke="#6b4b0e" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </span>
               <span class="cash-val" id="cashVal">$0</span>
             </div>
-            <div class="streak-badge hidden" id="streakBadge">🔥 2x +30% LUCK!</div>
+            <div class="streak-badge hidden" id="streakBadge">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12.5 2.5c.4 3.4-2.1 5.2-2.1 7.6 0 1.4 1 2.4 2.3 2.4 1.7 0 2.6-1.5 2.4-3.7 2.4 1.8 3.9 4.5 3.9 7.2 0 3.7-3 6.5-7 6.5s-7-2.8-7-6.5c0-3.7 2.4-7.1 7.5-13.5z" fill="currentColor"/></svg>
+              <span id="streakText">2x +30%</span>
+            </div>
           </div>
           <div class="gear-row">
-            <div class="mini-pill rod-pill" id="rodPill">🎣 Bamboo Rod</div>
-            <div class="mini-pill bait-pill hidden" id="baitPill">🪱 Glow Worm ×0</div>
+            <div class="sf-chip rod-chip" id="rodPill">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 20L17 4c2 0 3 1.5 3 3.5V16a3 3 0 0 1-6 0v-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="15.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+              <span id="rodNameText">Bamboo Rod</span>
+            </div>
+            <div class="sf-chip bait-chip hidden" id="baitPill">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M14 4v9a4 4 0 1 1-8 0v-1l2.2 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="4" r="1.5" fill="currentColor"/></svg>
+              <span id="baitNameText">Glow Worm x0</span>
+            </div>
           </div>
-          <div class="mini-pill record-pill" id="recordPill">🏆 BEST CATCH: $0</div>
+        </div>
+
+        <div class="hud-center">
+          <div class="sea-badge" id="waterTag">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="12,5 14.3,11.6 12,13.2 9.7,11.6" fill="#c59b43"/><polygon points="12,19 9.7,12.4 12,10.8 14.3,12.4" fill="currentColor" opacity="0.55"/></svg>
+            <span id="waterTagText">SUNNY REEF</span>
+          </div>
+          <div class="quest-pill" id="questBar">
+            <div class="quest-fill" id="questFill"></div>
+            <span class="quest-text" id="questText">Gold Cast -> +$90 + 2x Worms</span>
+            <span class="quest-prog" id="questProg">0/1</span>
+          </div>
+          <div class="surge-pill hidden" id="surgeBanner">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13z" fill="currentColor"/></svg>
+            <span id="surgeText">ABYSSAL SURGE 2x LUCK</span>
+            <span class="surge-timer" id="surgeTimer">18s</span>
+          </div>
+          <div class="mythic-pill hidden" id="mythicAlertBanner">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3L2 20h20L12 3zm0 5.5v5.5m0 2.5v1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>COLOSSAL MYTHIC SHADOW APPROACHING</span>
+          </div>
         </div>
 
         <div class="hud-right">
-          <button class="icon-btn" id="bestiaryBtn" type="button" aria-label="Bestiary">
-            <span>📖</span>
+          <button class="sf-icon-btn" id="bestiaryBtn" type="button" aria-label="Bestiary">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12v17H7a2.5 2.5 0 0 0-2.5 2.5V5.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.5 7.5h7M8.5 11h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span class="icon-badge" id="bestiaryCount">0/24</span>
           </button>
-          <button class="icon-btn" id="leaderboardBtn" type="button" aria-label="Leaderboard">
-            <span>🏆</span>
+          <button class="sf-icon-btn" id="leaderboardBtn" type="button" aria-label="Leaderboard">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a2 2 0 0 0 0 4h3M16 6h3a2 2 0 0 1 0 4h-3M12 13v4M9 20h6M10 17h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">
-            <span id="muteIcon">🔊</span>
+          <button class="sf-icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">
+            <span id="muteIcon">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
           </button>
-        </div>
-      </div>
-
-      <div class="status-banner-wrap">
-        <div class="water-tag" id="waterTag">🏝️ SUNNY REEF</div>
-        <div class="quest-bar" id="questBar">
-          <div class="quest-fill" id="questFill"></div>
-          <span class="quest-text" id="questText">🎯 LAND 1 GOLD-ZONE CAST → 🎁 +$90 + 2× GLOW WORMS!</span>
-          <span class="quest-prog" id="questProg">0/1</span>
-        </div>
-        <div class="server-ticker hidden" id="serverTicker">
-          <span class="ticker-text" id="tickerText"></span>
-        </div>
-        <div class="surge-banner hidden" id="surgeBanner">
-          <span class="surge-text" id="surgeText">⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!</span>
-          <span class="surge-timer" id="surgeTimer">18s</span>
-        </div>
-        <div class="mythic-alert-banner hidden" id="mythicAlertBanner">
-          ⚠️ COLOSSAL MYTHIC SHADOW APPROACHING!!
         </div>
       </div>
 
@@ -67,19 +82,23 @@
       <div class="hud-bottom" id="hudBottom">
         <div class="water-dock" id="waterDock"></div>
         <div class="shop-dock">
-          <button class="dock-btn rod-dock-btn" id="openRodsBtn" type="button">
-            <span class="dock-ico">🎣</span>
+          <button class="dock-btn" id="openRodsBtn" type="button">
+            <span class="dock-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20L17 4c2 0 3 1.5 3 3.5V16a3 3 0 0 1-6 0v-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="15.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
             <span class="dock-meta">
               <span class="dock-title">RODS</span>
-              <span class="dock-sub" id="rodDockSub">Next: $180</span>
+              <span class="dock-sub" id="rodDockSub">Next $180</span>
             </span>
             <span class="notify-dot hidden" id="rodNotifyDot"></span>
           </button>
-          <button class="dock-btn bait-dock-btn" id="openBaitsBtn" type="button">
-            <span class="dock-ico">🪱</span>
+          <button class="dock-btn" id="openBaitsBtn" type="button">
+            <span class="dock-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 4v9.2a4.2 4.2 0 1 1-8.4 0v-1.2l2.6 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="4" r="1.6" fill="currentColor"/></svg>
+            </span>
             <span class="dock-meta">
-              <span class="dock-title">BAIT SHOP</span>
-              <span class="dock-sub" id="baitDockSub">Boost Luck</span>
+              <span class="dock-title">BAIT</span>
+              <span class="dock-sub" id="baitDockSub">From $60</span>
             </span>
             <span class="notify-dot hidden" id="baitNotifyDot"></span>
           </button>
@@ -88,17 +107,17 @@
     </div>
 
     <div id="catchOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="catch-card" id="catchCard">
+      <div class="sf-modal catch-card" id="catchCard">
         <div class="catch-badges">
           <span class="rarity-pill" id="catchRarityPill">COMMON</span>
-          <span class="mutation-pill hidden" id="catchMutationPill">✨ SHINY ×2</span>
-          <span class="discovery-pill hidden" id="catchDiscoveryPill">NEW!</span>
+          <span class="mutation-pill hidden" id="catchMutationPill">SHINY x2</span>
+          <span class="discovery-pill hidden" id="catchDiscoveryPill">NEW SPECIES</span>
         </div>
         <div class="catch-art-wrap" id="catchArtWrap">
-          <canvas id="catchFishCanvas" width="320" height="200"></canvas>
+          <canvas id="catchFishCanvas" width="320" height="186"></canvas>
         </div>
         <h2 class="catch-name" id="catchName">Sun Perch</h2>
-        <div class="catch-sub" id="catchSub">Sunny Reef · 3.4 kg</div>
+        <div class="catch-sub" id="catchSub">Sunny Reef · Bamboo Rod</div>
         <div class="catch-stats">
           <div class="catch-stat">
             <span class="cs-lbl">WEIGHT</span>
@@ -109,50 +128,56 @@
             <span class="cs-val" id="catchValue">+$42</span>
           </div>
         </div>
-        <div class="catch-record-banner hidden" id="catchRecordBanner">🏆 NEW BIGGEST CATCH RECORD!</div>
-        <div class="catch-chest-banner hidden" id="catchChestBanner">🧰 BONUS SUNKEN TREASURE CHEST FOUND!</div>
+        <div class="catch-banner record hidden" id="catchRecordBanner">NEW BIGGEST CATCH RECORD</div>
+        <div class="catch-banner chest hidden" id="catchChestBanner">BONUS SUNKEN TREASURE CHEST HOOKED</div>
         <div class="catch-actions">
-          <button class="btn-primary" id="castAgainBtn" type="button">🎣 CAST AGAIN</button>
-          <button class="btn-share" id="catchShareBtn" type="button">📸 SHARE</button>
+          <button class="btn-primary" id="castAgainBtn" type="button">CAST AGAIN</button>
+          <button class="btn-secondary" id="catchShareBtn" type="button">TROPHY CARD</button>
         </div>
         <div class="share-status" id="catchShareStatus"></div>
       </div>
     </div>
 
     <div id="rodsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
+      <div class="sf-modal sheet-card">
         <div class="modal-head">
           <div>
-            <div class="modal-title">🎣 FISHING RODS</div>
-            <div class="modal-sub" id="rodsCashSub">Cash: $0</div>
+            <div class="modal-title">FISHING RODS</div>
+            <div class="modal-sub" id="rodsCashSub">Treasury: $0</div>
           </div>
-          <button class="close-btn" id="closeRodsBtn" type="button" aria-label="Close">✕</button>
+          <button class="close-btn" id="closeRodsBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <div class="modal-list" id="rodsList"></div>
       </div>
     </div>
 
     <div id="baitsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
+      <div class="sf-modal sheet-card">
         <div class="modal-head">
           <div>
-            <div class="modal-title">🪱 TACTICAL BAITS</div>
-            <div class="modal-sub" id="baitsCashSub">Cash: $0 · 5 casts per pack</div>
+            <div class="modal-title">TACTICAL BAIT</div>
+            <div class="modal-sub" id="baitsCashSub">Treasury: $0 · 5 casts per pack</div>
           </div>
-          <button class="close-btn" id="closeBaitsBtn" type="button" aria-label="Close">✕</button>
+          <button class="close-btn" id="closeBaitsBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <div class="modal-list" id="baitsList"></div>
       </div>
     </div>
 
     <div id="bestiaryOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card tall">
+      <div class="sf-modal sheet-card tall">
         <div class="modal-head">
           <div>
-            <div class="modal-title">📖 ABYSSAL BESTIARY</div>
+            <div class="modal-title">MARITIME BESTIARY</div>
             <div class="modal-sub" id="bestiarySub">Discovered 0 / 24 Species</div>
           </div>
-          <button class="close-btn" id="closeBestiaryBtn" type="button" aria-label="Close">✕</button>
+          <button class="close-btn" id="closeBestiaryBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <div class="milestone-bar" id="milestoneBar"></div>
         <div class="bestiary-grid" id="bestiaryGrid"></div>
@@ -160,71 +185,72 @@
     </div>
 
     <div id="leaderboardOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
+      <div class="sf-modal sheet-card">
         <div class="modal-head">
           <div>
-            <div class="modal-title">🏆 BIGGEST CATCHES</div>
+            <div class="modal-title">BIGGEST CATCHES</div>
             <div class="modal-sub" id="lbSub">Global Top 5 · Your Best: $0</div>
           </div>
-          <button class="close-btn" id="closeLeaderboardBtn" type="button" aria-label="Close">✕</button>
+          <button class="close-btn" id="closeLeaderboardBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <div class="lb-list" id="lbList"></div>
         <div class="lb-footer">
-          <button class="btn-share full" id="lbShareBtn" type="button">📸 SHARE MY TROPHY CARD</button>
+          <button class="btn-secondary full" id="lbShareBtn" type="button">VIEW MY TROPHY CARD</button>
           <div class="share-status" id="lbShareStatus"></div>
         </div>
       </div>
     </div>
 
     <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="share-modal">
+      <div class="sf-modal share-modal">
         <div class="modal-head">
-          <div class="modal-title">📸 TROPHY CARD</div>
-          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">✕</button>
+          <div class="modal-title">CAPTAIN'S TROPHY CARD</div>
+          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <img id="sharePreviewImg" alt="Abyss Fisch Trophy Card" />
-        <button class="btn-primary" id="closeShareDoneBtn" type="button">BACK TO FISHING</button>
+        <button class="btn-primary full" id="closeShareDoneBtn" type="button">RETURN TO SEA</button>
       </div>
     </div>
 
     <div id="nearMissOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="nearmiss-card" id="nearMissCard">
-        <div class="nearmiss-tag">⚠️ LINE SNAPPED! 💔</div>
+      <div class="sf-modal nearmiss-card" id="nearMissCard">
+        <div class="nearmiss-tag">LINE SNAPPED</div>
         <div class="nearmiss-art-wrap">
-          <canvas id="nearMissCanvas" width="320" height="150"></canvas>
+          <canvas id="nearMissCanvas" width="320" height="148"></canvas>
         </div>
         <h2 class="nearmiss-title" id="nearMissTitle">SO CLOSE! PEAK 75% — MYTHIC MEGALODON ($1,200+) BROKE FREE!</h2>
         <div class="nearmiss-meter">
           <div class="nearmiss-meter-fill" id="nearMissMeterFill"></div>
           <span class="nearmiss-meter-lbl" id="nearMissMeterLbl">PEAK PROGRESS: 75%</span>
         </div>
-        <button class="btn-upgrade-cta" id="nearMissUpgradeBtn" type="button">
-          ⬆️ UPGRADE TO CARBON CASTER ($180) TO LAND IT!
-        </button>
-        <button class="btn-secondary" id="nearMissRetryBtn" type="button">
-          🎣 ONE MORE CAST
-        </button>
+        <button class="btn-upgrade-cta" id="nearMissUpgradeBtn" type="button">UPGRADE TO CARBON CASTER ($180)</button>
+        <button class="btn-secondary full" id="nearMissRetryBtn" type="button">ONE MORE CAST</button>
       </div>
     </div>
 
     <div id="chestOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="chest-card" id="chestCard">
-        <div class="chest-badge" id="chestBadge">🧰 SUNKEN TREASURE CHEST</div>
+      <div class="sf-modal chest-card" id="chestCard">
+        <div class="chest-badge" id="chestBadge">SUNKEN TREASURE CHEST</div>
         <h2 class="chest-title" id="chestTitle">ROLLING ABYSSAL LOOT...</h2>
         <div class="roulette-viewport">
-          <div class="roulette-pointer">▼</div>
+          <div class="roulette-pointer"></div>
           <div class="roulette-track" id="rouletteTrack"></div>
           <div class="roulette-vignette"></div>
         </div>
         <div class="chest-reward-box hidden" id="chestRewardBox">
-          <div class="chest-reward-ico" id="chestRewardIco">💰</div>
-          <div class="chest-reward-name" id="chestRewardName">+$220 CASH!</div>
-          <div class="chest-reward-sub" id="chestRewardSub">Added straight to your stash!</div>
+          <div class="chest-reward-ico" id="chestRewardIco"></div>
+          <div class="chest-reward-name" id="chestRewardName">+$220 CASH</div>
+          <div class="chest-reward-sub" id="chestRewardSub">Added straight to your treasury</div>
         </div>
-        <button class="btn-primary chest-collect-btn hidden" id="chestCollectBtn" type="button">🎣 COLLECT &amp; CAST</button>
+        <button class="btn-primary full hidden" id="chestCollectBtn" type="button">COLLECT &amp; CAST</button>
       </div>
     </div>
   </div>
+  <script src="three-lite.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

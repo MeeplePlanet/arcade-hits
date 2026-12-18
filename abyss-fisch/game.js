@@ -1,17 +1,19 @@
 (() => {
   'use strict';
 
+  const THREE = window.THREE;
+
   // ===== CONSTANTS & CONFIG =====
-  const CANVAS_W = 720;
-  const CANVAS_H = 1280;
-  const WATERLINE_Y = 515;
-  const BOAT_X = 186;
-  const BOAT_Y = 502;
   const PERFECT_LO = 0.78;
   const PERFECT_HI = 0.92;
-  const BITE_WINDOW = 1.2;
+  const BITE_WINDOW = 1.25;
   const SURGE_INTERVAL = 45;
   const SURGE_DURATION = 18;
+  const CHEST_BONUS_CHANCE = 0.12;
+  const ROULETTE_TILE_PITCH = 152;
+
+  const BOAT_BASE_X = -1.95;
+  const BOAT_BASE_Z = 5.65;
 
   const DEFAULT_CONFIG = {
     reelTension: 1.0,
@@ -22,145 +24,216 @@
 
   const RARITIES = {
     common: {
-      key: 'common', label: 'COMMON', order: 0, color: '#cbd5e1', glow: 'rgba(148, 163, 184, 0.5)',
+      key: 'common', label: 'COMMON', order: 0, color: '#64748b', hex: 0x94a3b8,
       weight: 46, speedMin: 0.24, speedMax: 0.42, holdMin: 0.95, holdMax: 1.65,
       fillRate: 0.28, drainRate: 0.12, jukeChance: 0.0, thrash: 0.0,
     },
     uncommon: {
-      key: 'uncommon', label: 'UNCOMMON', order: 1, color: '#34d399', glow: 'rgba(52, 211, 153, 0.58)',
+      key: 'uncommon', label: 'UNCOMMON', order: 1, color: '#178d62', hex: 0x34d399,
       weight: 27, speedMin: 0.40, speedMax: 0.62, holdMin: 0.68, holdMax: 1.25,
       fillRate: 0.25, drainRate: 0.15, jukeChance: 0.12, thrash: 0.05,
     },
     rare: {
-      key: 'rare', label: 'RARE', order: 2, color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.68)',
+      key: 'rare', label: 'RARE', order: 2, color: '#0b8ba3', hex: 0x38bdf8,
       weight: 15, speedMin: 0.58, speedMax: 0.88, holdMin: 0.46, holdMax: 0.92,
       fillRate: 0.22, drainRate: 0.185, jukeChance: 0.24, thrash: 0.12,
     },
     epic: {
-      key: 'epic', label: 'EPIC', order: 3, color: '#c084fc', glow: 'rgba(192, 132, 252, 0.72)',
+      key: 'epic', label: 'EPIC', order: 3, color: '#8b45c7', hex: 0xc084fc,
       weight: 7.5, speedMin: 0.78, speedMax: 1.18, holdMin: 0.34, holdMax: 0.72,
       fillRate: 0.195, drainRate: 0.225, jukeChance: 0.36, thrash: 0.24,
     },
     legendary: {
-      key: 'legendary', label: 'LEGENDARY', order: 4, color: '#fbbf24', glow: 'rgba(251, 191, 36, 0.82)',
+      key: 'legendary', label: 'LEGENDARY', order: 4, color: '#c98a14', hex: 0xfbbf24,
       weight: 3.2, speedMin: 0.96, speedMax: 1.44, holdMin: 0.25, holdMax: 0.56,
       fillRate: 0.175, drainRate: 0.265, jukeChance: 0.48, thrash: 0.38,
     },
     mythic: {
-      key: 'mythic', label: 'MYTHIC', order: 5, color: '#f472b6', glow: 'rgba(244, 114, 182, 0.92)',
+      key: 'mythic', label: 'MYTHIC', order: 5, color: '#c02685', hex: 0xf472b6,
       weight: 1.3, speedMin: 1.22, speedMax: 1.88, holdMin: 0.18, holdMax: 0.44,
       fillRate: 0.155, drainRate: 0.325, jukeChance: 0.62, thrash: 0.65,
     },
   };
 
   const MUTATIONS = [
-    { key: 'celestial', label: '🌌 CELESTIAL ×30', short: 'CELESTIAL', mult: 30, baseChance: 0.004, cls: 'm-celestial', color: '#f472b6' },
-    { key: 'abyssal', label: '🌀 ABYSSAL ×12', short: 'ABYSSAL', mult: 12, baseChance: 0.015, cls: 'm-abyssal', color: '#22d3ee' },
-    { key: 'golden', label: '👑 GOLDEN ×5', short: 'GOLDEN', mult: 5, baseChance: 0.045, cls: 'm-golden', color: '#fbbf24' },
-    { key: 'shiny', label: '✨ SHINY ×2', short: 'SHINY', mult: 2, baseChance: 0.11, cls: 'm-shiny', color: '#bae6fd' },
+    { key: 'celestial', label: 'CELESTIAL x30', short: 'CELESTIAL', mult: 30, baseChance: 0.004, cls: 'm-celestial', color: '#e879f9', hex: 0xf0abfc },
+    { key: 'abyssal', label: 'ABYSSAL x12', short: 'ABYSSAL', mult: 12, baseChance: 0.015, cls: 'm-abyssal', color: '#06b6d4', hex: 0x22d3ee },
+    { key: 'golden', label: 'GOLDEN x5', short: 'GOLDEN', mult: 5, baseChance: 0.045, cls: 'm-golden', color: '#d99a1e', hex: 0xfbbf24 },
+    { key: 'shiny', label: 'SHINY x2', short: 'SHINY', mult: 2, baseChance: 0.11, cls: 'm-shiny', color: '#38bdf8', hex: 0xbae6fd },
   ];
+
+  // Clean inline SVGs for UI (ZERO emojis anywhere!)
+  const ICONS = {
+    reef: '<svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="8" r="3.2" fill="currentColor"/><path d="M3 16.5c2.2-1.6 4.4-1.6 6.6 0s4.4 1.6 6.6 0 3.2-1.2 4.8-.3M4 20c2-1.2 4-1.2 6 0s4 1.2 6 0 3-.9 4-.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    trench: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3c4 0 7 2.8 7 6.5 0 1.4-1 2.2-2.2 2.2H7.2C6 11.7 5 10.9 5 9.5 5 5.8 8 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12v6.5M12 12v8M15.5 12v6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    caldera: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 19l6-11h6l6 11H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8c0-2 1-3 2-4 1 1 2 2 2 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    abyss: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 3l2.2 6.2L20.5 12l-6.3 2.8L12 21l-2.2-6.2L3.5 12l6.3-2.8L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    rod: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20L17 4c2 0 3 1.5 3 3.5V16a3 3 0 0 1-6 0v-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="15.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+    bait: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 4v9.2a4.2 4.2 0 1 1-8.4 0v-1.2l2.6 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="4" r="1.6" fill="currentColor"/></svg>',
+    coin: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="#e5b85c" stroke="#8e691e" stroke-width="1.8"/><path d="M12 7v10M14.6 9.5c0-1-1.1-1.6-2.6-1.6s-2.4.6-2.4 1.6 1 1.4 2.4 1.7 2.6.7 2.6 1.8-1.1 1.7-2.6 1.7-2.5-.6-2.5-1.7" fill="none" stroke="#6b4b0e" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13z" fill="#c98a14"/></svg>',
+    star: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5l2.6 6.2 6.7.6-5.1 4.4 1.5 6.6L12 16.9 6.3 20.3l1.5-6.6-5.1-4.4 6.7-.6z" fill="#c02685"/></svg>',
+    soundOn: '<svg viewBox="0 0 24 24" width="19" height="19"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    soundOff: '<svg viewBox="0 0 24 24" width="19" height="19"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  };
 
   const WATERS = [
     {
-      id: 'reef', name: 'Sunny Reef', shortName: 'Reef', icon: '🏝️', unlockCost: 0,
-      skyTop: '#0ea5e9', skyMid: '#38bdf8', skyHorizon: '#fde68a',
-      waterTop: '#06b6d4', waterMid: '#0369a1', waterDeep: '#082f49',
-      caustic: 'rgba(186, 230, 253, 0.24)', accent: '#fbbf24', floor: '#0c4a6e',
-      ambientMythic: 'fish_megalodon',
+      id: 'reef', name: 'Sunny Reef', shortName: 'Reef', unlockCost: 0,
+      ambientMythic: 'megalodon',
+      sky: {
+        zenith: 0x0b72d4, mid: 0x2ba8ea, horizon: 0xc2f0ff,
+        sunColor: 0xfff8de, glowColor: 0xffe6a6, sunDir: [0.34, 0.28, -0.90],
+        starIntensity: 0.0, cloudOpacity: 0.48, auroraMix: 0.0,
+      },
+      ocean: {
+        shallow: 0x16cbd1, mid: 0x097db0, deep: 0x073b6b,
+        foam: 0xf7fdff, spec: 0xfff8df, bioColor: 0x5ef2ea,
+        waveAmp: 0.92, bioStrength: 0.06, sparkle: 1.45, fresnelTint: 0x8adfff,
+      },
+      light: {
+        hemiSky: 0xdff6ff, hemiGround: 0x278796, hemiInt: 1.15,
+        sunCol: 0xfff4d6, sunInt: 1.65, sunPos: [20, 32, -24],
+        rimCol: 0x5eead4, rimInt: 0.52,
+        fogCol: 0xbceaf7, fogDens: 0.0046, bgCol: 0x39b4e8,
+        lanternInt: 0.25, exposure: 0.87, bloom: 0.28,
+      },
     },
     {
-      id: 'trench', name: 'Neon Trench', shortName: 'Trench', icon: '🌊', unlockCost: 600,
-      skyTop: '#0f172a', skyMid: '#1e1b4b', skyHorizon: '#0e7490',
-      waterTop: '#0891b2', waterMid: '#0f294a', waterDeep: '#020617',
-      caustic: 'rgba(34, 211, 238, 0.26)', accent: '#22d3ee', floor: '#041226',
-      ambientMythic: 'fish_megalodon',
+      id: 'trench', name: 'Neon Trench', shortName: 'Trench', unlockCost: 600,
+      ambientMythic: 'megalodon',
+      sky: {
+        zenith: 0x050a20, mid: 0x0f214f, horizon: 0x166380,
+        sunColor: 0xbef5ff, glowColor: 0x38d8f0, sunDir: [-0.26, 0.28, -0.92],
+        starIntensity: 0.72, cloudOpacity: 0.16, auroraMix: 0.62,
+      },
+      ocean: {
+        shallow: 0x078094, mid: 0x092452, deep: 0x03091f,
+        foam: 0x8ef9ff, spec: 0x7ef3ff, bioColor: 0x22e3f5,
+        waveAmp: 1.05, bioStrength: 0.72, sparkle: 1.45, fresnelTint: 0x3bc8eb,
+      },
+      light: {
+        hemiSky: 0x4db5e6, hemiGround: 0x0b1c3d, hemiInt: 0.90,
+        sunCol: 0x99f6ff, sunInt: 1.25, sunPos: [-18, 28, -28],
+        rimCol: 0xc084fc, rimInt: 0.78,
+        fogCol: 0x0b2946, fogDens: 0.0068, bgCol: 0x091c38,
+        lanternInt: 1.65, exposure: 0.88, bloom: 0.34,
+      },
     },
     {
-      id: 'caldera', name: 'Magma Caldera', shortName: 'Caldera', icon: '🌋', unlockCost: 4500,
-      skyTop: '#1f0a12', skyMid: '#7f1d1d', skyHorizon: '#f97316',
-      waterTop: '#b45309', waterMid: '#5c1818', waterDeep: '#18070d',
-      caustic: 'rgba(251, 146, 60, 0.26)', accent: '#fb923c', floor: '#2a0a0a',
-      ambientMythic: 'fish_megalodon',
+      id: 'caldera', name: 'Magma Caldera', shortName: 'Caldera', unlockCost: 4500,
+      ambientMythic: 'megalodon',
+      sky: {
+        zenith: 0x1c0a14, mid: 0x5c1b1d, horizon: 0xe86b2c,
+        sunColor: 0xffd078, glowColor: 0xff5a1f, sunDir: [0.16, 0.24, -0.95],
+        starIntensity: 0.22, cloudOpacity: 0.34, auroraMix: 0.12,
+      },
+      ocean: {
+        shallow: 0x7a2b14, mid: 0x281018, deep: 0x0f060c,
+        foam: 0xffa654, spec: 0xffb85c, bioColor: 0xff5514,
+        waveAmp: 1.12, bioStrength: 0.85, sparkle: 1.38, fresnelTint: 0xc95a2b,
+      },
+      light: {
+        hemiSky: 0xffa468, hemiGround: 0x2e0f10, hemiInt: 0.92,
+        sunCol: 0xffbe68, sunInt: 1.45, sunPos: [14, 24, -30],
+        rimCol: 0xff5a22, rimInt: 0.85,
+        fogCol: 0x451a17, fogDens: 0.0066, bgCol: 0x2d1012,
+        lanternInt: 1.4, exposure: 0.87, bloom: 0.32,
+      },
     },
     {
-      id: 'abyss', name: 'Cosmic Abyss', shortName: 'Abyss', icon: '🌌', unlockCost: 28000,
-      skyTop: '#050516', skyMid: '#1e1042', skyHorizon: '#6d28d9',
-      waterTop: '#4c1d95', waterMid: '#171038', waterDeep: '#030210',
-      caustic: 'rgba(192, 132, 252, 0.28)', accent: '#e879f9', floor: '#0b0622',
-      ambientMythic: 'fish_kraken',
+      id: 'abyss', name: 'Cosmic Abyss', shortName: 'Abyss', unlockCost: 28000,
+      ambientMythic: 'kraken',
+      sky: {
+        zenith: 0x040314, mid: 0x130b38, horizon: 0x422082,
+        sunColor: 0xfce7ff, glowColor: 0xd946ef, sunDir: [0.05, 0.32, -0.94],
+        starIntensity: 1.15, cloudOpacity: 0.08, auroraMix: 0.95,
+      },
+      ocean: {
+        shallow: 0x48228f, mid: 0x140c36, deep: 0x050314,
+        foam: 0xe9b8ff, spec: 0xf5d0ff, bioColor: 0xd946ef,
+        waveAmp: 0.86, bioStrength: 0.88, sparkle: 1.65, fresnelTint: 0x9b5de5,
+      },
+      light: {
+        hemiSky: 0xb794f6, hemiGround: 0x14082e, hemiInt: 0.92,
+        sunCol: 0xf5d0ff, sunInt: 1.32, sunPos: [6, 32, -28],
+        rimCol: 0x38bdf8, rimInt: 0.85,
+        fogCol: 0x1f1045, fogDens: 0.0062, bgCol: 0x0d0724,
+        lanternInt: 1.75, exposure: 0.87, bloom: 0.34,
+      },
     },
   ];
 
   const RODS = [
     {
-      id: 'bamboo', name: 'Bamboo Rod', icon: '🎋', cost: 0,
+      id: 'bamboo', name: 'Bamboo Rod', cost: 0,
       barWidth: 0.24, control: 1.0, luck: 1.0, fillMult: 1.0, resistMult: 1.0, mutMult: 1.0,
-      shaftColor: '#d9a441', tipColor: '#fef08a', glow: 'rgba(250, 204, 21, 0.35)',
-      swatch: 'linear-gradient(135deg, #ca8a04, #854d0e)',
+      shaftHex: 0xd6a042, tipHex: 0xfef08a, emissiveHex: 0x000000, emissiveInt: 0.0,
+      swatch: 'linear-gradient(135deg, #d4a146, #8a5b15)',
     },
     {
-      id: 'carbon', name: 'Carbon Caster', icon: '⚙️', cost: 180,
+      id: 'carbon', name: 'Carbon Caster', cost: 180,
       barWidth: 0.28, control: 1.15, luck: 1.35, fillMult: 1.12, resistMult: 1.15, mutMult: 1.15,
-      shaftColor: '#64748b', tipColor: '#38bdf8', glow: 'rgba(56, 189, 248, 0.45)',
-      swatch: 'linear-gradient(135deg, #475569, #0f172a)',
+      shaftHex: 0x334155, tipHex: 0x38bdf8, emissiveHex: 0x0ea5e9, emissiveInt: 0.45,
+      swatch: 'linear-gradient(135deg, #475569, #1e293b)',
     },
     {
-      id: 'neon', name: 'Neon Harpoon', icon: '⚡', cost: 850,
+      id: 'neon', name: 'Neon Harpoon', cost: 850,
       barWidth: 0.32, control: 1.3, luck: 1.85, fillMult: 1.26, resistMult: 1.32, mutMult: 1.35,
-      shaftColor: '#06b6d4', tipColor: '#67e8f9', glow: 'rgba(34, 211, 238, 0.72)',
+      shaftHex: 0x06b6d4, tipHex: 0x67e8f9, emissiveHex: 0x22d3ee, emissiveInt: 1.15,
       swatch: 'linear-gradient(135deg, #06b6d4, #1d4ed8)',
     },
     {
-      id: 'magma', name: 'Magma Forged', icon: '🔥', cost: 3800,
+      id: 'magma', name: 'Magma Forged', cost: 3800,
       barWidth: 0.36, control: 1.45, luck: 2.6, fillMult: 1.42, resistMult: 1.52, mutMult: 1.65,
-      shaftColor: '#f97316', tipColor: '#fde047', glow: 'rgba(249, 115, 22, 0.78)',
-      swatch: 'linear-gradient(135deg, #ef4444, #9a3412)',
+      shaftHex: 0x3f1810, tipHex: 0xfde047, emissiveHex: 0xff5a1f, emissiveInt: 1.35,
+      swatch: 'linear-gradient(135deg, #ea580c, #7c2d12)',
     },
     {
-      id: 'trident', name: 'Trident of Depths', icon: '🔱', cost: 18000,
+      id: 'trident', name: 'Trident of Depths', cost: 18000,
       barWidth: 0.41, control: 1.6, luck: 3.8, fillMult: 1.62, resistMult: 1.78, mutMult: 2.1,
-      shaftColor: '#fbbf24', tipColor: '#38bdf8', glow: 'rgba(251, 191, 36, 0.85)',
-      swatch: 'linear-gradient(135deg, #f59e0b, #0284c7)',
+      shaftHex: 0xe5b84c, tipHex: 0x38bdf8, emissiveHex: 0x38bdf8, emissiveInt: 1.45,
+      swatch: 'linear-gradient(135deg, #eab308, #0284c7)',
     },
     {
-      id: 'celestial', name: 'Celestial God-Rod', icon: '🌟', cost: 85000,
+      id: 'celestial', name: 'Celestial God-Rod', cost: 85000,
       barWidth: 0.46, control: 1.8, luck: 5.5, fillMult: 1.88, resistMult: 2.12, mutMult: 3.2,
-      shaftColor: '#f472b6', tipColor: '#fef08a', glow: 'rgba(244, 114, 182, 0.95)',
+      shaftHex: 0xf472b6, tipHex: 0xfef08a, emissiveHex: 0xe879f9, emissiveInt: 1.65,
       swatch: 'linear-gradient(135deg, #ec4899, #8b5cf6, #38bdf8)',
     },
   ];
 
   const BAITS = [
     {
-      id: 'worm', name: 'Glow Worm', icon: '🪱', cost: 60, pack: 5,
+      id: 'worm', name: 'Glow Worm', cost: 60, pack: 5,
       desc: '+35% bite speed · +30% Rare luck',
       biteMult: 1.35, rareMult: 1.30, epicMult: 1.12, mythicMult: 1.08, weightMult: 1.0, mutMult: 1.05,
-      swatch: 'linear-gradient(135deg, #22c55e, #15803d)',
+      swatch: 'linear-gradient(135deg, #178d62, #0d5c40)',
     },
     {
-      id: 'shrimp', name: 'Star Shrimp', icon: '🦐', cost: 350, pack: 5,
+      id: 'shrimp', name: 'Star Shrimp', cost: 350, pack: 5,
       desc: '+80% Epic/Legendary luck · +25% weight',
       biteMult: 1.25, rareMult: 1.45, epicMult: 1.80, mythicMult: 1.35, weightMult: 1.25, mutMult: 1.25,
-      swatch: 'linear-gradient(135deg, #fb7185, #be123c)',
+      swatch: 'linear-gradient(135deg, #e11d48, #9f1239)',
     },
     {
-      id: 'chum', name: 'Mythic Chum', icon: '✨', cost: 2000, pack: 5,
-      desc: '+220% Mythic & Mutation luck!',
+      id: 'chum', name: 'Mythic Chum', cost: 2000, pack: 5,
+      desc: '+220% Mythic & Mutation luck',
       biteMult: 1.4, rareMult: 1.6, epicMult: 2.1, mythicMult: 3.2, weightMult: 1.35, mutMult: 3.2,
-      swatch: 'linear-gradient(135deg, #e879f9, #6366f1)',
+      swatch: 'linear-gradient(135deg, #c02685, #6366f1)',
     },
   ];
 
   const FISH_CATALOG = [
-    // Water 1: Sunny Reef (6)
-    { id: 'sun_perch', name: 'Sun Perch', water: 'reef', rarity: 'common', baseVal: 24, wMin: 1.2, wMax: 4.5, style: 'perch', c1: '#fbbf24', c2: '#f97316', fin: '#fef08a' },
-    { id: 'coral_snapper', name: 'Coral Snapper', water: 'reef', rarity: 'common', baseVal: 36, wMin: 2.0, wMax: 7.5, style: 'perch', c1: '#fb7185', c2: '#e11d48', fin: '#fecdd3' },
-    { id: 'azure_clown', name: 'Azure Clownfish', water: 'reef', rarity: 'uncommon', baseVal: 66, wMin: 1.5, wMax: 5.4, style: 'clown', c1: '#38bdf8', c2: '#0284c7', fin: '#fef9c3' },
-    { id: 'golden_manta', name: 'Golden Manta', water: 'reef', rarity: 'rare', baseVal: 155, wMin: 22, wMax: 68, style: 'manta', c1: '#f59e0b', c2: '#78350f', fin: '#fef08a' },
+    // Sunny Reef (6)
+    { id: 'sun_perch', name: 'Sun Perch', water: 'reef', rarity: 'common', baseVal: 24, wMin: 1.2, wMax: 4.5, style: 'perch', c1: '#f59e0b', c2: '#ea580c', fin: '#fef08a' },
+    { id: 'coral_snapper', name: 'Coral Snapper', water: 'reef', rarity: 'common', baseVal: 36, wMin: 2.0, wMax: 7.5, style: 'perch', c1: '#fb7185', c2: '#be123c', fin: '#fecdd3' },
+    { id: 'azure_clown', name: 'Azure Clownfish', water: 'reef', rarity: 'uncommon', baseVal: 66, wMin: 1.5, wMax: 5.4, style: 'clown', c1: '#38bdf8', c2: '#0369a1', fin: '#fef9c3' },
+    { id: 'golden_manta', name: 'Golden Manta', water: 'reef', rarity: 'rare', baseVal: 155, wMin: 22, wMax: 68, style: 'manta', c1: '#eab308', c2: '#854d0e', fin: '#fef08a' },
     { id: 'tide_swordfish', name: 'Tide Swordfish', water: 'reef', rarity: 'epic', baseVal: 340, wMin: 55, wMax: 150, style: 'sword', c1: '#0ea5e9', c2: '#1e3a8a', fin: '#7dd3fc' },
     { id: 'reef_megalodon', name: 'Reef Megalodon', water: 'reef', rarity: 'mythic', baseVal: 1900, wMin: 950, wMax: 2450, style: 'megalodon', spriteId: 'fish_megalodon', c1: '#38bdf8', c2: '#0c4a6e', fin: '#fef08a' },
 
-    // Water 2: Neon Trench (6)
+    // Neon Trench (6)
     { id: 'glow_lantern', name: 'Glow Lanternfish', water: 'trench', rarity: 'common', baseVal: 82, wMin: 2.2, wMax: 7.0, style: 'lantern', c1: '#22d3ee', c2: '#0e7490', fin: '#a5f3fc' },
     { id: 'cyan_barracuda', name: 'Cyan Barracuda', water: 'trench', rarity: 'common', baseVal: 118, wMin: 9.0, wMax: 26, style: 'barracuda', c1: '#06b6d4', c2: '#164e63', fin: '#67e8f9' },
     { id: 'electric_eel', name: 'Electric Eel', water: 'trench', rarity: 'uncommon', baseVal: 195, wMin: 14, wMax: 38, style: 'eel', c1: '#a3e635', c2: '#15803d', fin: '#fef08a' },
@@ -168,19 +241,19 @@
     { id: 'abyss_angler', name: 'Abyss Angler', water: 'trench', rarity: 'epic', baseVal: 840, wMin: 95, wMax: 280, style: 'angler', c1: '#6366f1', c2: '#1e1b4b', fin: '#22d3ee' },
     { id: 'mythic_megalodon', name: 'Mythic Megalodon', water: 'trench', rarity: 'mythic', baseVal: 4400, wMin: 1900, wMax: 4950, style: 'megalodon', spriteId: 'fish_megalodon', c1: '#22d3ee', c2: '#1e1b4b', fin: '#f472b6' },
 
-    // Water 3: Magma Caldera (6)
+    // Magma Caldera (6)
     { id: 'cinder_koi', name: 'Cinder Koi', water: 'caldera', rarity: 'common', baseVal: 285, wMin: 5.0, wMax: 15, style: 'koi', c1: '#fb923c', c2: '#9a3412', fin: '#fef08a' },
     { id: 'ember_ray', name: 'Ember Ray', water: 'caldera', rarity: 'uncommon', baseVal: 510, wMin: 26, wMax: 78, style: 'manta', c1: '#ef4444', c2: '#7f1d1d', fin: '#fbbf24' },
     { id: 'lava_hammerhead', name: 'Lava Hammerhead', water: 'caldera', rarity: 'rare', baseVal: 1080, wMin: 130, wMax: 360, style: 'hammerhead', c1: '#f97316', c2: '#451a03', fin: '#fde047' },
-    { id: 'magma_shark', name: 'Magma Shark', water: 'caldera', rarity: 'epic', baseVal: 2350, wMin: 310, wMax: 820, style: 'shark', c1: '#dc2626', c2: '#1f0a12', fin: '#fbbf24' },
-    { id: 'obsidian_wyrm', name: 'Obsidian Wyrm', water: 'caldera', rarity: 'legendary', baseVal: 5100, wMin: 720, wMax: 1850, style: 'wyrm', c1: '#7c2d12', c2: '#09090b', fin: '#f97316' },
+    { id: 'magma_shark', name: 'Magma Shark', water: 'caldera', rarity: 'epic', baseVal: 2350, wMin: 310, wMax: 820, style: 'shark', c1: '#dc2626', c2: '#2a0b12', fin: '#fbbf24' },
+    { id: 'obsidian_wyrm', name: 'Obsidian Wyrm', water: 'caldera', rarity: 'legendary', baseVal: 5100, wMin: 720, wMax: 1850, style: 'wyrm', c1: '#9a3412', c2: '#18181b', fin: '#f97316' },
     { id: 'solar_megalodon', name: 'Solar Megalodon', water: 'caldera', rarity: 'mythic', baseVal: 13200, wMin: 3200, wMax: 7800, style: 'megalodon', spriteId: 'fish_megalodon', c1: '#fbbf24', c2: '#991b1b', fin: '#fef08a' },
 
-    // Water 4: Cosmic Abyss (6)
+    // Cosmic Abyss (6)
     { id: 'nebula_jelly', name: 'Nebula Jelly', water: 'abyss', rarity: 'common', baseVal: 960, wMin: 6.0, wMax: 19, style: 'jelly', c1: '#c084fc', c2: '#4c1d95', fin: '#38bdf8' },
     { id: 'astral_koi', name: 'Astral Koi', water: 'abyss', rarity: 'uncommon', baseVal: 1700, wMin: 16, wMax: 44, style: 'koi', c1: '#818cf8', c2: '#1e1b4b', fin: '#f472b6' },
     { id: 'comet_sailfish', name: 'Comet Sailfish', water: 'abyss', rarity: 'rare', baseVal: 3500, wMin: 140, wMax: 380, style: 'sword', c1: '#38bdf8', c2: '#312e81', fin: '#fde047' },
-    { id: 'void_leviathan', name: 'Void Leviathan', water: 'abyss', rarity: 'epic', baseVal: 7800, wMin: 950, wMax: 2600, style: 'wyrm', c1: '#9333ea', c2: '#09051a', fin: '#22d3ee' },
+    { id: 'void_leviathan', name: 'Void Leviathan', water: 'abyss', rarity: 'epic', baseVal: 7800, wMin: 950, wMax: 2600, style: 'wyrm', c1: '#9333ea', c2: '#0f0724', fin: '#22d3ee' },
     { id: 'starlight_whale', name: 'Starlight Whale', water: 'abyss', rarity: 'legendary', baseVal: 18200, wMin: 4800, wMax: 12500, style: 'whale', c1: '#6366f1', c2: '#0f172a', fin: '#fef08a' },
     { id: 'galaxy_kraken', name: 'Galaxy Kraken', water: 'abyss', rarity: 'mythic', baseVal: 46000, wMin: 9500, wMax: 24000, style: 'kraken', spriteId: 'fish_kraken', c1: '#ec4899', c2: '#312e81', fin: '#38bdf8' },
   ];
@@ -192,39 +265,25 @@
     { count: 24, bonus: 75000 },
   ];
 
-  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
-  const STREAK_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-  const CHEST_BONUS_CHANCE = 0.12;
-  const ROULETTE_TILE_PITCH = 152;
-  const ROULETTE_VIEWPORT_CENTER = 290;
-
   const MICRO_QUESTS = [
-    { id: 'gold_cast', label: '🎯 LAND 1 GOLD-ZONE CAST → 🎁 +$90 + 2× GLOW WORMS!', target: 1 },
-    { id: 'catch_2_row', label: '🎯 CATCH 2 FISH IN A ROW → 🧰 SUNKEN TREASURE CHEST!', target: 2 },
-    { id: 'streak_3', label: '🎯 REACH 3x STREAK → ⚡ INSTANT ABYSSAL SURGE (2× LUCK)!', target: 3 },
-    { id: 'catch_rare', label: '🎯 CATCH 1 RARE+ FISH → 🎁 +$250 + 2× STAR SHRIMP!', target: 1 },
-    { id: 'catch_mutated', label: '🎯 LAND A MUTATED CATCH → 🧰 MYTHIC CHEST + CHUM!', target: 1 },
+    { id: 'gold_cast', label: 'Gold Cast -> +$90 + 2x Worms', target: 1 },
+    { id: 'catch_2_row', label: 'Catch 2 in a Row -> Sunken Chest', target: 2 },
+    { id: 'streak_3', label: 'Reach 3x Streak -> Abyssal Surge 2x', target: 3 },
+    { id: 'catch_rare', label: 'Catch 1 Rare+ -> +$250 + 2x Shrimp', target: 1 },
+    { id: 'catch_mutated', label: 'Land Mutated -> Mythic Chest + Chum', target: 1 },
   ];
 
   const CHEST_REWARDS = [
-    { id: 'cash_220', type: 'cash', amount: 220, icon: '💰', label: '+$220 CASH', sub: 'Instant Abyssal Cash Bonus!', tier: 't-cash', weight: 32, mythicWeight: 12 },
-    { id: 'worm_4', type: 'bait', baitId: 'worm', amount: 4, icon: '🪱', label: 'GLOW WORMS ×4', sub: '+35% Bite Speed & Rare Luck!', tier: 't-bait', weight: 24, mythicWeight: 8 },
-    { id: 'shrimp_3', type: 'bait', baitId: 'shrimp', amount: 3, icon: '🦐', label: 'STAR SHRIMP ×3', sub: '+80% Epic & Legendary Luck!', tier: 't-bait', weight: 20, mythicWeight: 24 },
-    { id: 'surge_2x', type: 'surge', amount: 1, icon: '⚡', label: 'ABYSSAL SURGE 2×', sub: 'Immediate 18s 2× Mythic Luck!', tier: 't-surge', weight: 16, mythicWeight: 22 },
-    { id: 'chum_3', type: 'bait', baitId: 'chum', amount: 3, icon: '✨', label: 'MYTHIC CHUM ×3', sub: '+220% Mythic & Mutation Luck!', tier: 't-jackpot', weight: 5, mythicWeight: 20 },
-    { id: 'jackpot_1000', type: 'cash', amount: 1000, icon: '💎', label: '$1,000 JACKPOT', sub: 'LEGENDARY TREASURE PAYDAY!', tier: 't-jackpot', weight: 3, mythicWeight: 14 },
+    { id: 'cash_220', type: 'cash', amount: 220, iconKey: 'coin', label: '+$220 CASH', sub: 'Instant maritime treasury bonus', tier: 't-cash', weight: 32, mythicWeight: 12 },
+    { id: 'worm_4', type: 'bait', baitId: 'worm', amount: 4, iconKey: 'bait', label: 'GLOW WORMS x4', sub: '+35% Bite Speed & Rare Luck', tier: 't-bait', weight: 24, mythicWeight: 8 },
+    { id: 'shrimp_3', type: 'bait', baitId: 'shrimp', amount: 3, iconKey: 'bait', label: 'STAR SHRIMP x3', sub: '+80% Epic & Legendary Luck', tier: 't-bait', weight: 20, mythicWeight: 24 },
+    { id: 'surge_2x', type: 'surge', amount: 1, iconKey: 'bolt', label: 'ABYSSAL SURGE 2x', sub: 'Immediate 18s 2x Mythic Luck', tier: 't-surge', weight: 16, mythicWeight: 22 },
+    { id: 'chum_3', type: 'bait', baitId: 'chum', amount: 3, iconKey: 'star', label: 'MYTHIC CHUM x3', sub: '+220% Mythic & Mutation Luck', tier: 't-jackpot', weight: 5, mythicWeight: 20 },
+    { id: 'jackpot_1000', type: 'cash', amount: 1000, iconKey: 'coin', label: '$1,000 JACKPOT', sub: 'Legendary Sunken Treasury Payday', tier: 't-jackpot', weight: 3, mythicWeight: 14 },
   ];
 
-  const SERVER_BROADCASTS = [
-    '🦈 [SERVER] Nova landed a 540kg ABYSSAL MEGALODON ($1.4M)!',
-    '✨ [SERVER] Kai_99 hooked a CELESTIAL KRAKEN!',
-    '👑 [SERVER] RiptideX landed a 1.8t GOLDEN SOLAR MEGALODON ($66K)!',
-    '🌌 [SERVER] Sora_Fisch caught a CELESTIAL STARLIGHT WHALE ($546K)!',
-    '⚡ [SERVER] Vortex_7 hooked a 280kg ABYSSAL ANGLER ($10.1K)!',
-    '🔥 [SERVER] MinaWave landed a 1.4t SHINY OBSIDIAN WYRM ($10.2K)!',
-    '💎 [SERVER] DracoDeep reeled in a 12t GALAXY KRAKEN ($46K)!',
-    '🌟 [SERVER] LunaTide hit a 5x STREAK + GOLDEN MANTA ($775)!',
-  ];
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
+  const STREAK_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
   // ===== CLOUD PERSISTENT STATE =====
   const cloudState = {
@@ -251,11 +310,37 @@
   let booted = false;
   let currentMode = 'play';
   let ui = null;
-  let ctx = null;
+  let fxCtx = null;
   let catchCtx = null;
   let nearMissCtx = null;
-  let dpr = 1;
+  let viewW = 720;
+  let viewH = 1280;
+  let fxDpr = 1;
 
+  // ===== UTILITIES =====
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function randRange(lo, hi) { return lo + Math.random() * (hi - lo); }
+  function formatMoney(n) { return '$' + Math.floor(Math.max(0, n)).toLocaleString(); }
+  function formatWeight(kg) {
+    if (kg >= 1000) return (kg / 1000).toFixed(2) + 't';
+    if (kg >= 100) return Math.round(kg).toLocaleString() + ' kg';
+    return kg.toFixed(1) + ' kg';
+  }
+  function getWaterDef(id) { return WATERS.find(w => w.id === id) || WATERS[0]; }
+  function getEquippedRod() { return RODS[clamp(cloudState.rodIdx, 0, RODS.length - 1)] || RODS[0]; }
+  function getActiveBaitDef() {
+    if (!cloudState.activeBait || (cloudState.baits[cloudState.activeBait] || 0) <= 0) return null;
+    return BAITS.find(b => b.id === cloudState.activeBait) || null;
+  }
+  function getFishById(id) { return FISH_CATALOG.find(f => f.id === id) || FISH_CATALOG[0]; }
+  function getBestiaryCount() {
+    let n = 0;
+    for (let i = 0; i < FISH_CATALOG.length; i++) {
+      if (cloudState.bestiary[FISH_CATALOG[i].id]) n++;
+    }
+    return n;
+  }
   function getCfg() {
     const cfg = window.gameConfig || (window.gameConfig = Object.assign({}, DEFAULT_CONFIG));
     if (typeof cfg.reelTension !== 'number') cfg.reelTension = DEFAULT_CONFIG.reelTension;
@@ -265,34 +350,45 @@
     return cfg;
   }
 
-  // ===== ASTROCADE CDN ASSETS =====
-  const SPRITE_IDS = ['fish_megalodon', 'fish_kraken'];
+  // ===== SHARED 3D OCEAN WAVE FUNCTION (MATCHES GLSL VERTEX SHADER) =====
+  function sampleWaveHeight(x, z, t, amp) {
+    const a = amp || 1.0;
+    const w1 = Math.sin(x * 0.28 + z * 0.16 + t * 1.45) * 0.24;
+    const w2 = Math.sin(x * -0.19 + z * 0.34 + t * 1.85 + 1.3) * 0.16;
+    const w3 = Math.sin(x * 0.52 + z * -0.44 + t * 2.40 + 2.7) * 0.08;
+    const w4 = Math.cos(x * 0.85 + z * 0.72 - t * 2.95) * 0.045;
+    return (w1 + w2 + w3 + w4) * a;
+  }
+
+  function sampleWaveSlope(x, z, t, amp) {
+    const e = 0.28;
+    const hx = (sampleWaveHeight(x + e, z, t, amp) - sampleWaveHeight(x - e, z, t, amp)) / (2 * e);
+    const hz = (sampleWaveHeight(x, z + e, t, amp) - sampleWaveHeight(x, z - e, t, amp)) / (2 * e);
+    return { dx: hx, dz: hz };
+  }
+
+  // ===== ASTROCADE CDN ASSETS (bgm_fisch, sfx_catch, sfx_jackpot + optional trophy sprites) =====
   const AUDIO_IDS = ['bgm_fisch', 'sfx_catch', 'sfx_jackpot'];
-  const sprites = Object.create(null);
+  const SPRITE_IDS = ['fish_megalodon', 'fish_kraken'];
   const cdnAudio = Object.create(null);
+  const sprites = Object.create(null);
   let assetsInitialized = false;
   let audioUnlocked = false;
 
   function getAstrocadeAssetUrl(id) {
-    try {
-      return lib.getAsset(id)?.url || null;
-    } catch (_) {
-      return null;
-    }
+    try { return lib.getAsset(id)?.url || null; } catch (_) { return null; }
   }
 
   function getLoadedSprite(id) {
     const entry = sprites[id];
     if (!entry || !entry.loaded) return null;
-    const img = entry.img;
-    return img && img.complete && img.naturalWidth > 0 ? img : null;
+    return entry.img && entry.img.complete && entry.img.naturalWidth > 0 ? entry.img : null;
   }
 
   function syncBgmPlayback() {
     const bgm = cdnAudio.bgm_fisch;
     if (!bgm || bgm.errored) return;
-    const hidden = typeof document !== 'undefined' && document.hidden;
-    const shouldPlay = audioUnlocked && cloudState.soundOn && !hidden;
+    const shouldPlay = audioUnlocked && cloudState.soundOn && !document.hidden;
     if (shouldPlay) {
       bgm.el.loop = true;
       bgm.el.volume = 0.28;
@@ -306,8 +402,7 @@
   }
 
   function playCdnSfx(id, volume) {
-    const hidden = typeof document !== 'undefined' && document.hidden;
-    if (!cloudState.soundOn || hidden) return false;
+    if (!cloudState.soundOn || document.hidden) return false;
     const entry = cdnAudio[id];
     if (!entry || entry.errored || !entry.pool || entry.pool.length === 0) return false;
     const loaded = entry.ready || entry.pool.some(el => el.readyState >= 2);
@@ -340,17 +435,12 @@
       const img = new Image();
       img.crossOrigin = 'anonymous';
       const entry = { img, loaded: false, url };
-      img.onload = () => {
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) entry.loaded = true;
-      };
-      img.onerror = () => {
-        entry.loaded = false;
-      };
+      img.onload = () => { if (img.naturalWidth > 0 && img.naturalHeight > 0) entry.loaded = true; };
+      img.onerror = () => { entry.loaded = false; };
       img.src = url;
       sprites[id] = entry;
     }
 
-    if (typeof document === 'undefined' || !document.createElement) return;
     for (let i = 0; i < AUDIO_IDS.length; i++) {
       const id = AUDIO_IDS[i];
       const url = getAstrocadeAssetUrl(id);
@@ -362,10 +452,7 @@
         el.loop = true;
         el.volume = 0.28;
         const entry = { el, url, ready: false, errored: false };
-        const onReady = () => {
-          entry.ready = true;
-          syncBgmPlayback();
-        };
+        const onReady = () => { entry.ready = true; syncBgmPlayback(); };
         el.addEventListener('canplay', onReady);
         el.addEventListener('canplaythrough', onReady);
         el.addEventListener('loadeddata', onReady);
@@ -381,7 +468,6 @@
           el.preload = 'auto';
           el.crossOrigin = 'anonymous';
           el.addEventListener('canplay', () => { entry.ready = true; });
-          el.addEventListener('canplaythrough', () => { entry.ready = true; });
           el.addEventListener('loadeddata', () => { entry.ready = true; });
           el.addEventListener('error', () => { entry.errored = true; });
           el.src = url;
@@ -393,16 +479,12 @@
     }
   }
 
-  // ===== BARE ASTROCADE HAPTICS =====
+  // ===== BARE ASTROCADE HAPTICS (STRICT COMPLIANCE) =====
   function hapticLight() { try { lib.haptics.play('light'); } catch (_) {} }
   function hapticMedium() { try { lib.haptics.play('medium'); } catch (_) {} }
   function hapticHeavy() { try { lib.haptics.play('heavy'); } catch (_) {} }
-  function hapticSuccess() { try { lib.haptics.play('success'); } catch (_) {} }
-  function hapticError() { try { lib.haptics.play('error'); } catch (_) {} }
-  function hapticBiteRumble() { try { lib.haptics.start({ pattern: [120, 60, 120] }); } catch (_) {} }
-  function hapticStop() { try { lib.haptics.stop(); } catch (_) {} }
 
-  // ===== HYBRID CDN + PROCEDURAL WEBAUDIO SFX =====
+  // ===== HYBRID CDN + PROCEDURAL WEB AUDIO SFX =====
   const SFX = (() => {
     let ac = null;
     let lastCoinMs = 0;
@@ -410,14 +492,15 @@
     let lastCreakMs = 0;
 
     function ensure() {
-      const hidden = typeof document !== 'undefined' && document.hidden;
-      if (!cloudState.soundOn || hidden) return null;
+      if (!cloudState.soundOn || document.hidden) return null;
       if (!ac) {
-        const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+        const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         try { ac = new AC(); } catch (_) { return null; }
       }
-      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      if (ac.state === 'suspended') {
+        try { ac.resume().catch(() => {}); } catch (_) {}
+      }
       return ac;
     }
 
@@ -468,7 +551,7 @@
       syncVisibility() {
         syncBgmPlayback();
         if (!ac) return;
-        if ((typeof document !== 'undefined' && document.hidden) || !cloudState.soundOn) {
+        if (document.hidden || !cloudState.soundOn) {
           if (ac.state === 'running') ac.suspend().catch(() => {});
         } else if (audioUnlocked && ac.state === 'suspended') {
           ac.resume().catch(() => {});
@@ -521,9 +604,6 @@
         const climaxLift = p > 0.82 ? (p - 0.82) * 1100 : 0;
         const baseFreq = 620 + p * 540 + climaxLift + (rarOrder || 0) * 32 + Math.random() * 55;
         tone(baseFreq, 0.045, 'triangle', 0.06, baseFreq * 1.18, 0);
-        if (p >= 0.8) {
-          tone(baseFreq * 1.5, 0.05, 'sine', 0.04, baseFreq * 1.65, 0.01);
-        }
       },
       heartbeat(intensity) {
         const vol = clamp(0.14 * (intensity || 1), 0.08, 0.24);
@@ -565,18 +645,14 @@
         const playedCatch = playCdnSfx('sfx_catch', 0.78);
         if (!playedCatch) {
           const notes = [523.25, 659.25, 783.99, 1046.5];
-          for (let i = 0; i < notes.length; i++) {
-            tone(notes[i], 0.2, 'triangle', 0.13, notes[i] * 1.03, i * 0.055);
-          }
+          for (let i = 0; i < notes.length; i++) tone(notes[i], 0.2, 'triangle', 0.13, notes[i] * 1.03, i * 0.055);
           noise(0.25, 0.14, 1050, 0);
         }
         if (isBigJackpot) {
           setTimeout(() => {
             if (!playCdnSfx('sfx_jackpot', 0.72)) {
               const notes = [659.25, 783.99, 1046.5, 1318.51, 1567.98];
-              for (let i = 0; i < notes.length; i++) {
-                tone(notes[i], 0.18, 'triangle', 0.13, notes[i] * 1.04, i * 0.045);
-              }
+              for (let i = 0; i < notes.length; i++) tone(notes[i], 0.18, 'triangle', 0.13, notes[i] * 1.04, i * 0.045);
             }
           }, 160);
         }
@@ -590,9 +666,7 @@
       },
       surgeStart() {
         const chord = [392.0, 523.25, 659.25, 783.99, 1046.5];
-        for (let i = 0; i < chord.length; i++) {
-          tone(chord[i], 0.28, 'sawtooth', 0.09, chord[i] * 1.05, i * 0.05);
-        }
+        for (let i = 0; i < chord.length; i++) tone(chord[i], 0.28, 'sawtooth', 0.09, chord[i] * 1.05, i * 0.05);
         noise(0.24, 0.12, 2400, 0.02);
       },
       upgrade() {
@@ -604,55 +678,6 @@
       },
     };
   })();
-
-  // ===== UTILITIES =====
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-  }
-
-  function lerp(a, b, t) {
-    return a + (b - a) * t;
-  }
-
-  function randRange(lo, hi) {
-    return lo + Math.random() * (hi - lo);
-  }
-
-  function formatMoney(n) {
-    return '$' + Math.floor(Math.max(0, n)).toLocaleString();
-  }
-
-  function formatWeight(kg) {
-    if (kg >= 1000) return (kg / 1000).toFixed(2) + 't';
-    if (kg >= 100) return Math.round(kg).toLocaleString() + ' kg';
-    return kg.toFixed(1) + ' kg';
-  }
-
-  function getWaterDef(id) {
-    return WATERS.find(w => w.id === id) || WATERS[0];
-  }
-
-  function getEquippedRod() {
-    return RODS[clamp(cloudState.rodIdx, 0, RODS.length - 1)] || RODS[0];
-  }
-
-  function getActiveBaitDef() {
-    if (!cloudState.activeBait) return null;
-    if ((cloudState.baits[cloudState.activeBait] || 0) <= 0) return null;
-    return BAITS.find(b => b.id === cloudState.activeBait) || null;
-  }
-
-  function getFishById(id) {
-    return FISH_CATALOG.find(f => f.id === id) || FISH_CATALOG[0];
-  }
-
-  function getBestiaryCount() {
-    let n = 0;
-    for (let i = 0; i < FISH_CATALOG.length; i++) {
-      if (cloudState.bestiary[FISH_CATALOG[i].id]) n++;
-    }
-    return n;
-  }
 
   // ===== RUNTIME STATE =====
   const state = {
@@ -667,20 +692,20 @@
     spaceDown: false,
     modalOpen: null,
 
-    // Cast & Bobber
+    // Cast & 3D Bobber Coordinates
     castPower: 0,
     castDir: 1,
     castPerfect: false,
     flightT: 0,
-    bobberStartX: 290,
-    bobberStartY: 420,
-    bobberTargetX: 520,
-    bobberTargetY: 535,
-    bobberX: 520,
-    bobberY: 535,
+    bobberStart: { x: -1.1, y: 2.3, z: 3.1 },
+    bobberTarget: { x: 2.2, y: 0, z: -2.4 },
+    bobberPos: { x: 2.2, y: 0, z: -2.4 },
+    bobberVisible: false,
+    bobberDip: 0,
     rodBend: 0,
+    rodSwing: 0,
 
-    // Bite
+    // Bite & Recover
     waitTimer: 0,
     nibbleTimer: 0,
     biteTimer: 0,
@@ -692,7 +717,6 @@
     hookedWeight: 0,
     hookedMutation: null,
     hookedValue: 0,
-    hookedBaitMult: 1,
     barPos: 0.5,
     barVel: 0,
     fishPos: 0.52,
@@ -708,11 +732,9 @@
     reelSparkAccum: 0,
     reelHapticAccum: 0,
 
-    // Hot-Streak, Dynamic Camera Tension & Heartbeat
+    // Streak, Dynamic Camera Tension & Heartbeat
     catchStreak: 0,
     camZoom: 1.0,
-    camFocusX: CANVAS_W * 0.5,
-    camFocusY: WATERLINE_Y + 20,
     heartbeatTimer: 0,
     heartbeatFlash: 0,
 
@@ -721,37 +743,24 @@
     isMythicTeaseCast: false,
     lastNearMiss: null,
 
-    // Rolling Cash & Punching HUD Pill
+    // Cash Pill Roll & Pop
     displayCash: 0,
     lastRenderedCash: -1,
-    cashPillScale: 1.0,
+    cashPopTimer: 0,
 
-    // Live [SERVER] Catch Ticker
-    tickerTimer: 4.5,
-    tickerText: '',
-    tickerSelf: false,
-    tickerCursor: 0,
-
-    // Micro-Quest & Sunken Treasure Chest Roulette
+    // Micro-Quest & Sunken Chest Roulette
     questCompleteFlash: 0,
     pendingChest: null,
     chestSpin: {
-      active: false,
-      elapsed: 0,
-      duration: 1.5,
-      items: [],
-      targetIdx: 22,
-      lastTickIdx: 0,
-      settleJitter: 0,
-      settled: false,
-      reward: null,
-      isMythic: false,
+      active: false, elapsed: 0, duration: 1.5, items: [],
+      targetIdx: 22, lastTickIdx: 0, settleJitter: 0,
+      settled: false, reward: null, isMythic: false,
     },
 
     // Leap Climax & Catch Result
     leapT: 0,
-    leapStartX: 520,
-    leapStartY: 535,
+    leapFrozen: false,
+    leapStart: { x: 2.2, y: -0.6, z: -2.4 },
     lastCatch: null,
     coinStep: 0,
 
@@ -760,115 +769,1739 @@
     surgeTimer: 0,
     surgeCooldown: SURGE_INTERVAL,
     lightningAlpha: 0,
-    lightningBolt: null,
 
-    // Edit Mode Preview Leaping Megalodon
-    editLeapTimer: 1.5,
-    editLeapT: -1,
-
-    // Ambient Ocean Entities & Particles
-    shadows: [],
-    bubbles: [],
-    ripples: [],
-    particles: [],
-    coins: [],
+    // Floating 2D Callouts & World Ripples/Spray
     floatingTexts: [],
     snapLineTimer: 0,
 
-    // Leaderboard cache
+    // Demo & Stats
     globalLeaderboard: [],
     hudAccum: 0,
+    fpsAvg: 60,
   };
 
-  // ===== AMBIENT UNDERWATER SHADOWS =====
-  function spawnUnderwaterShadows() {
-    state.shadows = [];
-    const water = getWaterDef(cloudState.activeWater);
-    for (let i = 0; i < 12; i++) {
-      const isMythic = i === 11;
-      const depthLayer = isMythic ? 2 : (i % 3);
-      const yMin = depthLayer === 0 ? 575 : (depthLayer === 1 ? 720 : 900);
-      const yMax = depthLayer === 0 ? 710 : (depthLayer === 1 ? 895 : 1120);
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      state.shadows.push({
-        x: randRange(40, CANVAS_W - 40),
-        y: randRange(yMin, yMax),
-        baseY: randRange(yMin, yMax),
-        dir,
-        speed: isMythic ? randRange(24, 38) : randRange(36, 86),
-        size: isMythic ? randRange(135, 165) : randRange(26, 62),
-        phase: randRange(0, Math.PI * 2),
-        isMythic,
-        mythicSprite: water.ambientMythic,
-        attracted: false,
-        alpha: isMythic ? 0.42 : randRange(0.24, 0.46),
+  // ===== 3D ENGINE REFERENCES =====
+  const gfx = {
+    webglOk: false,
+    renderer: null,
+    scene: null,
+    camera: null,
+    post: null,
+    envRT: null,
+    skyMesh: null,
+    skyMat: null,
+    oceanMesh: null,
+    oceanMat: null,
+    hemi: null,
+    sun: null,
+    rim: null,
+    lanternLight: null,
+    boatGroup: null,
+    boatWakeRing: null,
+    anglerUpper: null,
+    anglerArmR: null,
+    anglerArmL: null,
+    anglerScarf: null,
+    rodRoot: null,
+    rodSegments: [],
+    rodTipAnchor: null,
+    rodTierDecor: null,
+    rodMaterials: null,
+    lineSegments: [],
+    bobberGroup: null,
+    bobberBeaconMat: null,
+    biomeGroups: Object.create(null),
+    biomeAnimators: Object.create(null),
+    swimFish: [],
+    bossShadow: null,
+    activeFish3D: null,
+    activeFishHost: null,
+    ripples3D: [],
+    spray3D: [],
+    coins3D: [],
+    tmpV1: null,
+    tmpV2: null,
+    tmpV3: null,
+    tmpQ: null,
+    tmpUp: null,
+  };
+
+  let GEO = null;
+  let MAT = null;
+
+  // ===== PROCEDURAL CANVAS PBR TEXTURES =====
+  function makeCanvasTex(w, h, drawFn, isData, maxAniso) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    drawFn(g, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    if (!isData) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(maxAniso || 4, 8);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function createWoodDeckPBR(maxAniso) {
+    const map = makeCanvasTex(512, 512, (g, W, H) => {
+      g.fillStyle = '#c48f55';
+      g.fillRect(0, 0, W, H);
+      const planks = 12;
+      const pw = W / planks;
+      for (let i = 0; i < planks; i++) {
+        const x = i * pw;
+        const shade = (i % 3 === 0) ? '#c9965c' : (i % 3 === 1 ? '#b88249' : '#ce9c63');
+        g.fillStyle = shade;
+        g.fillRect(x + 2, 0, pw - 4, H);
+        g.fillStyle = '#5c3b1e';
+        g.fillRect(x, 0, 2.5, H);
+        // Subtle wood grain
+        g.fillStyle = 'rgba(92, 59, 30, 0.14)';
+        for (let k = 0; k < 18; k++) {
+          g.fillRect(x + 4 + ((k * 17) % (pw - 8)), (k * 31) % H, 1.5, 44);
+        }
+      }
+      g.fillStyle = 'rgba(65, 40, 18, 0.25)';
+      for (let r = 1; r < 4; r++) {
+        g.fillRect(0, (H / 4) * r, W, 2);
+      }
+    }, false, maxAniso);
+
+    const roughnessMap = makeCanvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = 'rgb(142, 142, 142)';
+      g.fillRect(0, 0, W, H);
+      const planks = 12;
+      const pw = W / planks;
+      for (let i = 0; i < planks; i++) {
+        g.fillStyle = 'rgb(220, 220, 220)';
+        g.fillRect(i * pw, 0, 2, H);
+      }
+    }, true, maxAniso);
+
+    const bumpMap = makeCanvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = 'rgb(196, 196, 196)';
+      g.fillRect(0, 0, W, H);
+      const planks = 12;
+      const pw = W / planks;
+      for (let i = 0; i < planks; i++) {
+        g.fillStyle = 'rgb(60, 60, 60)';
+        g.fillRect(i * pw, 0, 2, H);
+      }
+    }, true, maxAniso);
+
+    [map, roughnessMap, bumpMap].forEach(t => {
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1.2, 2.0);
+    });
+    return { map, roughnessMap, bumpMap };
+  }
+
+  function createRockPBR(maxAniso, baseA, baseB) {
+    const map = makeCanvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = baseA;
+      g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 420; i++) {
+        const x = (i * 197) % W;
+        const y = (i * 353) % H;
+        const r = 6 + (i % 14);
+        g.fillStyle = (i & 1) ? baseB : 'rgba(255,255,255,0.06)';
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+    }, false, maxAniso);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    return map;
+  }
+
+  function createContactAOTex() {
+    return makeCanvasTex(128, 128, (g, W, H) => {
+      const gr = g.createRadialGradient(W * 0.5, H * 0.5, 6, W * 0.5, H * 0.5, W * 0.48);
+      gr.addColorStop(0, 'rgba(8, 24, 42, 0.55)');
+      gr.addColorStop(0.6, 'rgba(8, 24, 42, 0.22)');
+      gr.addColorStop(1, 'rgba(8, 24, 42, 0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, W, H);
+    }, false, 2);
+  }
+
+  // ===== CUSTOM GLSL SKY DOME SHADER =====
+  function createSkyDomeMaterial(isEnv) {
+    const w = getWaterDef(cloudState.activeWater);
+    return new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uZenith: { value: new THREE.Color(w.sky.zenith) },
+        uMid: { value: new THREE.Color(w.sky.mid) },
+        uHorizon: { value: new THREE.Color(w.sky.horizon) },
+        uSunColor: { value: new THREE.Color(w.sky.sunColor) },
+        uGlowColor: { value: new THREE.Color(w.sky.glowColor) },
+        uSunDir: { value: new THREE.Vector3(...w.sky.sunDir).normalize() },
+        uStarInt: { value: w.sky.starIntensity },
+        uCloudOp: { value: isEnv ? w.sky.cloudOpacity * 0.4 : w.sky.cloudOpacity },
+        uAuroraMix: { value: w.sky.auroraMix },
+        uTime: { value: 0 },
+        uSurge: { value: 0 },
+        uIsEnv: { value: isEnv ? 1.0 : 0.0 },
+      },
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vDir = normalize(position);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uZenith;',
+        'uniform vec3 uMid;',
+        'uniform vec3 uHorizon;',
+        'uniform vec3 uSunColor;',
+        'uniform vec3 uGlowColor;',
+        'uniform vec3 uSunDir;',
+        'uniform float uStarInt;',
+        'uniform float uCloudOp;',
+        'uniform float uAuroraMix;',
+        'uniform float uTime;',
+        'uniform float uSurge;',
+        'uniform float uIsEnv;',
+        'varying vec3 vDir;',
+        'float hash21(vec2 p) {',
+        '  p = fract(p * vec2(123.34, 456.21));',
+        '  p += dot(p, p + 45.32);',
+        '  return fract(p.x * p.y);',
+        '}',
+        'float noise2(vec2 p) {',
+        '  vec2 i = floor(p);',
+        '  vec2 f = fract(p);',
+        '  f = f * f * (3.0 - 2.0 * f);',
+        '  float a = hash21(i);',
+        '  float b = hash21(i + vec2(1.0, 0.0));',
+        '  float c = hash21(i + vec2(0.0, 1.0));',
+        '  float d = hash21(i + vec2(1.0, 1.0));',
+        '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
+        '}',
+        'void main() {',
+        '  vec3 d = normalize(vDir);',
+        '  float h = clamp(d.y, 0.0, 1.0);',
+        '  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.34, h));',
+        '  col = mix(col, uZenith, smoothstep(0.28, 0.88, h));',
+        '  // Below horizon subtle sea bounce',
+        '  if (d.y < 0.0) col = mix(uHorizon, uZenith * 0.45, clamp(-d.y * 2.5, 0.0, 1.0));',
+        '  // Sun / Celestial Disc + Halo',
+        '  float sd = max(dot(d, normalize(uSunDir)), 0.0);',
+        '  float halo = pow(sd, 6.0) * 0.45 + pow(sd, 36.0) * 0.72;',
+        '  float disc = smoothstep(0.9962, 0.9986, sd) * (1.55 - uIsEnv * 0.4);',
+        '  col += uGlowColor * halo + uSunColor * disc;',
+        '  // Stylized painterly clouds',
+        '  if (d.y > 0.03 && uCloudOp > 0.01) {',
+        '    vec2 uv = d.xz / (d.y + 0.24) * 1.45 + vec2(uTime * 0.014, uTime * 0.006);',
+        '    float n = noise2(uv) * 0.62 + noise2(uv * 2.3 + 4.1) * 0.38;',
+        '    float cl = smoothstep(0.52, 0.80, n) * smoothstep(0.03, 0.24, d.y) * uCloudOp;',
+        '    vec3 cTint = mix(uHorizon * 1.15, vec3(1.02, 0.99, 0.95), 0.6);',
+        '    col = mix(col, cTint, cl);',
+        '  }',
+        '  // Bioluminescent Aurora / Cosmic Nebula bands',
+        '  if (d.y > 0.04 && uAuroraMix > 0.01) {',
+        '    float wave = sin(d.x * 5.2 + uTime * 0.35 + sin(d.z * 3.4) * 1.6);',
+        '    float band = smoothstep(0.25, 0.95, 0.5 + 0.5 * wave) * smoothstep(0.05, 0.32, d.y) * smoothstep(0.88, 0.22, d.y);',
+        '    vec3 aCol = mix(vec3(0.14, 0.92, 0.98), vec3(0.92, 0.35, 0.95), 0.5 + 0.5 * sin(d.x * 3.0 - uTime * 0.2));',
+        '    col += aCol * band * uAuroraMix * 0.42;',
+        '  }',
+        '  // Crisp starfield for Twilight & Cosmic Abyss',
+        '  if (d.y > 0.06 && uStarInt > 0.01 && uIsEnv < 0.5) {',
+        '    vec2 suv = floor(d.xz / (d.y + 0.35) * 95.0);',
+        '    float s = hash21(suv);',
+        '    if (s > 0.986) {',
+        '      float tw = 0.65 + 0.35 * sin(uTime * 3.4 + s * 90.0);',
+        '      col += vec3(1.15, 1.18, 1.35) * tw * uStarInt * smoothstep(0.06, 0.3, d.y);',
+        '    }',
+        '  }',
+        '  // Abyssal Surge electric sky pulse',
+        '  if (uSurge > 0.01) {',
+        '    col += vec3(0.16, 0.55, 0.85) * uSurge * 0.22;',
+        '  }',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+  }
+
+  // ===== CUSTOM GLSL ANIMATED 3D OCEAN SURFACE SHADER =====
+  function createOceanMaterial() {
+    const w = getWaterDef(cloudState.activeWater);
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uWaveAmp: { value: w.ocean.waveAmp },
+        uShallowColor: { value: new THREE.Color(w.ocean.shallow) },
+        uMidColor: { value: new THREE.Color(w.ocean.mid) },
+        uDeepColor: { value: new THREE.Color(w.ocean.deep) },
+        uFoamColor: { value: new THREE.Color(w.ocean.foam) },
+        uSpecColor: { value: new THREE.Color(w.ocean.spec) },
+        uBioColor: { value: new THREE.Color(w.ocean.bioColor) },
+        uFresnelTint: { value: new THREE.Color(w.ocean.fresnelTint) },
+        uSunDir: { value: new THREE.Vector3(...w.sky.sunDir).normalize() },
+        uFogColor: { value: new THREE.Color(w.light.fogCol) },
+        uFogDensity: { value: w.light.fogDens },
+        uBioStrength: { value: w.ocean.bioStrength },
+        uSparkle: { value: w.ocean.sparkle },
+        uBoatPos: { value: new THREE.Vector2(BOAT_BASE_X, BOAT_BASE_Z) },
+        uBobberInfo: { value: new THREE.Vector3(2.2, -2.4, 0.0) }, // x, z, intensity
+        uSurge: { value: 0.0 },
+      },
+      vertexShader: [
+        'uniform float uTime;',
+        'uniform float uWaveAmp;',
+        'varying vec3 vWorldPos;',
+        'varying vec3 vNormal;',
+        'varying float vWaveH;',
+        'float waveH(vec2 p, float t, float amp) {',
+        '  float w1 = sin(p.x * 0.28 + p.y * 0.16 + t * 1.45) * 0.24;',
+        '  float w2 = sin(p.x * -0.19 + p.y * 0.34 + t * 1.85 + 1.3) * 0.16;',
+        '  float w3 = sin(p.x * 0.52 + p.y * -0.44 + t * 2.40 + 2.7) * 0.08;',
+        '  float w4 = cos(p.x * 0.85 + p.y * 0.72 - t * 2.95) * 0.045;',
+        '  return (w1 + w2 + w3 + w4) * amp;',
+        '}',
+        'void main() {',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  float h = waveH(wp.xz, uTime, uWaveAmp);',
+        '  float eps = 0.22;',
+        '  float hx = waveH(wp.xz + vec2(eps, 0.0), uTime, uWaveAmp) - h;',
+        '  float hz = waveH(wp.xz + vec2(0.0, eps), uTime, uWaveAmp) - h;',
+        '  wp.y += h;',
+        '  vWorldPos = wp.xyz;',
+        '  vWaveH = h / max(uWaveAmp, 0.01);',
+        '  vNormal = normalize(vec3(-hx / eps, 1.0, -hz / eps));',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform vec3 uShallowColor;',
+        'uniform vec3 uMidColor;',
+        'uniform vec3 uDeepColor;',
+        'uniform vec3 uFoamColor;',
+        'uniform vec3 uSpecColor;',
+        'uniform vec3 uBioColor;',
+        'uniform vec3 uFresnelTint;',
+        'uniform vec3 uSunDir;',
+        'uniform vec3 uFogColor;',
+        'uniform float uFogDensity;',
+        'uniform float uBioStrength;',
+        'uniform float uSparkle;',
+        'uniform vec2 uBoatPos;',
+        'uniform vec3 uBobberInfo;',
+        'uniform float uSurge;',
+        'varying vec3 vWorldPos;',
+        'varying vec3 vNormal;',
+        'varying float vWaveH;',
+        'float rippleNoise(vec2 p) {',
+        '  return sin(p.x * 1.9 + sin(p.y * 1.4)) * 0.5 + cos(p.y * 2.3 - sin(p.x * 1.7)) * 0.5;',
+        '}',
+        'void main() {',
+        '  vec3 V = normalize(cameraPosition - vWorldPos);',
+        '  float dist = length(cameraPosition - vWorldPos);',
+        '  // Animated micro-ripple normals for sparkling Wind Waker x Subnautica sheen',
+        '  vec2 p1 = vWorldPos.xz * 0.72 + vec2(uTime * 0.55, uTime * 0.32);',
+        '  vec2 p2 = vWorldPos.xz * 1.48 - vec2(uTime * 0.42, -uTime * 0.68);',
+        '  float r1 = rippleNoise(p1);',
+        '  float r2 = rippleNoise(p2);',
+        '  vec3 microN = normalize(vec3((r1 - r2) * 0.16, 1.0, (r1 + r2) * 0.16));',
+        '  vec3 N = normalize(mix(vNormal, microN, 0.42));',
+        '  vec3 L = normalize(uSunDir);',
+        '  // Shallow-to-deep translucent ocean gradient',
+        '  float depthT = clamp((dist - 10.0) / 56.0, 0.0, 1.0);',
+        '  float shallowPool = exp(-length(vWorldPos.xz - vec2(1.0, 0.5)) * 0.065);',
+        '  vec3 baseCol = mix(uMidColor, uDeepColor, smoothstep(0.15, 0.95, depthT));',
+        '  baseCol = mix(baseCol, uShallowColor, clamp(shallowPool * 0.72 + smoothstep(0.05, 0.42, vWaveH) * 0.45, 0.0, 1.0));',
+        '  // Subsurface scattering through backlit sunlit wave crests',
+        '  float sss = pow(clamp(dot(V, -L + N * 0.42), 0.0, 1.0), 2.8) * smoothstep(-0.08, 0.35, vWaveH);',
+        '  baseCol += uShallowColor * sss * 0.52;',
+        '  // Underwater caustic shimmer on sunlit shallows',
+        '  float caustic = smoothstep(0.58, 0.96, 0.5 + 0.5 * sin(p1.x * 2.1 + r2 * 2.2) * cos(p2.y * 2.0 - r1 * 2.0));',
+        '  baseCol += uShallowColor * caustic * shallowPool * 0.24;',
+        '  // Fresnel sky reflection',
+        '  float ndv = max(dot(N, V), 0.0);',
+        '  float fresnel = pow(1.0 - ndv, 3.6);',
+        '  vec3 col = mix(baseCol, uFresnelTint, clamp(fresnel * 0.72, 0.0, 0.78));',
+        '  // Crisp sun specular + HDR sparkling water glints',
+        '  vec3 H = normalize(L + V);',
+        '  float specBroad = pow(max(dot(N, H), 0.0), 42.0) * 0.58;',
+        '  float specGlint = pow(max(dot(N, H), 0.0), 220.0) * 1.45 * uSparkle;',
+        '  float twinkle = smoothstep(0.76, 0.99, abs(r1 * r2)) * pow(max(dot(N, H), 0.0), 18.0) * 1.15 * uSparkle;',
+        '  col += uSpecColor * (specBroad + specGlint + twinkle);',
+        '  // Stylized Wind Waker sea-foam crests + boat wake + bobber ripples',
+        '  float crestFoam = smoothstep(0.28, 0.46, vWaveH + r1 * 0.08) * (0.45 + 0.35 * smoothstep(0.3, 0.9, r2));',
+        '  float boatD = length((vWorldPos.xz - uBoatPos) * vec2(0.75, 0.46));',
+        '  float boatFoam = smoothstep(1.95, 1.42, boatD) * smoothstep(0.65, 1.18, boatD) * (0.65 + 0.35 * sin(boatD * 8.0 - uTime * 4.5));',
+        '  float bobFoam = 0.0;',
+        '  if (uBobberInfo.z > 0.01) {',
+        '    float bd = length(vWorldPos.xz - uBobberInfo.xy);',
+        '    float ring = sin(bd * 5.6 - uTime * 6.8) * 0.5 + 0.5;',
+        '    bobFoam = smoothstep(3.8, 0.2, bd) * smoothstep(0.68, 0.96, ring) * uBobberInfo.z * 0.85;',
+        '  }',
+        '  float foamMask = clamp(crestFoam * 0.55 + boatFoam * 0.75 + bobFoam, 0.0, 1.0);',
+        '  col = mix(col, uFoamColor, foamMask);',
+        '  // Biome-specific bioluminescent veins / magma fissures / astral shimmer',
+        '  if (uBioStrength > 0.05) {',
+        '    float vein = smoothstep(0.62, 0.95, abs(sin(vWorldPos.x * 0.48 + r1 * 2.4 + uTime * 0.9) * cos(vWorldPos.z * 0.44 - r2 * 2.2 - uTime * 0.7)));',
+        '    col += uBioColor * vein * uBioStrength * (0.45 + 0.55 * shallowPool);',
+        '  }',
+        '  // Abyssal Surge electric shimmer',
+        '  if (uSurge > 0.01) {',
+        '    float eLine = smoothstep(0.74, 0.98, abs(r1 + r2) * 0.5);',
+        '    col += vec3(0.45, 0.95, 1.45) * eLine * uSurge * 0.55;',
+        '  }',
+        '  // Seamless exponential horizon fog',
+        '  float fogFactor = 1.0 - exp(-dist * dist * uFogDensity * uFogDensity);',
+        '  col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+  }
+
+  // ===== 2-PASS HDR BLOOM + ACES FILMIC POST-PROCESSING =====
+  function initPostProcessing(renderer) {
+    try {
+      const gl = renderer.getContext();
+      if (!gl) return null;
+      const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      const hasFloatFBO = !!(isWebGL2 && gl.getExtension('EXT_color_buffer_float'));
+      const hasHalfFloatFBO = !!(hasFloatFBO || gl.getExtension('EXT_color_buffer_half_float'));
+      if (!hasHalfFloatFBO) return null;
+
+      const dpr = renderer.getPixelRatio();
+      const rw = Math.max(2, Math.round(viewW * dpr));
+      const rh = Math.max(2, Math.round(viewH * dpr));
+      const bw = Math.max(2, Math.round(rw * 0.45));
+      const bh = Math.max(2, Math.round(rh * 0.45));
+
+      const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: true,
+        samples: hasFloatFBO ? 4 : 0,
       });
-    }
-    state.bubbles = [];
-    for (let i = 0; i < 24; i++) {
-      state.bubbles.push({
-        x: randRange(20, CANVAS_W - 20),
-        y: randRange(WATERLINE_Y + 30, CANVAS_H - 20),
-        r: randRange(2.5, 7.5),
-        vy: randRange(22, 62),
-        wobble: randRange(0, Math.PI * 2),
+      const bloomOpts = {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: false,
+      };
+      const bloomA = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+      const bloomB = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const quadGeo = new THREE.PlaneGeometry(2, 2);
+      const passVert = [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+        '}',
+      ].join('\n');
+
+      const brightBlurHMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: sceneRT.texture },
+          uTexel: { value: new THREE.Vector2(1.4 / bw, 0.0) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'vec3 softBright(vec3 c) {',
+          '  float br = max(c.r, max(c.g, c.b));',
+          '  float thr = 0.98;',
+          '  float knee = 0.36;',
+          '  float soft = clamp(br - thr + knee, 0.0, 2.0 * knee);',
+          '  soft = (soft * soft) / (4.0 * knee + 0.0001);',
+          '  float contrib = max(soft, br - thr) / max(br, 0.0001);',
+          '  return c * max(contrib, 0.0);',
+          '}',
+          'void main() {',
+          '  vec3 acc = softBright(texture2D(tInput, vUv).rgb) * 0.227027;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 3.2307).rgb) * 0.070270;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 3.2307).rgb) * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
       });
+
+      const blurVMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: bloomA.texture },
+          uTexel: { value: new THREE.Vector2(0.0, 1.4 / bh) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vec3 acc = texture2D(tInput, vUv).rgb * 0.227027;',
+          '  acc += texture2D(tInput, vUv + uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv - uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv + uTexel * 3.2307).rgb * 0.070270;',
+          '  acc += texture2D(tInput, vUv - uTexel * 3.2307).rgb * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const compositeMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tScene: { value: sceneRT.texture },
+          tBloom: { value: bloomB.texture },
+          uExposure: { value: 0.87 },
+          uBloomStrength: { value: 0.28 },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tScene;',
+          'uniform sampler2D tBloom;',
+          'uniform float uExposure;',
+          'uniform float uBloomStrength;',
+          'varying vec2 vUv;',
+          'vec3 acesFilm(vec3 x) {',
+          '  const float a = 2.51;',
+          '  const float b = 0.03;',
+          '  const float c = 2.43;',
+          '  const float d = 0.59;',
+          '  const float e = 0.14;',
+          '  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);',
+          '}',
+          'void main() {',
+          '  vec3 hdr = texture2D(tScene, vUv).rgb;',
+          '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
+          '  vec3 col = hdr + bloom * uBloomStrength;',
+          '  col = acesFilm(col * uExposure);',
+          '  // Teal-ocean shadows + warm sunlit highlights split-tone',
+          '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  vec3 tealShadow = vec3(0.93, 1.00, 1.05);',
+          '  vec3 warmSun    = vec3(1.05, 1.01, 0.94);',
+          '  col *= mix(tealShadow, warmSun, smoothstep(0.18, 0.82, luma));',
+          '  // Gentle S-curve contrast & vibrancy',
+          '  col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);',
+          '  float sl = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  col = clamp(mix(vec3(sl), col, 1.13), 0.0, 1.0);',
+          '  vec2 p = vUv * 2.0 - 1.0;',
+          '  float vig = 1.0 - 0.11 * smoothstep(0.48, 1.44, dot(p, p));',
+          '  col *= vig;',
+          '  col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const sceneBright = new THREE.Scene();
+      sceneBright.add(new THREE.Mesh(quadGeo, brightBlurHMat));
+      const sceneBlurV = new THREE.Scene();
+      sceneBlurV.add(new THREE.Mesh(quadGeo, blurVMat));
+      const sceneComp = new THREE.Scene();
+      sceneComp.add(new THREE.Mesh(quadGeo, compositeMat));
+
+      return {
+        enabled: true,
+        sceneRT, bloomA, bloomB,
+        postCam, sceneBright, sceneBlurV, sceneComp,
+        brightBlurHMat, blurVMat, compositeMat,
+      };
+    } catch (_) {
+      return null;
     }
   }
 
-  // ===== HOT-STREAK, TICKER, MICRO-QUEST & SUNKEN CHEST SYSTEMS =====
-  function getStreakMeta(streak) {
-    const s = Math.max(0, Math.floor(streak || 0));
-    if (s < 2) return { streak: s, luckPct: 0, luckMult: 1.0, label: '', tierClass: '' };
-    if (s === 2) return { streak: s, luckPct: 30, luckMult: 1.30, label: '🔥 2x +30% LUCK!', tierClass: '' };
-    if (s === 3) return { streak: s, luckPct: 60, luckMult: 1.60, label: '🔥 3x +60% LUCK!', tierClass: 'hot' };
-    if (s === 4) return { streak: s, luckPct: 100, luckMult: 2.00, label: '🔥 4x +100% LUCK!', tierClass: 'hot' };
-    const pct = s === 5 ? 150 : Math.min(250, 150 + (s - 5) * 25);
-    return {
-      streak: s,
-      luckPct: pct,
-      luckMult: 1 + pct / 100,
-      label: `🔥 ${s}x +${pct}% MYTHIC LUCK!`,
-      tierClass: 'blazing',
+  // ===== SHARED 3D GEOMETRIES & PBR MATERIALS =====
+  function initShared3DAssets(maxAniso) {
+    if (GEO) return;
+    const wood = createWoodDeckPBR(maxAniso);
+    const sandRockTex = createRockPBR(maxAniso, '#dcc496', '#cbb07f');
+    const basaltTex = createRockPBR(maxAniso, '#202634', '#141926');
+    const aoTex = createContactAOTex();
+
+    GEO = {
+      box: new THREE.BoxGeometry(1, 1, 1),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 16),
+      cyl8: new THREE.CylinderGeometry(1, 1, 1, 10),
+      cylTaper: new THREE.CylinderGeometry(0.62, 1.0, 1, 16),
+      cone: new THREE.ConeGeometry(1, 1, 20),
+      cone6: new THREE.ConeGeometry(1, 1, 10),
+      sphere: new THREE.SphereGeometry(1, 24, 18),
+      sphereLow: new THREE.SphereGeometry(1, 12, 10),
+      dodeca: new THREE.DodecahedronGeometry(1, 0),
+      octa: new THREE.OctahedronGeometry(1, 0),
+      torus: new THREE.TorusGeometry(1, 0.072, 12, 36),
+      torusXZ: new THREE.TorusGeometry(1, 0.065, 12, 36),
+      ringFlat: new THREE.RingGeometry(0.89, 1.0, 48),
+      wakeRing: new THREE.RingGeometry(0.90, 1.0, 48),
+      aoPlane: new THREE.PlaneGeometry(1, 1),
+      coin: new THREE.CylinderGeometry(0.17, 0.17, 0.048, 16),
+    };
+    // STRICT RULE: Pre-orient all flat XZ discs/rings so runtime animation ONLY spins rotation.y!
+    GEO.torusXZ.rotateX(Math.PI * 0.5);
+    GEO.ringFlat.rotateX(-Math.PI * 0.5);
+    GEO.wakeRing.rotateX(-Math.PI * 0.5);
+    GEO.aoPlane.rotateX(-Math.PI * 0.5);
+    GEO.coin.rotateX(Math.PI * 0.5);
+
+    const std = (color, roughness, metalness, extra) => new THREE.MeshStandardMaterial(Object.assign({
+      color,
+      roughness: roughness ?? 0.5,
+      metalness: metalness ?? 0.1,
+      envMapIntensity: 1.15,
+    }, extra || {}));
+
+    MAT = {
+      contactAO: new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.45, depthWrite: false }),
+      woodDeck: new THREE.MeshStandardMaterial({
+        map: wood.map, roughnessMap: wood.roughnessMap, bumpMap: wood.bumpMap,
+        bumpScale: 0.12, roughness: 1.0, metalness: 0.05, envMapIntensity: 0.9,
+      }),
+      hullIvory: std(0xf5f9fc, 0.18, 0.22, { envMapIntensity: 1.45 }),
+      hullTeal: std(0x0c7a96, 0.2, 0.28, { envMapIntensity: 1.4 }),
+      hullNavy: std(0x102d4a, 0.28, 0.24, { envMapIntensity: 1.25 }),
+      brass: std(0xe2b657, 0.2, 0.86, { emissive: 0x6b470c, emissiveIntensity: 0.16, envMapIntensity: 1.5 }),
+      glass: std(0x9be7ff, 0.06, 0.28, { transparent: true, opacity: 0.62, envMapIntensity: 1.8 }),
+      lanternGlow: std(0xfff4c2, 0.14, 0.0, { emissive: 0xffc857, emissiveIntensity: 2.0 }),
+      skin: std(0xf2c29b, 0.65, 0.02, { envMapIntensity: 0.75 }),
+      sweater: std(0x1d4d75, 0.78, 0.02, { envMapIntensity: 0.7 }),
+      stripeWhite: std(0xf6fbfd, 0.76, 0.02, { envMapIntensity: 0.75 }),
+      hatCanvas: std(0xd9a84e, 0.72, 0.04, { envMapIntensity: 0.8 }),
+      scarfCoral: std(0xd94b43, 0.7, 0.02, { envMapIntensity: 0.75 }),
+      sand: new THREE.MeshStandardMaterial({ map: sandRockTex, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.65 }),
+      basalt: new THREE.MeshStandardMaterial({ map: basaltTex, roughness: 0.84, metalness: 0.12, envMapIntensity: 0.8 }),
+      palmTrunk: std(0x8a5b32, 0.88, 0.02, { envMapIntensity: 0.55 }),
+      palmLeaf: std(0x2d9c58, 0.68, 0.04, { envMapIntensity: 0.85, side: THREE.DoubleSide }),
+      coralPink: std(0xf47286, 0.55, 0.06, { emissive: 0x9d174d, emissiveIntensity: 0.18 }),
+      coralTeal: std(0x2dd4bf, 0.5, 0.08, { emissive: 0x0d9488, emissiveIntensity: 0.24 }),
+      lighthouseRed: std(0xc93838, 0.48, 0.12, { envMapIntensity: 1.0 }),
+      cloudWhite: std(0xfffaf2, 0.9, 0.0, { emissive: 0xfff0d6, emissiveIntensity: 0.16, envMapIntensity: 0.6 }),
+      bioCyan: std(0x67f8ff, 0.18, 0.1, { emissive: 0x06d6f5, emissiveIntensity: 1.75 }),
+      bioViolet: std(0xd896ff, 0.2, 0.12, { emissive: 0xa855f7, emissiveIntensity: 1.65 }),
+      jellyBell: std(0x9beeff, 0.12, 0.15, { emissive: 0x22d3ee, emissiveIntensity: 1.25, transparent: true, opacity: 0.78 }),
+      lavaGlow: std(0xffdd78, 0.18, 0.0, { emissive: 0xff5a14, emissiveIntensity: 2.3 }),
+      astralCrystal: std(0xc4b5fd, 0.14, 0.55, { emissive: 0x8b5cf6, emissiveIntensity: 1.35, envMapIntensity: 1.6 }),
+      astralGold: std(0xfde047, 0.18, 0.85, { emissive: 0xf59e0b, emissiveIntensity: 1.25, envMapIntensity: 1.6 }),
+      foamWhite: new THREE.MeshBasicMaterial({ color: 0xf6fdff, transparent: true, opacity: 0.78, depthWrite: false }),
+      sprayDrop: new THREE.MeshBasicMaterial({ color: 0xe6f9ff, transparent: true, opacity: 0.92 }),
+      lineMat: new THREE.MeshBasicMaterial({ color: 0xf6fbfd, transparent: true, opacity: 0.92 }),
+      coinGold: std(0xf5c042, 0.18, 0.88, { emissive: 0xd97706, emissiveIntensity: 0.65, envMapIntensity: 1.6 }),
+      shadowFish: std(0x0c344d, 0.35, 0.15, { transparent: true, opacity: 0.68 }),
     };
   }
 
-  function punchCashPill(targetScale) {
-    state.cashPillScale = Math.max(state.cashPillScale, targetScale || 1.26);
+  function addPart(parent, geo, mat, sx, sy, sz, px, py, pz, cast, rx, ry, rz) {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(px, py, pz);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    if (cast) { m.castShadow = true; m.receiveShadow = true; }
+    else m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+
+  // ===== BUILD GOLDEN-TRIMMED 3D SPEEDBOAT + ANGLER + 6-TIER FLEXING ROD =====
+  function buildSpeedboatAndAngler(scene) {
+    const boat = new THREE.Group();
+    boat.position.set(BOAT_BASE_X, 0, BOAT_BASE_Z);
+    boat.rotation.y = 0.42; // Angled gracefully toward open sea casting zone
+
+    // Lower teal keel & ivory hull
+    addPart(boat, GEO.box, MAT.hullTeal, 2.2, 0.52, 4.1, 0, 0.02, 0.1, true);
+    addPart(boat, GEO.box, MAT.hullIvory, 2.38, 0.44, 4.35, 0, 0.42, 0.0, true);
+    // Tapered sculpted bow nose
+    addPart(boat, GEO.cone, MAT.hullIvory, 1.38, 1.85, 0.72, 0, 0.32, -2.92, true, -Math.PI * 0.5, 0, 0);
+    addPart(boat, GEO.cone, MAT.hullTeal, 1.24, 1.72, 0.56, 0, -0.02, -2.84, true, -Math.PI * 0.5, 0, 0);
+    // Procedural planked wooden deck
+    addPart(boat, GEO.box, MAT.woodDeck, 2.08, 0.14, 3.85, 0, 0.64, 0.12, false);
+    // Brushed maritime brass gunwale trim rails
+    addPart(boat, GEO.box, MAT.brass, 0.12, 0.14, 4.38, -1.16, 0.68, 0.0, true);
+    addPart(boat, GEO.box, MAT.brass, 0.12, 0.14, 4.38, 1.16, 0.68, 0.0, true);
+    addPart(boat, GEO.box, MAT.brass, 2.44, 0.14, 0.16, 0, 0.68, 2.18, true);
+    // Bow brass rail posts & railing
+    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.42, 0.045, -0.78, 0.88, -1.78, true);
+    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.42, 0.045, 0.78, 0.88, -1.78, true);
+    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.46, 0.045, 0, 0.90, -2.85, true);
+    addPart(boat, GEO.box, MAT.brass, 0.06, 0.06, 1.42, -0.40, 1.08, -2.32, true, 0, -0.58, 0);
+    addPart(boat, GEO.box, MAT.brass, 0.06, 0.06, 1.42, 0.40, 1.08, -2.32, true, 0, 0.58, 0);
+
+    // Console & sky-reflective tinted windshield
+    addPart(boat, GEO.box, MAT.hullIvory, 1.56, 0.56, 0.92, 0, 0.94, -0.78, true);
+    addPart(boat, GEO.box, MAT.brass, 1.62, 0.07, 0.96, 0, 1.24, -0.78, true);
+    addPart(boat, GEO.box, MAT.glass, 1.52, 0.56, 0.09, 0, 1.46, -1.12, false, 0.46, 0, 0);
+    // Helm brass wheel
+    addPart(boat, GEO.torus, MAT.brass, 0.25, 0.25, 0.25, -0.34, 1.28, -0.25, true, 0.4, 0, 0);
+    // Stern bench & outboard engine
+    addPart(boat, GEO.box, MAT.woodDeck, 1.88, 0.22, 0.62, 0, 0.84, 1.65, true);
+    addPart(boat, GEO.box, MAT.hullNavy, 0.52, 0.82, 0.62, 0, 0.78, 2.38, true);
+    addPart(boat, GEO.box, MAT.brass, 0.56, 0.08, 0.66, 0, 1.12, 2.38, true);
+    // Tackle chest & coiled rope
+    addPart(boat, GEO.box, MAT.scarfCoral, 0.56, 0.34, 0.36, -0.68, 0.86, 0.95, true);
+    addPart(boat, GEO.box, MAT.brass, 0.58, 0.06, 0.38, -0.68, 0.94, 0.95, true);
+    // Warm glowing bow brass lantern
+    addPart(boat, GEO.cyl8, MAT.brass, 0.14, 0.08, 0.14, 0, 1.08, -2.85, false);
+    addPart(boat, GEO.cyl8, MAT.lanternGlow, 0.11, 0.24, 0.11, 0, 1.22, -2.85, false);
+    addPart(boat, GEO.cone, MAT.brass, 0.16, 0.14, 0.16, 0, 1.38, -2.85, false);
+
+    const lanternLight = new THREE.PointLight(0xffcf70, 0.3, 14, 1.6);
+    lanternLight.position.set(0, 1.35, -2.85);
+    boat.add(lanternLight);
+    gfx.lanternLight = lanternLight;
+
+    // Flat XZ boat wake foam ring (ONLY rotates on rotation.y!)
+    const wake = new THREE.Mesh(GEO.wakeRing, new THREE.MeshBasicMaterial({
+      color: 0xf4fcff, transparent: true, opacity: 0.42, depthWrite: false,
+    }));
+    wake.scale.set(2.1, 1, 3.6);
+    wake.position.set(0, 0.06, 0.1);
+    boat.add(wake);
+    gfx.boatWakeRing = wake;
+
+    // ===== 3D ARTICULATED ANGLER =====
+    const angler = new THREE.Group();
+    angler.position.set(0.32, 0.72, 0.35);
+    angler.rotation.y = -0.35; // Facing open casting zone
+
+    // Boots & legs
+    addPart(angler, GEO.cyl8, MAT.hullNavy, 0.13, 0.72, 0.14, -0.17, 0.36, 0, true);
+    addPart(angler, GEO.cyl8, MAT.hullNavy, 0.13, 0.72, 0.14, 0.17, 0.36, 0, true);
+
+    // Upper torso pivot (leans back during casting & reeling!)
+    const upper = new THREE.Group();
+    upper.position.set(0, 0.72, 0);
+    angler.add(upper);
+    gfx.anglerUpper = upper;
+
+    // Striped maritime sweater torso
+    addPart(upper, GEO.cylTaper, MAT.sweater, 0.32, 0.76, 0.25, 0, 0.38, 0, true);
+    addPart(upper, GEO.box, MAT.stripeWhite, 0.56, 0.10, 0.42, 0, 0.48, 0, false);
+    addPart(upper, GEO.box, MAT.stripeWhite, 0.50, 0.10, 0.38, 0, 0.24, 0, false);
+
+    // Scarf
+    const scarf = new THREE.Group();
+    scarf.position.set(0, 0.74, 0);
+    addPart(scarf, GEO.torus, MAT.scarfCoral, 0.22, 0.22, 0.22, 0, 0, 0, false, Math.PI * 0.5, 0, 0);
+    addPart(scarf, GEO.box, MAT.scarfCoral, 0.12, 0.38, 0.05, -0.18, -0.12, 0.22, false, 0.35, 0.2, 0.22);
+    upper.add(scarf);
+    gfx.anglerScarf = scarf;
+
+    // Head & classic brass-buckled fisherman sou'wester hat
+    addPart(upper, GEO.sphere, MAT.skin, 0.25, 0.27, 0.25, 0, 0.98, 0, true);
+    addPart(upper, GEO.cyl, MAT.hatCanvas, 0.44, 0.06, 0.46, 0, 1.15, -0.02, true, -0.08, 0, 0);
+    addPart(upper, GEO.cylTaper, MAT.hatCanvas, 0.27, 0.22, 0.27, 0, 1.27, 0, true);
+    addPart(upper, GEO.cyl, MAT.hullNavy, 0.275, 0.06, 0.275, 0, 1.19, 0, false);
+
+    // Arms holding the rod
+    const armR = new THREE.Group();
+    armR.position.set(0.32, 0.62, 0);
+    addPart(armR, GEO.cyl8, MAT.sweater, 0.095, 0.56, 0.095, 0, -0.12, -0.22, true, 1.15, 0, 0);
+    addPart(armR, GEO.sphereLow, MAT.skin, 0.09, 0.09, 0.09, 0, -0.22, -0.48, false);
+    upper.add(armR);
+    gfx.anglerArmR = armR;
+
+    const armL = new THREE.Group();
+    armL.position.set(-0.30, 0.60, 0);
+    addPart(armL, GEO.cyl8, MAT.sweater, 0.095, 0.54, 0.095, 0.16, -0.14, -0.22, true, 1.15, 0, -0.45);
+    addPart(armL, GEO.sphereLow, MAT.skin, 0.09, 0.09, 0.09, 0.28, -0.22, -0.46, false);
+    upper.add(armL);
+    gfx.anglerArmL = armL;
+
+    // ===== 8-SEGMENT ARTICULATED 3D FISHING ROD (6 VISUAL TIERS) =====
+    const rodRoot = new THREE.Group();
+    rodRoot.position.set(0.06, -0.20, -0.50);
+    rodRoot.rotation.set(-0.55, 0, 0);
+    armR.add(rodRoot);
+    gfx.rodRoot = rodRoot;
+
+    const shaftMat = new THREE.MeshStandardMaterial({
+      color: RODS[0].shaftHex, roughness: 0.28, metalness: 0.52,
+      emissive: RODS[0].emissiveHex, emissiveIntensity: RODS[0].emissiveInt, envMapIntensity: 1.4,
+    });
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: RODS[0].tipHex, roughness: 0.16, metalness: 0.35,
+      emissive: RODS[0].tipHex, emissiveIntensity: 0.85, envMapIntensity: 1.6,
+    });
+    gfx.rodMaterials = { shaftMat, tipMat };
+
+    // Handle & brass reel spool
+    addPart(rodRoot, GEO.cyl8, MAT.woodDeck, 0.055, 0.52, 0.055, 0, -0.05, 0, true);
+    addPart(rodRoot, GEO.cyl, MAT.brass, 0.095, 0.12, 0.095, 0.08, 0.22, -0.07, true, 0, 0, Math.PI * 0.5);
+
+    const segLen = 0.52;
+    let parentSeg = rodRoot;
+    gfx.rodSegments = [];
+    for (let i = 0; i < 8; i++) {
+      const pivot = new THREE.Group();
+      pivot.position.set(0, i === 0 ? 0.22 : segLen, 0);
+      const radius = lerp(0.046, 0.015, i / 7);
+      const segMat = i >= 6 ? tipMat : shaftMat;
+      addPart(pivot, GEO.cyl8, segMat, radius, segLen, radius, 0, segLen * 0.5, 0, i < 4);
+      if (i === 2 || i === 5 || i === 7) {
+        addPart(pivot, GEO.torus, MAT.brass, radius * 1.9, radius * 1.9, radius * 1.9, 0, segLen * 0.9, -radius * 1.6, false);
+      }
+      parentSeg.add(pivot);
+      gfx.rodSegments.push(pivot);
+      parentSeg = pivot;
+    }
+
+    const tipAnchor = new THREE.Group();
+    tipAnchor.position.set(0, segLen, 0);
+    parentSeg.add(tipAnchor);
+    gfx.rodTipAnchor = tipAnchor;
+
+    // Tier-specific tip ornament (Trident prongs / Celestial starlight halo!)
+    const tierDecor = new THREE.Group();
+    tipAnchor.add(tierDecor);
+    gfx.rodTierDecor = tierDecor;
+
+    boat.add(angler);
+    scene.add(boat);
+    gfx.boatGroup = boat;
+
+    updateRodVisuals(cloudState.rodIdx);
+  }
+
+  function updateRodVisuals(rodIdx) {
+    if (!gfx.rodMaterials || !gfx.rodTierDecor) return;
+    const r = RODS[clamp(rodIdx, 0, RODS.length - 1)] || RODS[0];
+    gfx.rodMaterials.shaftMat.color.setHex(r.shaftHex);
+    gfx.rodMaterials.shaftMat.emissive.setHex(r.emissiveHex);
+    gfx.rodMaterials.shaftMat.emissiveIntensity = r.emissiveInt;
+    gfx.rodMaterials.tipMat.color.setHex(r.tipHex);
+    gfx.rodMaterials.tipMat.emissive.setHex(r.tipHex);
+    gfx.rodMaterials.tipMat.emissiveIntensity = Math.max(0.55, r.emissiveInt * 1.15);
+
+    const dec = gfx.rodTierDecor;
+    while (dec.children.length) dec.remove(dec.children[0]);
+    if (r.id === 'trident') {
+      addPart(dec, GEO.cone6, gfx.rodMaterials.tipMat, 0.07, 0.42, 0.07, 0, 0.18, 0, false);
+      addPart(dec, GEO.cone6, gfx.rodMaterials.tipMat, 0.055, 0.34, 0.055, -0.15, 0.14, 0, false, 0, 0, 0.34);
+      addPart(dec, GEO.cone6, gfx.rodMaterials.tipMat, 0.055, 0.34, 0.055, 0.15, 0.14, 0, false, 0, 0, -0.34);
+    } else if (r.id === 'celestial') {
+      addPart(dec, GEO.octa, gfx.rodMaterials.tipMat, 0.13, 0.22, 0.13, 0, 0.15, 0, false);
+      addPart(dec, GEO.torusXZ, MAT.astralGold, 0.22, 0.22, 0.22, 0, 0.15, 0, false);
+    } else if (r.id === 'neon' || r.id === 'magma') {
+      addPart(dec, GEO.octa, gfx.rodMaterials.tipMat, 0.08, 0.15, 0.08, 0, 0.08, 0, false);
+    }
+  }
+
+  // ===== BUILD 3D FISHING LINE & GLOWING BOBBER =====
+  function buildLineAndBobber(scene) {
+    gfx.lineSegments = [];
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(GEO.cyl8, MAT.lineMat);
+      m.visible = false;
+      scene.add(m);
+      gfx.lineSegments.push(m);
+    }
+
+    const bob = new THREE.Group();
+    addPart(bob, GEO.sphere, new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.18, metalness: 0.15, envMapIntensity: 1.4 }), 0.26, 0.26, 0.26, 0, 0.10, 0, true);
+    addPart(bob, GEO.sphere, MAT.hullIvory, 0.265, 0.14, 0.265, 0, -0.02, 0, false);
+    addPart(bob, GEO.cyl8, MAT.brass, 0.035, 0.42, 0.035, 0, 0.32, 0, false);
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8dc, emissive: 0xfbbf24, emissiveIntensity: 1.6, roughness: 0.12,
+    });
+    gfx.bobberBeaconMat = beaconMat;
+    addPart(bob, GEO.sphereLow, beaconMat, 0.085, 0.085, 0.085, 0, 0.54, 0, false);
+    bob.visible = false;
+    scene.add(bob);
+    gfx.bobberGroup = bob;
+  }
+
+  // ===== BUILD 4 DISTINCT 3D SEA BIOME HORIZONS =====
+  function buildPalmTree(parent, x, y, z, scale, rotY) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    g.scale.setScalar(scale);
+    let px = 0;
+    let py = 0;
+    for (let i = 0; i < 5; i++) {
+      const seg = addPart(g, GEO.cylTaper, MAT.palmTrunk, 0.24 - i * 0.022, 0.95, 0.24 - i * 0.022, px, py + 0.45, 0, true, 0, 0, -0.12 * i);
+      px += 0.11 * i;
+      py += 0.86;
+      void seg;
+    }
+    for (let f = 0; f < 6; f++) {
+      const a = (f / 6) * Math.PI * 2;
+      const frond = new THREE.Group();
+      frond.position.set(px, py + 0.1, 0);
+      frond.rotation.y = a;
+      addPart(frond, GEO.cone6, MAT.palmLeaf, 0.42, 2.35, 0.12, 0, 0.15, 1.05, false, 1.25, 0, 0);
+      g.add(frond);
+    }
+    parent.add(g);
+  }
+
+  function buildSeaBiomes(scene) {
+    // 1. SUNNY REEF: Turquoise Coral Islets, Palms, Striped Lighthouse, Buoy, Seagulls, Clouds
+    const reef = new THREE.Group();
+    const reefAnim = { clouds: [], gulls: [], buoy: null, beacon: null };
+
+    // Left Coral Islet + Lighthouse (framed heroically inside portrait 9:16 vista!)
+    const leftIsle = new THREE.Group();
+    leftIsle.position.set(-7.6, -0.55, -24);
+    addPart(leftIsle, GEO.cylTaper, MAT.sand, 5.2, 2.2, 4.4, 0, 0.45, 0, false);
+    addPart(leftIsle, GEO.dodeca, MAT.sand, 2.4, 1.5, 2.2, -1.4, 1.2, -0.6, false);
+    addPart(leftIsle, GEO.dodeca, MAT.coralPink, 0.95, 0.72, 0.9, 3.1, 0.45, 1.8, false);
+    addPart(leftIsle, GEO.dodeca, MAT.coralTeal, 0.85, 0.7, 0.8, 3.8, 0.4, 0.8, false);
+    // Striped maritime lighthouse
+    addPart(leftIsle, GEO.cylTaper, MAT.hullIvory, 0.86, 4.8, 0.86, 0.6, 3.8, -0.3, true);
+    addPart(leftIsle, GEO.cylTaper, MAT.lighthouseRed, 0.83, 1.0, 0.83, 0.6, 2.8, -0.3, false);
+    addPart(leftIsle, GEO.cylTaper, MAT.lighthouseRed, 0.72, 0.95, 0.72, 0.6, 4.7, -0.3, false);
+    addPart(leftIsle, GEO.cyl, MAT.brass, 0.80, 0.20, 0.80, 0.6, 6.25, -0.3, false);
+    const beacon = addPart(leftIsle, GEO.cyl, MAT.lanternGlow, 0.46, 0.75, 0.46, 0.6, 6.70, -0.3, false);
+    addPart(leftIsle, GEO.cone, MAT.lighthouseRed, 0.82, 0.92, 0.82, 0.6, 7.45, -0.3, false);
+    reefAnim.beacon = beacon;
+    buildPalmTree(leftIsle, -2.0, 1.35, 0.6, 0.88, 0.8);
+    reef.add(leftIsle);
+
+    // Right Tropical Coral Atoll + Twin Palms (framed cleanly in right horizon!)
+    const rightIsle = new THREE.Group();
+    rightIsle.position.set(8.2, -0.5, -26);
+    addPart(rightIsle, GEO.cylTaper, MAT.sand, 5.8, 2.1, 4.8, 0, 0.4, 0, false);
+    addPart(rightIsle, GEO.sphere, MAT.palmLeaf, 2.8, 1.15, 2.2, 0.8, 1.35, -0.5, false);
+    addPart(rightIsle, GEO.dodeca, MAT.coralPink, 1.1, 0.78, 1.0, -3.2, 0.42, 1.8, false);
+    addPart(rightIsle, GEO.dodeca, MAT.coralTeal, 0.95, 0.68, 0.9, -2.2, 0.38, 2.7, false);
+    buildPalmTree(rightIsle, -1.2, 1.35, 0.3, 1.05, -0.45);
+    buildPalmTree(rightIsle, 1.9, 1.5, -0.9, 0.88, 2.1);
+    reef.add(rightIsle);
+
+    // Distant horizon coral islet with lone palm
+    const farIsle = new THREE.Group();
+    farIsle.position.set(0.4, -0.75, -46);
+    addPart(farIsle, GEO.cylTaper, MAT.sand, 7.2, 1.8, 4.2, 0, 0.3, 0, false);
+    addPart(farIsle, GEO.sphere, MAT.palmLeaf, 3.4, 1.1, 2.4, 0, 1.15, 0, false);
+    buildPalmTree(farIsle, 1.2, 1.2, 0.2, 1.0, 0.4);
+    reef.add(farIsle);
+
+    // Bobbing maritime navigation buoy
+    const buoy = new THREE.Group();
+    buoy.position.set(5.2, 0, -9.5);
+    addPart(buoy, GEO.cylTaper, MAT.lighthouseRed, 0.42, 0.62, 0.42, 0, 0.18, 0, true);
+    addPart(buoy, GEO.cyl, MAT.brass, 0.11, 0.78, 0.11, 0, 0.82, 0, false);
+    addPart(buoy, GEO.sphereLow, MAT.lanternGlow, 0.14, 0.14, 0.14, 0, 1.28, 0, false);
+    reef.add(buoy);
+    reefAnim.buoy = buoy;
+
+    // Stylized sunlit clouds & circling seagulls
+    for (let i = 0; i < 6; i++) {
+      const cl = new THREE.Group();
+      cl.position.set(-22 + i * 9.5, 11.5 + (i % 3) * 2.2, -34 - (i % 2) * 12);
+      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 3.2, 1.25, 1.6, 0, 0, 0, false);
+      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 2.1, 1.05, 1.4, 2.0, -0.18, 0.2, false);
+      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 2.2, 0.98, 1.3, -1.9, -0.22, -0.1, false);
+      reef.add(cl);
+      reefAnim.clouds.push({ g: cl, baseX: cl.position.x, spd: 0.42 + (i % 3) * 0.18 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const gull = new THREE.Group();
+      const wingL = addPart(gull, GEO.box, MAT.hullIvory, 0.85, 0.05, 0.22, -0.4, 0, 0, false);
+      const wingR = addPart(gull, GEO.box, MAT.hullIvory, 0.85, 0.05, 0.22, 0.4, 0, 0, false);
+      reef.add(gull);
+      reefAnim.gulls.push({ g: gull, wingL, wingR, ang: i * 1.57, rad: 8 + i * 1.8, y: 7.4 + (i % 2) * 1.8 });
+    }
+    scene.add(reef);
+    gfx.biomeGroups.reef = reef;
+    gfx.biomeAnimators.reef = t => {
+      for (let i = 0; i < reefAnim.clouds.length; i++) {
+        const c = reefAnim.clouds[i];
+        c.g.position.x = ((c.baseX + t * c.spd + 36) % 72) - 36;
+      }
+      for (let i = 0; i < reefAnim.gulls.length; i++) {
+        const b = reefAnim.gulls[i];
+        const a = b.ang + t * 0.42;
+        b.g.position.set(Math.cos(a) * b.rad, b.y + Math.sin(t * 2 + i) * 0.4, -17 + Math.sin(a) * b.rad * 0.65);
+        b.g.rotation.y = -a;
+        const flap = Math.sin(t * 7.5 + i * 2) * 0.42;
+        b.wingL.rotation.z = flap;
+        b.wingR.rotation.z = -flap;
+      }
+      if (reefAnim.buoy) {
+        reefAnim.buoy.position.y = sampleWaveHeight(5.2, -9.5, t, 0.92) - 0.05;
+        reefAnim.buoy.rotation.z = Math.sin(t * 1.7) * 0.14;
+      }
+      if (reefAnim.beacon) reefAnim.beacon.rotation.y = t * 1.6;
+    };
+
+    // 2. NEON TRENCH: Bioluminescent Coral Spires, Basalt Sea Arches, Floating Glowing 3D Jellyfish
+    const trench = new THREE.Group();
+    const trenchAnim = { jellies: [] };
+    const spireCoords = [
+      [-8.5, -22, 1.05], [8.8, -20, 1.0], [-4.5, -34, 1.3], [5.8, -32, 1.2], [-13, -15, 0.8], [13, -15, 0.85],
+    ];
+    for (let i = 0; i < spireCoords.length; i++) {
+      const [sx, sz, sc] = spireCoords[i];
+      const sp = new THREE.Group();
+      sp.position.set(sx, -1.0, sz);
+      addPart(sp, GEO.cone6, MAT.basalt, 2.8 * sc, 9.0 * sc, 2.6 * sc, 0, 4.0 * sc, 0, false);
+      const bioM = (i % 2 === 0) ? MAT.bioCyan : MAT.bioViolet;
+      addPart(sp, GEO.cone6, bioM, 0.65 * sc, 3.2 * sc, 0.65 * sc, 1.2 * sc, 2.6 * sc, 0.9 * sc, false, 0.25, 0, -0.35);
+      addPart(sp, GEO.cone6, bioM, 0.48 * sc, 2.3 * sc, 0.48 * sc, -1.0 * sc, 4.2 * sc, 0.8 * sc, false, -0.15, 0, 0.42);
+      addPart(sp, GEO.torus, bioM, 1.2 * sc, 1.2 * sc, 1.2 * sc, 0, 5.0 * sc, 0, false, Math.PI * 0.5, 0, 0);
+      trench.add(sp);
+    }
+    // Floating bioluminescent 3D jellyfish
+    for (let i = 0; i < 7; i++) {
+      const jf = new THREE.Group();
+      const bx = -7.8 + i * 2.65;
+      const bz = -14 - (i % 3) * 6.5;
+      const by = 2.8 + (i % 3) * 1.65;
+      jf.position.set(bx, by, bz);
+      const bellMat = (i % 2 === 0) ? MAT.jellyBell : MAT.bioViolet;
+      addPart(jf, GEO.sphere, bellMat, 0.78, 0.54, 0.78, 0, 0.2, 0, false);
+      for (let k = 0; k < 5; k++) {
+        const ka = (k / 5) * Math.PI * 2;
+        addPart(jf, GEO.cyl8, MAT.bioCyan, 0.036, 1.65, 0.036, Math.cos(ka) * 0.34, -0.82, Math.sin(ka) * 0.34, false);
+      }
+      trench.add(jf);
+      trenchAnim.jellies.push({ g: jf, bx, by, bz, phase: i * 1.1 });
+    }
+    trench.visible = false;
+    scene.add(trench);
+    gfx.biomeGroups.trench = trench;
+    gfx.biomeAnimators.trench = t => {
+      for (let i = 0; i < trenchAnim.jellies.length; i++) {
+        const j = trenchAnim.jellies[i];
+        const pulse = Math.sin(t * 2.2 + j.phase);
+        j.g.position.y = j.by + pulse * 0.55;
+        j.g.scale.set(1 + pulse * 0.08, 1 - pulse * 0.08, 1 + pulse * 0.08);
+        j.g.rotation.y = t * 0.35 + j.phase;
+      }
+    };
+
+    // 3. MAGMA CALDERA: Obsidian Basalt Sea Stacks, Glowing Volcano Peak, Rising Embers
+    const caldera = new THREE.Group();
+    const calderaAnim = { embers: [] };
+    const volcano = new THREE.Group();
+    volcano.position.set(0.4, -1.4, -44);
+    addPart(volcano, GEO.cylTaper, MAT.basalt, 9.2, 10.6, 8.6, 0, 4.8, 0, false);
+    addPart(volcano, GEO.cyl, MAT.lavaGlow, 5.4, 0.65, 5.4, 0, 10.15, 0, false);
+    for (let f = 0; f < 4; f++) {
+      const a = -0.58 + f * 0.39;
+      addPart(volcano, GEO.box, MAT.lavaGlow, 0.68, 9.8, 0.42, Math.sin(a) * 6.9, 5.2, Math.cos(a) * 6.9, false, -0.32, a, 0);
+    }
+    caldera.add(volcano);
+
+    const stackPos = [[-8.6, -20, 1.05], [9.2, -19, 1.0], [-12.5, -28, 0.95], [12.5, -28, 1.0]];
+    for (let i = 0; i < stackPos.length; i++) {
+      const [sx, sz, sc] = stackPos[i];
+      const st = new THREE.Group();
+      st.position.set(sx, -1.0, sz);
+      addPart(st, GEO.cone6, MAT.basalt, 3.0 * sc, 8.6 * sc, 2.8 * sc, 0, 3.9 * sc, 0, false);
+      addPart(st, GEO.box, MAT.lavaGlow, 0.32 * sc, 5.8 * sc, 0.32 * sc, 0.5 * sc, 3.2 * sc, 1.15 * sc, false, -0.25, 0.2, 0.1);
+      caldera.add(st);
+    }
+    for (let i = 0; i < 18; i++) {
+      const em = addPart(caldera, GEO.octa, MAT.lavaGlow, 0.14, 0.22, 0.14, randRange(-12, 12), randRange(1, 12), randRange(-32, -8), false);
+      calderaAnim.embers.push({ m: em, bx: em.position.x, spd: randRange(1.2, 2.4), ph: randRange(0, 6.28) });
+    }
+    caldera.visible = false;
+    scene.add(caldera);
+    gfx.biomeGroups.caldera = caldera;
+    gfx.biomeAnimators.caldera = t => {
+      for (let i = 0; i < calderaAnim.embers.length; i++) {
+        const e = calderaAnim.embers[i];
+        e.m.position.y = 0.6 + ((t * e.spd + e.ph * 2) % 14);
+        e.m.position.x = e.bx + Math.sin(t * 1.8 + e.ph) * 0.75;
+        e.m.rotation.y = t * 2.4 + e.ph;
+      }
+    };
+
+    // 4. COSMIC ABYSS: Floating Crystalline Astral Monoliths & Spinning Celestial Astrolabe Rings
+    const abyss = new THREE.Group();
+    const abyssAnim = { monoliths: [], rings: [] };
+    const monoPos = [[-7.2, -22, 0.95], [7.6, -21, 1.0], [0.2, -32, 1.25], [-13, -28, 0.8], [13, -27, 0.85]];
+    for (let i = 0; i < monoPos.length; i++) {
+      const [mx, mz, sc] = monoPos[i];
+      const mo = new THREE.Group();
+      mo.position.set(mx, 4.4 + (i % 2) * 1.8, mz);
+      addPart(mo, GEO.octa, MAT.astralCrystal, 1.5 * sc, 4.4 * sc, 1.5 * sc, 0, 0, 0, false);
+      const ringHolder = new THREE.Group();
+      ringHolder.rotation.x = 0.35;
+      ringHolder.rotation.z = (i % 2 === 0 ? 0.25 : -0.25);
+      const ring = new THREE.Mesh(GEO.torusXZ, MAT.astralGold);
+      ring.scale.setScalar(2.6 * sc);
+      ringHolder.add(ring);
+      mo.add(ringHolder);
+      abyss.add(mo);
+      abyssAnim.monoliths.push({ g: mo, baseY: mo.position.y, ph: i * 1.3 });
+      abyssAnim.rings.push({ r: ring, spd: (i % 2 === 0 ? 0.65 : -0.55) });
+    }
+    abyss.visible = false;
+    scene.add(abyss);
+    gfx.biomeGroups.abyss = abyss;
+    gfx.biomeAnimators.abyss = t => {
+      for (let i = 0; i < abyssAnim.monoliths.length; i++) {
+        const m = abyssAnim.monoliths[i];
+        m.g.position.y = m.baseY + Math.sin(t * 1.15 + m.ph) * 0.85;
+        m.g.rotation.y = t * 0.24 + m.ph;
+      }
+      for (let i = 0; i < abyssAnim.rings.length; i++) {
+        abyssAnim.rings[i].r.rotation.y = t * abyssAnim.rings[i].spd;
+      }
+    };
+  }
+
+  // ===== ARTICULATED 3D FISH & MYTHIC SEA MONSTER BUILDER =====
+  function buildFish3D(fishDef, mutation) {
+    const root = new THREE.Group();
+    const mutHex = mutation ? mutation.hex : null;
+    const bodyColor = mutation && mutation.key === 'golden' ? 0xf5c042
+      : (mutation && mutation.key === 'abyssal' ? 0x0b1630
+      : (mutation && mutation.key === 'celestial' ? 0x6b21a8 : new THREE.Color(fishDef.c1).getHex()));
+    const accentColor = mutHex || new THREE.Color(fishDef.fin).getHex();
+    const bellyColor = mutation && mutation.key === 'golden' ? 0xfef08a
+      : (mutation && mutation.key === 'abyssal' ? 0x22d3ee : new THREE.Color(fishDef.c2).getHex());
+
+    const isGlow = Boolean(mutation) || fishDef.rarity === 'mythic' || fishDef.rarity === 'legendary' || fishDef.water !== 'reef';
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: bodyColor,
+      roughness: mutation && mutation.key === 'golden' ? 0.14 : 0.22,
+      metalness: mutation && mutation.key === 'golden' ? 0.88 : (mutation && mutation.key === 'shiny' ? 0.62 : 0.28),
+      emissive: isGlow ? accentColor : 0x000000,
+      emissiveIntensity: mutation ? (mutation.key === 'celestial' ? 0.85 : 0.5) : (fishDef.rarity === 'mythic' ? 0.45 : 0.14),
+      envMapIntensity: 1.55,
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      color: accentColor,
+      roughness: 0.24,
+      metalness: 0.25,
+      emissive: accentColor,
+      emissiveIntensity: isGlow ? 0.85 : 0.22,
+      envMapIntensity: 1.4,
+      side: THREE.DoubleSide,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({ color: bellyColor, roughness: 0.34, metalness: 0.22, envMapIntensity: 1.2 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: isGlow ? 0xfff5b8 : 0x111827, emissiveIntensity: isGlow ? 1.5 : 0.2, roughness: 0.1 });
+    const toothMat = new THREE.MeshStandardMaterial({ color: 0xfffef8, roughness: 0.22, emissive: 0xffe4b5, emissiveIntensity: 0.25 });
+
+    const animParts = { tail: null, jaw: null, tentacles: [], wings: [], segments: [], halo: null };
+    const st = fishDef.style;
+
+    if (st === 'megalodon' || st === 'shark' || st === 'hammerhead') {
+      const big = st === 'megalodon' ? 1.28 : 0.98;
+      root.scale.setScalar(big);
+      // Streamlined sculpted torpedo shark torso
+      addPart(root, GEO.sphere, bodyMat, 0.72, 0.66, 2.05, 0, 0.04, 0, true);
+      addPart(root, GEO.sphere, darkMat, 0.62, 0.44, 1.62, 0, -0.22, 0.08, false);
+      // Iconic curved tall dorsal fin
+      addPart(root, GEO.cone, finMat, 0.12, 1.38, 0.72, 0, 0.92, -0.08, true, -0.38, 0, 0);
+      // Glowing gill slits on flanks
+      for (let gIdx = 0; gIdx < 3; gIdx++) {
+        addPart(root, GEO.box, finMat, 0.04, 0.28, 0.05, 0.68, 0.02, 0.65 - gIdx * 0.16, false, 0.18, 0, 0);
+        addPart(root, GEO.box, finMat, 0.04, 0.28, 0.05, -0.68, 0.02, 0.65 - gIdx * 0.16, false, 0.18, 0, 0);
+      }
+      // Twin swept pectoral fins
+      addPart(root, GEO.cone, finMat, 0.13, 1.38, 0.54, 0.88, -0.18, 0.24, true, 0.18, 0.2, -1.28);
+      addPart(root, GEO.cone, finMat, 0.13, 1.38, 0.54, -0.88, -0.18, 0.24, true, 0.18, -0.2, 1.28);
+      // Sculpted snout / Hammerhead T-bar
+      if (st === 'hammerhead') {
+        addPart(root, GEO.sphere, bodyMat, 0.96, 0.20, 0.34, 0, 0.08, 1.78, true);
+        addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, 0.84, 0.10, 1.82, false);
+        addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, -0.84, 0.10, 1.82, false);
+      } else {
+        addPart(root, GEO.sphere, bodyMat, 0.52, 0.40, 0.88, 0, 0.14, 1.66, true);
+        addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, 0.44, 0.20, 1.38, false);
+        addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, -0.44, 0.20, 1.38, false);
+      }
+      // Sculpted rounded articulated jaw lined with curved ivory fangs!
+      const jaw = new THREE.Group();
+      jaw.position.set(0, -0.18, 1.05);
+      addPart(jaw, GEO.sphere, darkMat, 0.44, 0.15, 0.62, 0, -0.04, 0.36, false);
+      addPart(jaw, GEO.sphere, new THREE.MeshStandardMaterial({ color: 0xff4d6d, emissive: accentColor, emissiveIntensity: 1.2 }), 0.34, 0.09, 0.46, 0, 0.05, 0.34, false);
+      for (let t = -2; t <= 2; t++) {
+        addPart(jaw, GEO.cone6, toothMat, 0.045, 0.20, 0.045, t * 0.12, 0.12, 0.64 - Math.abs(t) * 0.09, false);
+        addPart(root, GEO.cone6, toothMat, 0.05, 0.22, 0.05, t * 0.13, -0.05, 1.76 - Math.abs(t) * 0.1, false, Math.PI, 0, 0);
+      }
+      root.add(jaw);
+      animParts.jaw = jaw;
+      // Articulated crescent tail
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -1.78);
+      addPart(tail, GEO.cone, bodyMat, 0.38, 1.15, 0.38, 0, 0, -0.45, true, -Math.PI * 0.5, 0, 0);
+      addPart(tail, GEO.cone, finMat, 0.09, 1.48, 0.54, 0, 0.48, -1.12, true, -0.65, 0, 0);
+      addPart(tail, GEO.cone, finMat, 0.08, 0.96, 0.42, 0, -0.35, -1.02, true, 2.35, 0, 0);
+      root.add(tail);
+      animParts.tail = tail;
+    } else if (st === 'kraken') {
+      root.scale.setScalar(1.06);
+      // Colossal bulbous cosmic Kraken mantle crown + glowing crest fins + blazing eyes
+      addPart(root, GEO.sphere, bodyMat, 0.88, 1.32, 0.88, 0, 1.0, 0, true);
+      addPart(root, GEO.cone, finMat, 0.68, 0.88, 0.20, 0.68, 1.65, 0, false, 0, 0, -0.58);
+      addPart(root, GEO.cone, finMat, 0.68, 0.88, 0.20, -0.68, 1.65, 0, false, 0, 0, 0.58);
+      addPart(root, GEO.sphereLow, eyeMat, 0.20, 0.24, 0.16, 0.44, 0.50, 0.68, false);
+      addPart(root, GEO.sphereLow, eyeMat, 0.20, 0.24, 0.16, -0.44, 0.50, 0.68, false);
+      // 8 Orbiting articulated curving tentacles with starlight orbs
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const tent = new THREE.Group();
+        tent.position.set(Math.cos(a) * 0.54, 0.06, Math.sin(a) * 0.54);
+        tent.rotation.y = -a;
+        addPart(tent, GEO.cylTaper, bodyMat, 0.20, 0.92, 0.20, 0.28, -0.38, 0, true, 0, 0, 0.52);
+        addPart(tent, GEO.cylTaper, finMat, 0.13, 0.95, 0.13, 0.82, -0.92, 0, false, 0, 0, 0.95);
+        addPart(tent, GEO.octa, eyeMat, 0.11, 0.15, 0.11, 1.24, -1.16, 0, false);
+        root.add(tent);
+        animParts.tentacles.push({ g: tent, baseY: -a, phase: i * 0.78 });
+      }
+      const halo = new THREE.Mesh(GEO.torusXZ, MAT.astralGold);
+      halo.scale.setScalar(1.62);
+      halo.position.y = 0.82;
+      root.add(halo);
+      animParts.halo = halo;
+    } else if (st === 'wyrm' || st === 'eel') {
+      const sc = st === 'wyrm' ? 1.3 : 0.95;
+      root.scale.setScalar(sc);
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Group();
+        const r = lerp(0.46, 0.16, i / 5);
+        seg.position.set(0, 0, 1.4 - i * 0.62);
+        addPart(seg, GEO.sphere, i % 2 === 0 ? bodyMat : darkMat, r, r * 0.95, 0.45, 0, 0, 0, i < 3);
+        addPart(seg, GEO.cone6, finMat, 0.08, r * 1.45, 0.22, 0, r * 1.05, 0, false);
+        if (i === 0) {
+          addPart(seg, GEO.sphereLow, eyeMat, 0.11, 0.11, 0.11, 0.28, 0.14, 0.25, false);
+          addPart(seg, GEO.sphereLow, eyeMat, 0.11, 0.11, 0.11, -0.28, 0.14, 0.25, false);
+        }
+        root.add(seg);
+        animParts.segments.push({ g: seg, idx: i });
+      }
+    } else if (st === 'manta') {
+      root.scale.setScalar(1.15);
+      addPart(root, GEO.sphere, bodyMat, 0.62, 0.24, 1.12, 0, 0, 0, true);
+      const wingL = new THREE.Group();
+      addPart(wingL, GEO.cone6, finMat, 0.24, 1.85, 0.95, 0.88, 0, 0, true, 0, 0, -Math.PI * 0.5);
+      const wingR = new THREE.Group();
+      addPart(wingR, GEO.cone6, finMat, 0.24, 1.85, 0.95, -0.88, 0, 0, true, 0, 0, Math.PI * 0.5);
+      root.add(wingL);
+      root.add(wingR);
+      animParts.wings.push(wingL, wingR);
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -1.0);
+      addPart(tail, GEO.cylTaper, darkMat, 0.06, 1.7, 0.06, 0, 0, -0.82, false, Math.PI * 0.5, 0, 0);
+      root.add(tail);
+      animParts.tail = tail;
+    } else if (st === 'jelly') {
+      root.scale.setScalar(1.05);
+      addPart(root, GEO.sphere, bodyMat, 0.85, 0.65, 0.85, 0, 0.35, 0, true);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const tG = new THREE.Group();
+        tG.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+        addPart(tG, GEO.cyl8, finMat, 0.045, 1.45, 0.045, 0, -0.7, 0, false);
+        root.add(tG);
+        animParts.tentacles.push({ g: tG, baseY: a, phase: i });
+      }
+    } else if (st === 'angler' || st === 'lantern') {
+      const sc = st === 'angler' ? 1.18 : 0.82;
+      root.scale.setScalar(sc);
+      addPart(root, GEO.sphere, bodyMat, 0.86, 0.82, 1.05, 0, 0, 0, true);
+      addPart(root, GEO.sphereLow, eyeMat, 0.14, 0.14, 0.14, 0.45, 0.24, 0.72, false);
+      addPart(root, GEO.sphereLow, eyeMat, 0.14, 0.14, 0.14, -0.45, 0.24, 0.72, false);
+      // Bioluminescent dangling lure stalk!
+      addPart(root, GEO.cyl8, darkMat, 0.04, 1.1, 0.04, 0, 0.88, 0.72, false, 0.72, 0, 0);
+      addPart(root, GEO.sphereLow, MAT.lanternGlow, 0.20, 0.20, 0.20, 0, 1.12, 1.25, false);
+      for (let t = -2; t <= 2; t++) {
+        addPart(root, GEO.cone6, toothMat, 0.05, 0.22, 0.05, t * 0.15, -0.18, 0.96, false);
+      }
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -0.95);
+      addPart(tail, GEO.cone6, finMat, 0.09, 0.95, 0.62, 0, 0, -0.42, false, -Math.PI * 0.5, 0, 0);
+      root.add(tail);
+      animParts.tail = tail;
+    } else if (st === 'whale') {
+      root.scale.setScalar(1.42);
+      addPart(root, GEO.sphere, bodyMat, 0.92, 0.82, 2.05, 0, 0, 0, true);
+      addPart(root, GEO.sphere, darkMat, 0.76, 0.42, 1.75, 0, -0.32, 0.15, false);
+      addPart(root, GEO.cone6, finMat, 0.18, 1.35, 0.56, 0.92, -0.22, 0.35, true, 0.15, 0.15, -1.25);
+      addPart(root, GEO.cone6, finMat, 0.18, 1.35, 0.56, -0.92, -0.22, 0.35, true, 0.15, -0.15, 1.25);
+      addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, 0.65, 0.05, 1.25, false);
+      addPart(root, GEO.sphereLow, eyeMat, 0.12, 0.12, 0.12, -0.65, 0.05, 1.25, false);
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -1.85);
+      addPart(tail, GEO.box, finMat, 1.75, 0.12, 0.68, 0, 0, -0.52, true);
+      root.add(tail);
+      animParts.tail = tail;
+    } else {
+      // Perch / Clown / Koi / Swordfish / Barracuda
+      const isLong = st === 'sword' || st === 'barracuda';
+      const sc = isLong ? 1.12 : 0.92;
+      root.scale.setScalar(sc);
+      addPart(root, GEO.sphere, bodyMat, isLong ? 0.38 : 0.46, isLong ? 0.48 : 0.66, isLong ? 1.65 : 1.12, 0, 0, 0, true);
+      if (st === 'clown' || st === 'koi') {
+        addPart(root, GEO.cyl, MAT.hullIvory, 0.47, 0.24, 0.48, 0, 0, 0.22, false, Math.PI * 0.5, 0, 0);
+        addPart(root, GEO.cyl, MAT.hullIvory, 0.40, 0.20, 0.44, 0, 0, -0.32, false, Math.PI * 0.5, 0, 0);
+      }
+      if (st === 'sword') {
+        addPart(root, GEO.cone, finMat, 0.10, 1.65, 0.10, 0, 0.04, 2.25, false, Math.PI * 0.5, 0, 0);
+        addPart(root, GEO.cone6, finMat, 0.10, 1.25, 0.95, 0, 0.85, 0.0, true, -0.25, 0, 0);
+      } else {
+        addPart(root, GEO.cone6, finMat, 0.09, 0.78, 0.62, 0, 0.72, -0.05, true, -0.32, 0, 0);
+      }
+      addPart(root, GEO.cone6, finMat, 0.08, 0.68, 0.34, 0.48, -0.14, 0.16, false, 0.12, 0.2, -1.1);
+      addPart(root, GEO.cone6, finMat, 0.08, 0.68, 0.34, -0.48, -0.14, 0.16, false, 0.12, -0.2, 1.1);
+      addPart(root, GEO.sphereLow, eyeMat, 0.11, 0.11, 0.11, 0.26, 0.16, isLong ? 0.95 : 0.68, false);
+      addPart(root, GEO.sphereLow, eyeMat, 0.11, 0.11, 0.11, -0.26, 0.16, isLong ? 0.95 : 0.68, false);
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, isLong ? -1.48 : -1.02);
+      addPart(tail, GEO.cone6, finMat, 0.08, 0.92, 0.64, 0, 0, -0.38, true, -Math.PI * 0.5, 0, 0);
+      root.add(tail);
+      animParts.tail = tail;
+    }
+
+    if (mutation && !animParts.halo) {
+      const hMat = new THREE.MeshBasicMaterial({ color: mutation.hex, transparent: true, opacity: 0.62 });
+      const halo = new THREE.Mesh(GEO.torusXZ, hMat);
+      halo.scale.setScalar(1.35);
+      root.add(halo);
+      animParts.halo = halo;
+    }
+
+    root.userData.anim = animParts;
+    return root;
+  }
+
+  function animateFish3D(mesh, t, intensity) {
+    if (!mesh || !mesh.userData.anim) return;
+    const a = mesh.userData.anim;
+    const spd = 8.5 + (intensity || 1) * 7.5;
+    if (a.tail) a.tail.rotation.y = Math.sin(t * spd) * (0.42 + (intensity || 0) * 0.22);
+    if (a.jaw) a.jaw.rotation.x = 0.18 + Math.max(0, Math.sin(t * spd * 0.65)) * 0.42;
+    for (let i = 0; i < a.tentacles.length; i++) {
+      const tn = a.tentacles[i];
+      tn.g.rotation.z = Math.sin(t * spd * 0.6 + tn.phase) * 0.32;
+    }
+    for (let i = 0; i < a.wings.length; i++) {
+      const sgn = i === 0 ? 1 : -1;
+      a.wings[i].rotation.z = Math.sin(t * spd * 0.55) * 0.36 * sgn;
+    }
+    for (let i = 0; i < a.segments.length; i++) {
+      const sg = a.segments[i];
+      sg.g.position.x = Math.sin(t * spd * 0.7 - sg.idx * 0.75) * 0.26 * (sg.idx * 0.25);
+    }
+    if (a.halo) a.halo.rotation.y = t * 1.8; // Flat XZ halo spins cleanly on rotation.y!
+  }
+
+  // ===== AMBIENT SWIMMING 3D FISH SILHOUETTES & COLOSSAL BOSS FIN =====
+  function buildAmbientFish3D(scene) {
+    gfx.swimFish = [];
+    for (let i = 0; i < 10; i++) {
+      const g = new THREE.Group();
+      const sc = randRange(0.45, 0.92);
+      g.scale.setScalar(sc);
+      addPart(g, GEO.sphere, MAT.shadowFish, 0.32, 0.36, 0.95, 0, 0, 0, false);
+      const tail = new THREE.Group();
+      tail.position.set(0, 0, -0.82);
+      addPart(tail, GEO.cone6, MAT.shadowFish, 0.08, 0.65, 0.45, 0, 0, -0.25, false, -Math.PI * 0.5, 0, 0);
+      g.add(tail);
+      scene.add(g);
+      gfx.swimFish.push({
+        g, tail,
+        x: randRange(-6, 9), z: randRange(-14, 1),
+        ang: randRange(0, Math.PI * 2),
+        spd: randRange(1.4, 2.8),
+        depth: randRange(-0.55, -0.25),
+        phase: randRange(0, Math.PI * 2),
+        attracted: false,
+      });
+    }
+
+    // Colossal patrolling 3D Mythic Boss dorsal fin / Kraken crown
+    const boss = new THREE.Group();
+    const finMat = new THREE.MeshStandardMaterial({
+      color: 0x0e4f73, roughness: 0.22, metalness: 0.32,
+      emissive: 0x22d3ee, emissiveIntensity: 0.65, envMapIntensity: 1.5,
+    });
+    const finMesh = addPart(boss, GEO.cone6, finMat, 0.22, 1.95, 1.05, 0, 0.55, 0, true, -0.28, 0, 0);
+    const wakeMesh = new THREE.Mesh(GEO.wakeRing, new THREE.MeshBasicMaterial({
+      color: 0xdffbff, transparent: true, opacity: 0.65, depthWrite: false,
+    }));
+    wakeMesh.scale.set(1.8, 1, 2.8);
+    wakeMesh.position.y = 0.08;
+    boss.add(wakeMesh);
+    boss.position.set(6, -0.1, -11);
+    scene.add(boss);
+    gfx.bossShadow = { g: boss, finMat, finMesh, wakeMesh, x: 6, z: -11, ang: 0.4, tease: false };
+  }
+
+  // ===== 3D POOLED RIPPLES, WATER SPRAY & GOLD COINS =====
+  function init3DFXPools(scene) {
+    gfx.ripples3D = [];
+    for (let i = 0; i < 18; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xf0fbff, transparent: true, opacity: 0, depthWrite: false });
+      const m = new THREE.Mesh(GEO.ringFlat, mat); // Already pre-rotated -PI/2 on X!
+      m.visible = false;
+      scene.add(m);
+      gfx.ripples3D.push({ m, mat, active: false, x: 0, z: 0, age: 0, maxAge: 1, maxScale: 3.5 });
+    }
+
+    gfx.spray3D = [];
+    for (let i = 0; i < 84; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xecfbff, transparent: true, opacity: 0.92 });
+      const m = new THREE.Mesh(GEO.sphereLow, mat);
+      m.visible = false;
+      scene.add(m);
+      gfx.spray3D.push({ m, mat, active: false, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, sz: 0.12 });
+    }
+
+    gfx.coins3D = [];
+    for (let i = 0; i < 36; i++) {
+      const m = new THREE.Mesh(GEO.coin, MAT.coinGold);
+      m.visible = false;
+      scene.add(m);
+      gfx.coins3D.push({ m, active: false, vx: 0, vy: 0, vz: 0, life: 0, spin: 0 });
+    }
+  }
+
+  function spawn3DRipple(x, z, maxScale, colorHex, dur) {
+    for (let i = 0; i < gfx.ripples3D.length; i++) {
+      const r = gfx.ripples3D[i];
+      if (!r.active) {
+        r.active = true;
+        r.x = x;
+        r.z = z;
+        r.age = 0;
+        r.maxAge = dur || 0.95;
+        r.maxScale = maxScale || 3.4;
+        r.mat.color.setHex(colorHex || 0xf0fbff);
+        r.m.visible = true;
+        return;
+      }
+    }
+  }
+
+  function spawn3DSplash(x, y, z, count, power, colorHex) {
+    let spawned = 0;
+    for (let i = 0; i < gfx.spray3D.length && spawned < count; i++) {
+      const p = gfx.spray3D[i];
+      if (!p.active) {
+        p.active = true;
+        const ang = randRange(0, Math.PI * 2);
+        const hSpd = randRange(0.8, power * 0.55);
+        p.m.position.set(x + randRange(-0.4, 0.4), y + 0.12, z + randRange(-0.4, 0.4));
+        p.vx = Math.cos(ang) * hSpd;
+        p.vz = Math.sin(ang) * hSpd;
+        p.vy = randRange(power * 0.55, power * 1.15);
+        p.life = randRange(0.45, 0.92);
+        p.maxLife = p.life;
+        p.sz = randRange(0.08, 0.20);
+        p.mat.color.setHex(colorHex || (Math.random() < 0.6 ? 0xf2fcff : 0x7dd3fc));
+        p.m.scale.setScalar(p.sz);
+        p.m.visible = true;
+        spawned++;
+      }
+    }
+  }
+
+  function spawn3DCoinBurst(x, y, z, count) {
+    let spawned = 0;
+    state.coinStep = 0;
+    for (let i = 0; i < gfx.coins3D.length && spawned < count; i++) {
+      const c = gfx.coins3D[i];
+      if (!c.active) {
+        c.active = true;
+        const ang = randRange(0, Math.PI * 2);
+        c.m.position.set(x + randRange(-0.5, 0.5), y + 0.4, z + randRange(-0.5, 0.5));
+        c.vx = Math.cos(ang) * randRange(1.2, 3.8);
+        c.vz = Math.sin(ang) * randRange(1.2, 3.8);
+        c.vy = randRange(5.2, 9.6);
+        c.life = randRange(0.75, 1.25);
+        c.spin = randRange(0, Math.PI * 2);
+        c.m.visible = true;
+        spawned++;
+      }
+    }
+  }
+
+  // ===== APPLY SEA BIOME (OCEAN SHADER + SKY DOME + PMREM + LIGHTING + SCENERY) =====
+  function bakeSkyPMREM(waterDef) {
+    if (!gfx.renderer || !gfx.scene) return;
+    try {
+      const pmrem = new THREE.PMREMGenerator(gfx.renderer);
+      const envScene = new THREE.Scene();
+      const envMat = createSkyDomeMaterial(true);
+      envMat.uniforms.uZenith.value.setHex(waterDef.sky.zenith);
+      envMat.uniforms.uMid.value.setHex(waterDef.sky.mid);
+      envMat.uniforms.uHorizon.value.setHex(waterDef.sky.horizon);
+      envMat.uniforms.uSunColor.value.setHex(waterDef.sky.sunColor);
+      envMat.uniforms.uGlowColor.value.setHex(waterDef.sky.glowColor);
+      envMat.uniforms.uSunDir.value.set(...waterDef.sky.sunDir).normalize();
+      envMat.uniforms.uAuroraMix.value = waterDef.sky.auroraMix;
+      const envSphere = new THREE.Mesh(new THREE.SphereGeometry(20, 20, 14), envMat);
+      envScene.add(envSphere);
+      const nextRT = pmrem.fromScene(envScene, 0.04);
+      if (gfx.envRT) {
+        try { gfx.envRT.dispose(); } catch (_) {}
+      }
+      gfx.envRT = nextRT;
+      gfx.scene.environment = nextRT.texture;
+      envMat.dispose();
+      envSphere.geometry.dispose();
+      pmrem.dispose();
+    } catch (_) {}
+  }
+
+  function applySeaBiome(waterId) {
+    const w = getWaterDef(waterId);
+    if (!gfx.webglOk) return;
+
+    // Toggle biome 3D horizon groups
+    for (let i = 0; i < WATERS.length; i++) {
+      const id = WATERS[i].id;
+      if (gfx.biomeGroups[id]) gfx.biomeGroups[id].visible = (id === w.id);
+    }
+
+    // Update Sky Dome
+    if (gfx.skyMat) {
+      const u = gfx.skyMat.uniforms;
+      u.uZenith.value.setHex(w.sky.zenith);
+      u.uMid.value.setHex(w.sky.mid);
+      u.uHorizon.value.setHex(w.sky.horizon);
+      u.uSunColor.value.setHex(w.sky.sunColor);
+      u.uGlowColor.value.setHex(w.sky.glowColor);
+      u.uSunDir.value.set(...w.sky.sunDir).normalize();
+      u.uStarInt.value = w.sky.starIntensity;
+      u.uCloudOp.value = w.sky.cloudOpacity;
+      u.uAuroraMix.value = w.sky.auroraMix;
+    }
+
+    // Update Ocean Shader
+    if (gfx.oceanMat) {
+      const u = gfx.oceanMat.uniforms;
+      u.uWaveAmp.value = w.ocean.waveAmp;
+      u.uShallowColor.value.setHex(w.ocean.shallow);
+      u.uMidColor.value.setHex(w.ocean.mid);
+      u.uDeepColor.value.setHex(w.ocean.deep);
+      u.uFoamColor.value.setHex(w.ocean.foam);
+      u.uSpecColor.value.setHex(w.ocean.spec);
+      u.uBioColor.value.setHex(w.ocean.bioColor);
+      u.uFresnelTint.value.setHex(w.ocean.fresnelTint);
+      u.uSunDir.value.set(...w.sky.sunDir).normalize();
+      u.uFogColor.value.setHex(w.light.fogCol);
+      u.uFogDensity.value = w.light.fogDens;
+      u.uBioStrength.value = w.ocean.bioStrength;
+      u.uSparkle.value = w.ocean.sparkle;
+    }
+
+    // Update 3-Point Lights, Fog & Exposure
+    gfx.scene.background.setHex(w.light.bgCol);
+    gfx.scene.fog.color.setHex(w.light.fogCol);
+    gfx.scene.fog.density = w.light.fogDens;
+    gfx.hemi.color.setHex(w.light.hemiSky);
+    gfx.hemi.groundColor.setHex(w.light.hemiGround);
+    gfx.hemi.intensity = w.light.hemiInt;
+    gfx.sun.color.setHex(w.light.sunCol);
+    gfx.sun.intensity = w.light.sunInt;
+    gfx.sun.position.set(...w.light.sunPos);
+    gfx.rim.color.setHex(w.light.rimCol);
+    gfx.rim.intensity = w.light.rimInt;
+    if (gfx.lanternLight) gfx.lanternLight.intensity = w.light.lanternInt;
+    if (gfx.post && gfx.post.compositeMat) {
+      gfx.post.compositeMat.uniforms.uExposure.value = w.light.exposure;
+      gfx.post.compositeMat.uniforms.uBloomStrength.value = w.light.bloom;
+    }
+    if (gfx.bossShadow) {
+      gfx.bossShadow.finMat.emissive.setHex(w.ocean.bioColor);
+    }
+
+    bakeSkyPMREM(w);
+  }
+
+  // ===== INITIALIZE 3D SCENE & RENDERER =====
+  function init3DWorld() {
+    if (!THREE || !ui || !ui.canvas) return;
+    try {
+      const renderer = new THREE.WebGLRenderer({
+        canvas: ui.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.96;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      gfx.renderer = renderer;
+      gfx.webglOk = true;
+
+      gfx.tmpV1 = new THREE.Vector3();
+      gfx.tmpV2 = new THREE.Vector3();
+      gfx.tmpV3 = new THREE.Vector3();
+      gfx.tmpQ = new THREE.Quaternion();
+      gfx.tmpUp = new THREE.Vector3(0, 1, 0);
+
+      const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+      initShared3DAssets(maxAniso);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x65c6e6);
+      scene.fog = new THREE.FogExp2(0xcbeaf0, 0.0085);
+      gfx.scene = scene;
+
+      // Procedural Sky Dome
+      gfx.skyMat = createSkyDomeMaterial(false);
+      gfx.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(180, 28, 18), gfx.skyMat);
+      scene.add(gfx.skyMesh);
+
+      // Perspective Camera
+      const camera = new THREE.PerspectiveCamera(46, 720 / 1280, 0.3, 240);
+      camera.position.set(-0.6, 6.8, 13.8);
+      camera.lookAt(1.0, 0.4, -3.8);
+      gfx.camera = camera;
+
+      // 3-Point Lighting + 2048x2048 PCFSoftShadowMap
+      const hemi = new THREE.HemisphereLight(0xdff6ff, 0x2c8c99, 1.18);
+      scene.add(hemi);
+      gfx.hemi = hemi;
+
+      const sun = new THREE.DirectionalLight(0xfff3d4, 1.65);
+      sun.position.set(22, 34, -26);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.near = 6;
+      sun.shadow.camera.far = 110;
+      sun.shadow.camera.left = -22;
+      sun.shadow.camera.right = 22;
+      sun.shadow.camera.top = 24;
+      sun.shadow.camera.bottom = -24;
+      sun.shadow.bias = -0.0004;
+      sun.shadow.normalBias = 0.03;
+      scene.add(sun);
+      gfx.sun = sun;
+
+      const rim = new THREE.DirectionalLight(0x5eead4, 0.52);
+      rim.position.set(-22, 18, 22);
+      scene.add(rim);
+      gfx.rim = rim;
+
+      // Custom GLSL Animated 3D Ocean Surface
+      const oceanGeo = new THREE.PlaneGeometry(240, 240, 110, 110);
+      oceanGeo.rotateX(-Math.PI * 0.5);
+      gfx.oceanMat = createOceanMaterial();
+      gfx.oceanMesh = new THREE.Mesh(oceanGeo, gfx.oceanMat);
+      gfx.oceanMesh.receiveShadow = true;
+      scene.add(gfx.oceanMesh);
+
+      // World Actors
+      buildSeaBiomes(scene);
+      buildSpeedboatAndAngler(scene);
+      buildLineAndBobber(scene);
+      buildAmbientFish3D(scene);
+      init3DFXPools(scene);
+
+      // Host for the currently hooked / breaching 3D fish
+      gfx.activeFishHost = new THREE.Group();
+      scene.add(gfx.activeFishHost);
+
+      resizeViewport();
+      gfx.post = initPostProcessing(renderer);
+      applySeaBiome(cloudState.activeWater);
+    } catch (_) {
+      gfx.webglOk = false;
+    }
+  }
+
+  // ===== CRITICAL VIEWPORT RESIZE RULE =====
+  function resizeViewport() {
+    const w = Math.max(240, document.body.clientWidth || window.innerWidth || 720);
+    const h = Math.max(320, document.body.clientHeight || window.innerHeight || 1280);
+    viewW = w;
+    viewH = h;
+    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (ui && ui.fxCanvas) {
+      ui.fxCanvas.width = Math.round(w * fxDpr);
+      ui.fxCanvas.height = Math.round(h * fxDpr);
+    }
+
+    if (gfx.renderer && gfx.camera) {
+      gfx.renderer.setPixelRatio(fxDpr);
+      gfx.renderer.setSize(w, h, false);
+      const aspect = w / h;
+      gfx.camera.aspect = aspect;
+      gfx.camera.updateProjectionMatrix();
+
+      if (gfx.post && gfx.post.enabled) {
+        const rw = Math.max(2, Math.round(w * fxDpr));
+        const rh = Math.max(2, Math.round(h * fxDpr));
+        const bw = Math.max(2, Math.round(rw * 0.45));
+        const bh = Math.max(2, Math.round(rh * 0.45));
+        gfx.post.sceneRT.setSize(rw, rh);
+        gfx.post.bloomA.setSize(bw, bh);
+        gfx.post.bloomB.setSize(bw, bh);
+        gfx.post.brightBlurHMat.uniforms.uTexel.value.set(1.4 / bw, 0.0);
+        gfx.post.blurVMat.uniforms.uTexel.value.set(0.0, 1.4 / bh);
+      }
+    }
+  }
+
+  function worldToScreen(wx, wy, wz) {
+    if (!gfx.camera || !gfx.tmpV1) return { x: viewW * 0.5, y: viewH * 0.5 };
+    gfx.tmpV1.set(wx, wy, wz).project(gfx.camera);
+    return {
+      x: (gfx.tmpV1.x * 0.5 + 0.5) * viewW,
+      y: (-gfx.tmpV1.y * 0.5 + 0.5) * viewH,
+    };
+  }
+
+  // ===== HOT-STREAK, MICRO-QUESTS, SURGE & SUNKEN CHEST =====
+  function getStreakMeta(streak) {
+    const s = Math.max(0, Math.floor(streak || 0));
+    if (s < 2) return { streak: s, luckPct: 0, luckMult: 1.0, label: '', tierClass: '' };
+    if (s === 2) return { streak: s, luckPct: 30, luckMult: 1.30, label: '2x +30% LUCK', tierClass: '' };
+    if (s === 3) return { streak: s, luckPct: 60, luckMult: 1.60, label: '3x +60% LUCK', tierClass: 'hot' };
+    if (s === 4) return { streak: s, luckPct: 100, luckMult: 2.00, label: '4x +100% LUCK', tierClass: 'hot' };
+    const pct = s === 5 ? 150 : Math.min(250, 150 + (s - 5) * 25);
+    return { streak: s, luckPct: pct, luckMult: 1 + pct / 100, label: `${s}x +${pct}% MYTHIC`, tierClass: 'blazing' };
+  }
+
+  function punchCashPill() {
+    state.cashPopTimer = 0.22;
+    if (ui && ui.cashPill) {
+      ui.cashPill.classList.add('pop');
+    }
   }
 
   function activateAbyssalSurge(customToast) {
     state.surgeActive = true;
     state.surgeTimer = SURGE_DURATION;
     state.surgeCooldown = SURGE_INTERVAL;
-    triggerLightning();
+    state.lightningAlpha = 1.0;
+    state.shake = Math.max(state.shake, 14);
     SFX.surgeStart();
     hapticMedium();
-    showToast(customToast || '⚡ ABYSSAL SURGE! 2× MYTHIC LUCK!', 'mythic');
-    updateSurgeHud();
+    showToast(customToast || 'ABYSSAL SURGE: 2x MYTHIC LUCK', 'mythic');
+    updateHudUI();
   }
 
   function setMythicAlertVisible(visible) {
-    if (!ui || !ui.mythicAlertBanner) return;
-    ui.mythicAlertBanner.classList.toggle('hidden', !visible);
-  }
-
-  function clearColossalShadowFlag() {
-    for (let i = 0; i < state.shadows.length; i++) {
-      state.shadows[i].isTeaseColossal = false;
-    }
-  }
-
-  function broadcastServerTicker(text, isSelf) {
-    state.tickerText = text;
-    state.tickerSelf = Boolean(isSelf);
-    state.tickerTimer = isSelf ? 16.5 : randRange(15.0, 17.0);
-    if (!ui || !ui.serverTicker || !ui.tickerText) return;
-    ui.tickerText.textContent = text;
-    ui.serverTicker.classList.remove('hidden', 'self-broadcast', 'slide-in');
-    void ui.serverTicker.offsetWidth;
-    if (isSelf) ui.serverTicker.classList.add('self-broadcast');
-    ui.serverTicker.classList.add('slide-in');
+    if (ui && ui.mythicAlertBanner) ui.mythicAlertBanner.classList.toggle('hidden', !visible);
   }
 
   function getCurrentQuest() {
@@ -877,7 +2510,7 @@
   }
 
   function updateQuestHud() {
-    if (!ui || !ui.questBar || !ui.questText || !ui.questProg || !ui.questFill) return;
+    if (!ui || !ui.questBar) return;
     const q = getCurrentQuest();
     const prog = clamp(cloudState.questProgress || 0, 0, q.target);
     ui.questText.textContent = q.label;
@@ -895,29 +2528,31 @@
 
   function completeCurrentMicroQuest() {
     const q = getCurrentQuest();
-    state.questCompleteFlash = 0.75;
+    state.questCompleteFlash = 0.85;
     SFX.upgrade();
-    hapticSuccess();
+    hapticMedium();
 
     if (q.id === 'gold_cast') {
       cloudState.cash += 90;
       grantBaitReward('worm', 2);
-      spawnCoinFountain(360, 260, 18);
-      showToast('🎯 QUEST COMPLETE! +$90 + 2× GLOW WORMS!', 'gold');
+      punchCashPill();
+      spawn3DCoinBurst(state.bobberPos.x, 0.8, state.bobberPos.z, 12);
+      showToast('QUEST COMPLETE: +$90 + 2x GLOW WORMS', 'gold');
     } else if (q.id === 'catch_2_row') {
       state.pendingChest = { isMythic: false, source: 'quest' };
-      showToast('🎯 QUEST COMPLETE! 🧰 SUNKEN TREASURE CHEST!', 'gold');
+      showToast('QUEST COMPLETE: SUNKEN TREASURE CHEST', 'gold');
     } else if (q.id === 'streak_3') {
-      activateAbyssalSurge('🎯 3x STREAK QUEST! ⚡ INSTANT ABYSSAL SURGE (2× LUCK)!');
+      activateAbyssalSurge('3x STREAK QUEST: INSTANT ABYSSAL SURGE 2x');
     } else if (q.id === 'catch_rare') {
       cloudState.cash += 250;
       grantBaitReward('shrimp', 2);
-      spawnCoinFountain(360, 260, 26);
-      showToast('🎯 QUEST COMPLETE! +$250 + 2× STAR SHRIMP!', 'gold');
+      punchCashPill();
+      spawn3DCoinBurst(state.bobberPos.x, 0.8, state.bobberPos.z, 18);
+      showToast('QUEST COMPLETE: +$250 + 2x STAR SHRIMP', 'gold');
     } else if (q.id === 'catch_mutated') {
       grantBaitReward('chum', 1);
       state.pendingChest = { isMythic: true, source: 'quest' };
-      showToast('🎯 QUEST COMPLETE! 🧰 MYTHIC CHEST + MYTHIC CHUM!', 'mythic');
+      showToast('QUEST COMPLETE: MYTHIC CHEST + CHUM', 'mythic');
     }
 
     cloudState.questIdx = (cloudState.questIdx + 1) % MICRO_QUESTS.length;
@@ -936,14 +2571,12 @@
       }
       return;
     }
-
     if (eventType === 'gold_cast' && q.id === 'gold_cast') {
       cloudState.questProgress = Math.min(q.target, (cloudState.questProgress || 0) + 1);
       if (cloudState.questProgress >= q.target) completeCurrentMicroQuest();
       else updateQuestHud();
       return;
     }
-
     if (eventType === 'catch' && payload) {
       let progressed = false;
       if (q.id === 'catch_2_row') {
@@ -961,10 +2594,7 @@
       }
       if (progressed) {
         if (cloudState.questProgress >= q.target) completeCurrentMicroQuest();
-        else {
-          saveCloudState();
-          updateQuestHud();
-        }
+        else { saveCloudState(); updateQuestHud(); }
       }
     }
   }
@@ -990,36 +2620,27 @@
     const items = [];
     const chumTile = CHEST_REWARDS.find(x => x.id === 'chum_3') || CHEST_REWARDS[4];
     const jackpotTile = CHEST_REWARDS.find(x => x.id === 'jackpot_1000') || CHEST_REWARDS[5];
-
     for (let i = 0; i < totalTiles; i++) {
       items.push(CHEST_REWARDS[Math.floor(Math.random() * CHEST_REWARDS.length)]);
     }
     items[targetIdx] = reward;
-    // Near-miss tease tiles directly adjacent to the landing slot
     const flip = Math.random() < 0.5;
     items[targetIdx - 1] = reward.id === 'jackpot_1000' ? chumTile : (flip ? jackpotTile : chumTile);
     items[targetIdx + 1] = reward.id === 'chum_3' ? jackpotTile : (flip ? chumTile : jackpotTile);
 
     state.chestSpin = {
-      active: true,
-      elapsed: 0,
-      duration: 1.5,
-      items,
-      targetIdx,
-      lastTickIdx: 1,
-      settleJitter: randRange(-26, 26),
-      settled: false,
-      reward,
-      isMythic: chestMythic,
+      active: true, elapsed: 0, duration: 1.5, items, targetIdx,
+      lastTickIdx: 1, settleJitter: randRange(-22, 22),
+      settled: false, reward, isMythic: chestMythic,
     };
     state.pendingChest = null;
     state.modalOpen = 'chest';
     state.phase = 'REVEAL';
 
     if (ui && ui.chestOverlay && ui.rouletteTrack) {
-      ui.chestBadge.textContent = chestMythic ? '✨ MYTHIC SUNKEN CHEST' : '🧰 SUNKEN TREASURE CHEST';
+      ui.chestBadge.textContent = chestMythic ? 'MYTHIC SUNKEN CHEST' : 'SUNKEN TREASURE CHEST';
       ui.chestBadge.classList.toggle('mythic', chestMythic);
-      ui.chestTitle.textContent = 'SPINNING ABYSSAL LOOT...';
+      ui.chestTitle.textContent = 'ROLLING ABYSSAL LOOT...';
       ui.chestRewardBox.classList.add('hidden');
       ui.chestCollectBtn.classList.add('hidden');
       ui.rouletteTrack.innerHTML = '';
@@ -1027,15 +2648,14 @@
         const it = items[i];
         const tile = document.createElement('div');
         tile.className = 'roulette-tile ' + it.tier;
-        tile.dataset.idx = String(i);
-        tile.innerHTML = `<span class="rt-ico">${it.icon}</span><span class="rt-lbl">${it.label}</span>`;
+        tile.innerHTML = `<span class="rt-ico">${ICONS[it.iconKey] || ICONS.coin}</span><span class="rt-lbl">${it.label}</span>`;
         ui.rouletteTrack.appendChild(tile);
       }
-      const startX = ROULETTE_VIEWPORT_CENTER - (1 * ROULETTE_TILE_PITCH + 70);
+      const vpW = ui.rouletteTrack.parentElement ? ui.rouletteTrack.parentElement.clientWidth || 350 : 350;
+      const startX = vpW * 0.5 - (1 * ROULETTE_TILE_PITCH + 70);
       ui.rouletteTrack.style.transform = `translate3d(${startX.toFixed(1)}px, 0, 0)`;
       ui.chestOverlay.classList.remove('hidden');
     }
-
     SFX.unlock();
     hapticMedium();
   }
@@ -1044,13 +2664,14 @@
     if (!reward) return;
     if (reward.type === 'cash') {
       cloudState.cash += reward.amount;
-      spawnCoinFountain(360, 560, reward.amount >= 1000 ? 48 : 26);
-      showToast(`🧰 CHEST WIN: ${reward.label}!`, reward.amount >= 1000 ? 'mythic' : 'gold');
+      punchCashPill();
+      spawn3DCoinBurst(1.0, 1.0, -2.0, reward.amount >= 1000 ? 32 : 18);
+      showToast(`CHEST WIN: ${reward.label}`, reward.amount >= 1000 ? 'mythic' : 'gold');
     } else if (reward.type === 'bait') {
       grantBaitReward(reward.baitId, reward.amount);
-      showToast(`🧰 CHEST WIN: ${reward.icon} ${reward.label}!`, reward.baitId === 'chum' ? 'mythic' : 'info');
+      showToast(`CHEST WIN: ${reward.label}`, reward.baitId === 'chum' ? 'mythic' : 'info');
     } else if (reward.type === 'surge') {
-      activateAbyssalSurge('🧰 CHEST WIN! ⚡ ABYSSAL SURGE 2× ACTIVATED!');
+      activateAbyssalSurge('CHEST WIN: ABYSSAL SURGE 2x ACTIVATED');
     }
     saveCloudState();
     updateHudUI();
@@ -1059,19 +2680,21 @@
   function stepChestSpin(dt) {
     const cs = state.chestSpin;
     if (!cs.active || cs.settled) return;
-
     cs.elapsed += dt;
     const t = clamp(cs.elapsed / cs.duration, 0, 1);
     const eased = 1 - Math.pow(1 - t, 3.6);
-    const startOffset = ROULETTE_VIEWPORT_CENTER - (1 * ROULETTE_TILE_PITCH + 70);
-    const endOffset = ROULETTE_VIEWPORT_CENTER - (cs.targetIdx * ROULETTE_TILE_PITCH + 70) + cs.settleJitter;
+    const vpW = (ui && ui.rouletteTrack && ui.rouletteTrack.parentElement)
+      ? (ui.rouletteTrack.parentElement.clientWidth || 350) : 350;
+    const center = vpW * 0.5;
+    const startOffset = center - (1 * ROULETTE_TILE_PITCH + 70);
+    const endOffset = center - (cs.targetIdx * ROULETTE_TILE_PITCH + 70) + cs.settleJitter;
     const curX = lerp(startOffset, endOffset, eased);
 
     if (ui && ui.rouletteTrack) {
       ui.rouletteTrack.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)`;
     }
 
-    const curTileIdx = Math.round((ROULETTE_VIEWPORT_CENTER - 70 - curX) / ROULETTE_TILE_PITCH);
+    const curTileIdx = Math.round((center - 70 - curX) / ROULETTE_TILE_PITCH);
     if (curTileIdx !== cs.lastTickIdx) {
       cs.lastTickIdx = curTileIdx;
       SFX.rouletteTick(1 - t);
@@ -1085,14 +2708,13 @@
       const isJackpot = rew.tier === 't-jackpot' || rew.type === 'surge';
       applyChestReward(rew);
       SFX.catchFanfare(isJackpot);
-      hapticSuccess();
-      if (isJackpot) hapticHeavy();
+      hapticHeavy();
 
       if (ui && ui.rouletteTrack) {
         const winTile = ui.rouletteTrack.children[cs.targetIdx];
         if (winTile) winTile.classList.add('winner');
-        ui.chestTitle.textContent = isJackpot ? '🌟 MASSIVE CHEST JACKPOT!' : '🎁 SUNKEN LOOT UNLOCKED!';
-        ui.chestRewardIco.textContent = rew.icon;
+        ui.chestTitle.textContent = isJackpot ? 'MASSIVE TREASURE JACKPOT' : 'SUNKEN LOOT UNLOCKED';
+        ui.chestRewardIco.innerHTML = ICONS[rew.iconKey] || ICONS.coin;
         ui.chestRewardName.textContent = rew.label;
         ui.chestRewardSub.textContent = rew.sub;
         ui.chestRewardBox.classList.remove('hidden');
@@ -1105,9 +2727,8 @@
     if (state.chestSpin.active && !state.chestSpin.settled) return;
     if (ui && ui.chestOverlay) ui.chestOverlay.classList.add('hidden');
     if (state.modalOpen === 'chest') state.modalOpen = null;
-    if (state.phase === 'REVEAL' || state.phase === 'LEAPING') {
-      state.phase = 'IDLE';
-    }
+    if (state.phase === 'REVEAL' || state.phase === 'LEAPING') state.phase = 'IDLE';
+    clearActiveFish3D();
     updateHudUI();
   }
 
@@ -1116,16 +2737,12 @@
     const nextRod = RODS[Math.min(cloudState.rodIdx + 1, RODS.length - 1)];
     const recommendCarbon = cloudState.rodIdx === 0;
     const upgradeLabel = recommendCarbon
-      ? '⬆️ UPGRADE TO CARBON CASTER ($180) TO LAND IT!'
-      : `⬆️ UPGRADE TO ${nextRod.name.toUpperCase()} (${formatMoney(nextRod.cost)}) TO LAND IT!`;
+      ? 'UPGRADE TO CARBON CASTER ($180)'
+      : `UPGRADE TO ${nextRod.name.toUpperCase()} (${formatMoney(nextRod.cost)})`;
     const headline = `SO CLOSE! PEAK ${clampedPeak}% — MYTHIC MEGALODON ($1,200+) BROKE FREE!`;
 
     state.lastNearMiss = {
-      peakPct: clampedPeak,
-      headline,
-      upgradeLabel,
-      fishName: 'Reef Megalodon',
-      value: Math.max(1200, state.hookedValue || 1200),
+      peakPct: clampedPeak, headline, upgradeLabel,
       nextRodIdx: Math.min(cloudState.rodIdx + 1, RODS.length - 1),
     };
 
@@ -1136,13 +2753,11 @@
     ui.nearMissUpgradeBtn.textContent = upgradeLabel;
 
     if (nearMissCtx) {
-      nearMissCtx.clearRect(0, 0, 320, 150);
-      const mega = getFishById('reef_megalodon');
-      drawFishIllustration(nearMissCtx, mega, {
-        x: 168, y: 78, scale: 1.08, mutation: MUTATIONS[1], time: state.time, showGlow: true,
+      nearMissCtx.clearRect(0, 0, 320, 148);
+      drawFishIllustration(nearMissCtx, getFishById('reef_megalodon'), {
+        x: 162, y: 76, scale: 1.04, mutation: MUTATIONS[1], showGlow: true,
       });
     }
-
     state.modalOpen = 'nearMiss';
     ui.nearMissOverlay.classList.remove('hidden');
   }
@@ -1172,19 +2787,12 @@
     let total = 0;
     for (let i = 0; i < pool.length; i++) {
       const f = pool[i];
-      const rar = RARITIES[f.rarity];
-      let w = rar.weight;
-      if (f.rarity === 'uncommon') {
-        w *= Math.pow(rod.luck, 0.25);
-      } else if (f.rarity === 'rare') {
-        w *= Math.pow(rod.luck, 0.65) * perfectMult * (bait ? bait.rareMult : 1.0) * (1 + streakBonus * 0.55);
-      } else if (f.rarity === 'epic') {
-        w *= Math.pow(rod.luck, 0.95) * perfectMult * (bait ? bait.epicMult : 1.0) * (1 + streakBonus * 0.75);
-      } else if (f.rarity === 'legendary') {
-        w *= Math.pow(rod.luck, 1.2) * perfectMult * (bait ? bait.epicMult : 1.0) * Math.sqrt(surgeMythicMult) * (1 + streakBonus * 0.9);
-      } else if (f.rarity === 'mythic') {
-        w *= Math.pow(rod.luck, 1.45) * perfectMult * (bait ? bait.mythicMult : 1.0) * surgeMythicMult * cfgMythicLuck * (1 + streakBonus);
-      }
+      let w = RARITIES[f.rarity].weight;
+      if (f.rarity === 'uncommon') w *= Math.pow(rod.luck, 0.25);
+      else if (f.rarity === 'rare') w *= Math.pow(rod.luck, 0.65) * perfectMult * (bait ? bait.rareMult : 1.0) * (1 + streakBonus * 0.55);
+      else if (f.rarity === 'epic') w *= Math.pow(rod.luck, 0.95) * perfectMult * (bait ? bait.epicMult : 1.0) * (1 + streakBonus * 0.75);
+      else if (f.rarity === 'legendary') w *= Math.pow(rod.luck, 1.2) * perfectMult * (bait ? bait.epicMult : 1.0) * Math.sqrt(surgeMythicMult) * (1 + streakBonus * 0.9);
+      else if (f.rarity === 'mythic') w *= Math.pow(rod.luck, 1.45) * perfectMult * (bait ? bait.mythicMult : 1.0) * surgeMythicMult * cfgMythicLuck * (1 + streakBonus);
       weights.push(w);
       total += w;
     }
@@ -1193,106 +2801,38 @@
     let picked = pool[0];
     for (let i = 0; i < pool.length; i++) {
       r -= weights[i];
-      if (r <= 0) {
-        picked = pool[i];
-        break;
-      }
+      if (r <= 0) { picked = pool[i]; break; }
     }
 
-    // Weight roll (skewed realistically with occasional trophy giant!)
     const sizeRoll = Math.pow(Math.random(), 1.25);
     const bonusWeight = (bait ? bait.weightMult : 1.0) * (state.castPerfect ? 1.15 : 1.0);
     const weight = Number((lerp(picked.wMin, picked.wMax, sizeRoll) * bonusWeight).toFixed(1));
 
-    // Mutation roll
     const mutLuck = rod.mutMult * (bait ? bait.mutMult : 1.0) * (state.surgeActive ? 1.85 : 1.0) * (state.castPerfect ? 1.25 : 1.0) * (1 + streakBonus * 0.35);
     let mutation = null;
     for (let i = 0; i < MUTATIONS.length; i++) {
       const m = MUTATIONS[i];
-      const chance = Math.min(0.45, m.baseChance * mutLuck);
-      if (Math.random() < chance) {
+      if (Math.random() < Math.min(0.45, m.baseChance * mutLuck)) {
         mutation = m;
         break;
       }
     }
 
     const weightRatio = clamp(weight / ((picked.wMin + picked.wMax) * 0.5), 0.65, 2.2);
-    const mutMult = mutation ? mutation.mult : 1;
-    const value = Math.max(5, Math.round(picked.baseVal * weightRatio * mutMult));
-
+    const value = Math.max(5, Math.round(picked.baseVal * weightRatio * (mutation ? mutation.mult : 1)));
     return { fish: picked, weight, mutation, value };
   }
 
-  // ===== PARTICLES & VFX HELPERS =====
-  function spawnRipple(x, y, maxR, color, speed) {
-    state.ripples.push({
-      x, y, r: 8, maxR: maxR || 75, color: color || 'rgba(186, 230, 253, 0.85)',
-      speed: speed || 120, alpha: 0.95,
-    });
-  }
-
-  function spawnSplash(x, y, count, power, color) {
-    for (let i = 0; i < count; i++) {
-      const ang = randRange(-Math.PI * 0.92, -Math.PI * 0.08);
-      const spd = randRange(power * 0.45, power);
-      state.particles.push({
-        x: x + randRange(-14, 14),
-        y: y + randRange(-4, 6),
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        r: randRange(3, 7.5),
-        color: color || (Math.random() < 0.55 ? '#e0f2fe' : '#7dd3fc'),
-        life: randRange(0.42, 0.82),
-        maxLife: 0.82,
-        gravity: 780,
-      });
-    }
-  }
-
-  function spawnSparks(x, y, count, color) {
-    for (let i = 0; i < count; i++) {
-      const ang = randRange(0, Math.PI * 2);
-      const spd = randRange(90, 290);
-      state.particles.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 40,
-        r: randRange(2.5, 5.5),
-        color: color || '#fde047',
-        life: randRange(0.24, 0.52),
-        maxLife: 0.52,
-        gravity: 340,
-      });
-    }
-  }
-
-  function spawnCoinFountain(originX, originY, count) {
-    state.coinStep = 0;
-    for (let i = 0; i < count; i++) {
-      const ang = randRange(-Math.PI * 0.92, -Math.PI * 0.08);
-      const spd = randRange(220, 560);
-      state.coins.push({
-        x: originX + randRange(-26, 26),
-        y: originY + randRange(-22, 22),
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        spin: randRange(0, Math.PI * 2),
-        delay: randRange(0.10, 0.44),
-        age: 0,
-        r: randRange(9.5, 13.5),
-      });
-    }
-  }
-
-  function spawnFloatingText(x, y, text, color, size) {
+  // ===== FLOATING CALLOUTS & TOASTS =====
+  function spawnCallout(wx, wy, wz, text, color, size) {
     state.floatingTexts.push({
-      x, y, text, color: color || '#fef08a', size: size || 30,
-      life: 1.25, maxLife: 1.25, vy: -75,
+      wx, wy, wz, text, color: color || '#0f2940', size: size || 22,
+      life: 1.35, maxLife: 1.35,
     });
   }
 
   function showToast(text, cls) {
-    if (!ui || !ui.toastStack || typeof document === 'undefined') return;
+    if (!ui || !ui.toastStack) return;
     const div = document.createElement('div');
     div.className = 'toast-msg ' + (cls || 'info');
     div.textContent = text;
@@ -1300,7 +2840,22 @@
     setTimeout(() => {
       div.classList.add('fade-out');
       setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 280);
-    }, 1600);
+    }, 1700);
+  }
+
+  function clearActiveFish3D() {
+    if (gfx.activeFishHost && gfx.activeFish3D) {
+      gfx.activeFishHost.remove(gfx.activeFish3D);
+      gfx.activeFish3D = null;
+    }
+  }
+
+  function spawnActiveFish3D(fishDef, mutation) {
+    clearActiveFish3D();
+    if (!gfx.activeFishHost || !fishDef) return;
+    const mesh = buildFish3D(fishDef, mutation);
+    gfx.activeFishHost.add(mesh);
+    gfx.activeFish3D = mesh;
   }
 
   // ===== CORE GAMEPLAY PHASE TRANSITIONS =====
@@ -1311,28 +2866,37 @@
     state.castPower = 0.08;
     state.castDir = 1;
     state.castPerfect = false;
+    state.bobberVisible = false;
+    clearActiveFish3D();
     hapticLight();
   }
 
   function releaseCast() {
     if (state.phase !== 'CASTING') return;
-    const p = clamp(state.castPower, 0.12, 1.0);
+    const p = clamp(state.castPower, 0.14, 1.0);
     state.castPerfect = p >= PERFECT_LO && p <= PERFECT_HI;
     state.phase = 'CAST_FLIGHT';
     state.flightT = 0;
-    state.bobberStartX = BOAT_X + 108;
-    state.bobberStartY = BOAT_Y - 76;
-    state.bobberTargetX = clamp(325 + p * 315, 340, 645);
-    state.bobberTargetY = WATERLINE_Y + 24 + (1 - p) * 28;
-    state.bobberX = state.bobberStartX;
-    state.bobberY = state.bobberStartY;
+
+    if (gfx.rodTipAnchor && gfx.tmpV1) {
+      gfx.rodTipAnchor.getWorldPosition(gfx.tmpV1);
+      state.bobberStart = { x: gfx.tmpV1.x, y: gfx.tmpV1.y, z: gfx.tmpV1.z };
+    } else {
+      state.bobberStart = { x: -1.1, y: 2.3, z: 3.1 };
+    }
+    state.bobberTarget = {
+      x: lerp(0.8, 3.6, p) + randRange(-0.4, 0.4),
+      y: 0,
+      z: lerp(-0.6, -6.4, p),
+    };
+    state.bobberPos = { x: state.bobberStart.x, y: state.bobberStart.y, z: state.bobberStart.z };
+    state.bobberVisible = true;
 
     SFX.castWhoosh();
     if (state.castPerfect) {
       SFX.perfectCast();
       hapticMedium();
-      spawnSparks(state.bobberStartX, state.bobberStartY, 18, '#fef08a');
-      spawnFloatingText(360, 410, '✨ PERFECT CAST! +40% LUCK!', '#fef08a', 30);
+      spawnCallout(state.bobberTarget.x, 1.8, state.bobberTarget.z, 'PERFECT CAST  +40% LUCK', '#8e691e', 21);
     } else {
       hapticLight();
     }
@@ -1343,30 +2907,25 @@
     const bait = getActiveBaitDef();
     if (bait && cloudState.baits[bait.id] > 0) {
       cloudState.baits[bait.id]--;
-      if (cloudState.baits[bait.id] <= 0) {
-        cloudState.activeBait = null;
-      }
+      if (cloudState.baits[bait.id] <= 0) cloudState.activeBait = null;
       saveCloudState();
       updateHudUI();
     }
 
-    if (state.castPerfect) {
-      advanceMicroQuest('gold_cast');
-    }
+    if (state.castPerfect) advanceMicroQuest('gold_cast');
 
     state.phase = 'WAITING';
     const biteSpeed = clamp(cfg.biteSpeed, 0.4, 2.5);
     const baitMult = bait ? bait.biteMult : 1.0;
     const perfMult = state.castPerfect ? 1.12 : 1.0;
-    const baseWait = randRange(2.0, 3.4);
-    state.waitTimer = clamp(baseWait / (biteSpeed * baitMult * perfMult), 0.75, 4.5);
+    state.waitTimer = clamp(randRange(2.0, 3.3) / (biteSpeed * baitMult * perfMult), 0.75, 4.4);
     state.nibbleTimer = Math.max(0.35, state.waitTimer * 0.52);
 
-    // Scripted Cast #3 Mythic Tease for new players
-    clearColossalShadowFlag();
     state.isMythicTeaseCast = false;
     setMythicAlertVisible(false);
+    if (gfx.bossShadow) gfx.bossShadow.tease = false;
 
+    // Scripted Cast #3 Mythic Megalodon Tease
     if (cloudState.totalCaught >= 2 && !state.hadMythicTease) {
       state.hadMythicTease = true;
       cloudState.hadMythicTease = true;
@@ -1374,98 +2933,58 @@
       saveCloudState();
 
       const mega = getFishById('reef_megalodon');
-      const teaseWeight = Number(randRange(1220, 1940).toFixed(1));
+      const teaseWeight = Number(randRange(1240, 1940).toFixed(1));
       const teaseVal = Math.max(1260, Math.round(mega.baseVal * clamp(teaseWeight / 1700, 0.72, 1.35)));
       state.hookedFish = mega;
       state.hookedWeight = teaseWeight;
       state.hookedMutation = null;
       state.hookedValue = teaseVal;
-      state.waitTimer = 2.35;
-      state.nibbleTimer = 1.05;
+      state.waitTimer = 2.3;
+      state.nibbleTimer = 1.0;
 
-      // Spawn colossal glowing golden-cyan Mythic Megalodon shadow swimming straight to bobber
-      for (let i = 0; i < state.shadows.length; i++) {
-        state.shadows[i].attracted = false;
+      if (gfx.bossShadow) {
+        gfx.bossShadow.tease = true;
+        gfx.bossShadow.x = state.bobberPos.x + 5.8;
+        gfx.bossShadow.z = state.bobberPos.z - 5.2;
       }
-      let colossal = state.shadows.find(s => s.isMythic);
-      if (!colossal) {
-        colossal = {
-          x: CANVAS_W + 90,
-          y: WATERLINE_Y + 340,
-          baseY: WATERLINE_Y + 340,
-          dir: -1,
-          speed: 96,
-          size: 235,
-          phase: 0,
-          isMythic: true,
-          mythicSprite: 'fish_megalodon',
-          attracted: true,
-          alpha: 0.76,
-          isTeaseColossal: true,
-        };
-        state.shadows.push(colossal);
-      } else {
-        colossal.x = state.bobberX > 460 ? 70 : CANVAS_W - 60;
-        colossal.y = WATERLINE_Y + 310;
-        colossal.size = 235;
-        colossal.speed = 96;
-        colossal.mythicSprite = 'fish_megalodon';
-        colossal.attracted = true;
-        colossal.isTeaseColossal = true;
-      }
-
       setMythicAlertVisible(true);
       SFX.mythicBassDrop();
       hapticHeavy();
-      hapticBiteRumble();
-      state.shake = 16;
-      state.screenFlash = 0.30;
-      state.screenFlashColor = '#22d3ee';
-      spawnRipple(state.bobberX, state.bobberY, 165, '#22d3ee', 190);
-      spawnSplash(state.bobberX, state.bobberY, 24, 340, '#fef08a');
+      state.shake = 15;
+      spawn3DRipple(state.bobberPos.x, state.bobberPos.z, 5.2, 0x22d3ee, 1.15);
+      spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, 22, 4.8, 0xfef08a);
       return;
     }
 
-    // Pre-roll fish so underwater silhouette size matches suspense!
     const rolled = rollFishForCurrentWater();
     state.hookedFish = rolled.fish;
     state.hookedWeight = rolled.weight;
     state.hookedMutation = rolled.mutation;
     state.hookedValue = rolled.value;
 
-    // Attract 2 nearby underwater shadows toward bobber
-    for (let i = 0; i < state.shadows.length; i++) {
-      state.shadows[i].attracted = false;
-    }
-    let attractedCount = 0;
-    for (let i = 0; i < state.shadows.length; i++) {
-      const sh = state.shadows[i];
-      if ((state.hookedFish.rarity === 'mythic' && sh.isMythic) || (!sh.isMythic && attractedCount < 2)) {
-        sh.attracted = true;
-        attractedCount++;
-      }
+    for (let i = 0; i < gfx.swimFish.length; i++) {
+      gfx.swimFish[i].attracted = i < 3;
     }
 
     SFX.splash(false);
     hapticLight();
-    spawnSplash(state.bobberX, state.bobberY, 16, 260);
-    spawnRipple(state.bobberX, state.bobberY, 92, 'rgba(186, 230, 253, 0.9)', 140);
+    spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, 16, 3.6);
+    spawn3DRipple(state.bobberPos.x, state.bobberPos.z, 3.2, 0xe8fbff, 0.9);
   }
 
   function triggerBite() {
     state.phase = 'BITE';
     state.biteTimer = BITE_WINDOW;
-    state.shake = Math.max(state.shake, state.isMythicTeaseCast ? 18 : 10);
+    state.bobberDip = 0.45;
+    state.shake = Math.max(state.shake, state.isMythicTeaseCast ? 18 : 9);
     SFX.biteBell();
-    hapticBiteRumble();
-    if (state.isMythicTeaseCast) hapticHeavy();
-    spawnSplash(state.bobberX, state.bobberY, state.isMythicTeaseCast ? 38 : 26, state.isMythicTeaseCast ? 440 : 360, '#e0f2fe');
-    spawnRipple(state.bobberX, state.bobberY, state.isMythicTeaseCast ? 170 : 130, '#fef08a', 210);
+    hapticHeavy();
+    spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, state.isMythicTeaseCast ? 32 : 20, 5.2, 0xffffff);
+    spawn3DRipple(state.bobberPos.x, state.bobberPos.z, state.isMythicTeaseCast ? 5.6 : 4.2, 0xfbbf24, 1.05);
   }
 
   function attemptHookSet() {
     if (state.phase !== 'BITE') return;
-    hapticStop();
     hapticHeavy();
     SFX.hookSet();
 
@@ -1484,38 +3003,36 @@
     state.reelElapsed = 0;
     state.heartbeatTimer = 0.22;
     state.heartbeatFlash = 0;
-    state.shake = state.isMythicTeaseCast ? 20 : 14;
-    state.screenFlash = 0.22;
-    state.screenFlashColor = RARITIES[state.hookedFish.rarity].color;
+    state.shake = state.isMythicTeaseCast ? 18 : 12;
 
-    spawnSplash(state.bobberX, state.bobberY, 32, 430, '#ffffff');
-    spawnFloatingText(360, 460, state.isMythicTeaseCast ? '⚠️ MYTHIC HOOKED!' : 'HOOKED!', '#fef08a', 42);
+    spawnActiveFish3D(state.hookedFish, state.hookedMutation);
+    spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, 26, 5.4, 0xffffff);
+    spawn3DRipple(state.bobberPos.x, state.bobberPos.z, 4.8, RARITIES[state.hookedFish.rarity].hex, 1.0);
+    spawnCallout(state.bobberPos.x, 1.6, state.bobberPos.z, state.isMythicTeaseCast ? 'MYTHIC HOOKED!' : 'HOOKED!', '#c98a14', 28);
     updateHudUI();
   }
 
   function onBiteMissed() {
-    hapticStop();
-    hapticError();
+    hapticMedium();
     SFX.lineSnap();
     const prevStreak = state.catchStreak;
     state.catchStreak = 0;
     state.isMythicTeaseCast = false;
+    state.bobberVisible = false;
     setMythicAlertVisible(false);
-    clearColossalShadowFlag();
+    if (gfx.bossShadow) gfx.bossShadow.tease = false;
     advanceMicroQuest('snap_or_miss');
 
     state.phase = 'RECOVER';
     state.recoverTimer = 0.58;
-    state.recoverLabel = 'ESCAPED! Too slow!';
-    spawnFloatingText(state.bobberX, state.bobberY - 30, 'ESCAPED! Too slow!', '#fca5a5', 30);
-    if (prevStreak >= 2) showToast(`💔 ${prevStreak}x HOT STREAK LOST!`, 'danger');
-    spawnSplash(state.bobberX, state.bobberY, 14, 210);
+    state.recoverLabel = 'ESCAPED';
+    spawnCallout(state.bobberPos.x, 1.4, state.bobberPos.z, 'ESCAPED! TOO SLOW', '#b91c1c', 22);
+    if (prevStreak >= 2) showToast(`${prevStreak}x STREAK LOST`, 'danger');
     updateHudUI();
   }
 
   function onLineSnapped() {
-    hapticStop();
-    hapticError();
+    hapticHeavy();
     SFX.lineSnap();
     const prevStreak = state.catchStreak;
     const peakPct = Math.round(clamp(state.reelPeakProgress, 0.30, 0.99) * 100);
@@ -1523,25 +3040,22 @@
 
     state.catchStreak = 0;
     state.isMythicTeaseCast = false;
+    state.bobberVisible = false;
     setMythicAlertVisible(false);
-    clearColossalShadowFlag();
+    if (gfx.bossShadow) gfx.bossShadow.tease = false;
+    clearActiveFish3D();
     advanceMicroQuest('snap_or_miss');
 
     state.phase = 'RECOVER';
-    state.recoverTimer = wasTease ? 0.35 : 0.88;
-    state.recoverLabel = 'LINE SNAPPED! 💔';
+    state.recoverTimer = wasTease ? 0.35 : 0.85;
+    state.recoverLabel = 'LINE SNAPPED';
     state.snapLineTimer = 0.45;
-    state.shake = 22;
-    state.screenFlash = 0.36;
-    state.screenFlashColor = '#ef4444';
-    spawnSplash(state.bobberX, state.bobberY, 34, 420, '#fca5a5');
-    spawnSparks(360, 860, 26, '#ef4444');
-    spawnFloatingText(360, 620, 'LINE SNAPPED! 💔', '#f87171', 42);
+    state.shake = 20;
+    spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, 26, 5.2, 0xfca5a5);
+    spawnCallout(state.bobberPos.x, 1.6, state.bobberPos.z, 'LINE SNAPPED!', '#b91c1c', 26);
 
-    if (prevStreak >= 2) showToast(`💔 ${prevStreak}x HOT STREAK SNAPPED!`, 'danger');
-    if (wasTease) {
-      showNearMissModal(peakPct);
-    }
+    if (prevStreak >= 2) showToast(`${prevStreak}x STREAK SNAPPED`, 'danger');
+    if (wasTease) showNearMissModal(peakPct);
     updateHudUI();
   }
 
@@ -1553,23 +3067,19 @@
 
     state.isMythicTeaseCast = false;
     setMythicAlertVisible(false);
-    clearColossalShadowFlag();
+    if (gfx.bossShadow) gfx.bossShadow.tease = false;
 
     state.catchStreak++;
     const streakMeta = getStreakMeta(state.catchStreak);
 
-    hapticStop();
-    hapticSuccess();
-    if (isBigJackpot || state.catchStreak >= 3) hapticHeavy();
+    hapticHeavy();
     SFX.catchFanfare(isBigJackpot);
     SFX.streakChord(state.catchStreak);
 
-    state.hitStopTimer = 0.09;
-    state.shake = rar.order >= 4 ? 22 : 13;
-    state.screenFlash = rar.order >= 4 ? 0.42 : 0.24;
-    state.screenFlashColor = rar.color;
+    state.hitStopTimer = 0.08;
+    state.shake = rar.order >= 4 ? 20 : 12;
 
-    // Award cash, update bestiary & records
+    // Bestiary & Treasury update
     const prevEntry = cloudState.bestiary[fish.id];
     const isNewDiscovery = !prevEntry;
     const mutKey = state.hookedMutation ? state.hookedMutation.key : '';
@@ -1586,6 +3096,7 @@
 
     cloudState.cash += state.hookedValue;
     cloudState.totalCaught++;
+    punchCashPill();
 
     let isNewRecord = false;
     if (state.hookedValue > cloudState.bestCatchValue) {
@@ -1598,90 +3109,67 @@
       submitBestCatchToLeaderboard(cloudState.bestCatchValue);
     }
 
-    // Check Bestiary milestone cash bonuses
     const discoveredCount = getBestiaryCount();
     for (let i = 0; i < BESTIARY_MILESTONES.length; i++) {
       const ms = BESTIARY_MILESTONES[i];
       if (discoveredCount >= ms.count && cloudState.claimedMilestones.indexOf(ms.count) === -1) {
         cloudState.claimedMilestones.push(ms.count);
         cloudState.cash += ms.bonus;
-        showToast(`📖 ${ms.count}/24 BESTIARY BONUS +${formatMoney(ms.bonus)}!`, 'gold');
+        showToast(`${ms.count}/24 BESTIARY BONUS +${formatMoney(ms.bonus)}`, 'gold');
       }
     }
 
-    // Micro-Quest progress + 12% bonus Sunken Treasure Chest catch
-    advanceMicroQuest('catch', {
-      fish,
-      mutation: state.hookedMutation,
-      streak: state.catchStreak,
-    });
+    advanceMicroQuest('catch', { fish, mutation: state.hookedMutation, streak: state.catchStreak });
 
     if (!state.pendingChest && Math.random() < CHEST_BONUS_CHANCE) {
       state.pendingChest = { isMythic: rar.order >= 4, source: 'bonus' };
-      showToast('🧰 BONUS SUNKEN TREASURE CHEST HOOKED!', 'gold');
-    }
-
-    // Immediate [SERVER] ticker broadcast for YOUR Rare+, Mutated, or Record catches
-    if (isRarePlus || Boolean(state.hookedMutation) || isNewRecord) {
-      const upperName = fish.name.toUpperCase();
-      const mutShort = state.hookedMutation ? state.hookedMutation.short : '';
-      const displayLabel = mutShort && !upperName.startsWith(mutShort)
-        ? `${mutShort} ${upperName}`
-        : upperName;
-      broadcastServerTicker(`🔥 [SERVER] YOU landed a ${displayLabel} (${formatMoney(state.hookedValue)})!`, true);
+      showToast('BONUS SUNKEN TREASURE CHEST HOOKED', 'gold');
     }
 
     saveCloudState();
 
     state.lastCatch = {
-      fish,
-      weight: state.hookedWeight,
-      mutation: state.hookedMutation,
-      value: state.hookedValue,
-      water: getWaterDef(cloudState.activeWater),
-      rod: getEquippedRod(),
-      isNewDiscovery,
-      isNewRecord,
+      fish, weight: state.hookedWeight, mutation: state.hookedMutation,
+      value: state.hookedValue, water: getWaterDef(cloudState.activeWater),
+      rod: getEquippedRod(), isNewDiscovery, isNewRecord,
       hasChest: Boolean(state.pendingChest),
     };
 
+    // Trigger heroic 3D Ocean Breach Leap!
     state.phase = 'LEAPING';
     state.leapT = 0;
-    state.leapStartX = state.bobberX;
-    state.leapStartY = state.bobberY;
+    state.leapFrozen = false;
+    state.leapStart = { x: state.bobberPos.x, y: -0.4, z: state.bobberPos.z };
+    if (!gfx.activeFish3D) spawnActiveFish3D(fish, state.hookedMutation);
 
-    spawnSplash(state.bobberX, WATERLINE_Y + 12, 42, 520, '#ffffff');
-    spawnRipple(state.bobberX, WATERLINE_Y + 18, 170, rar.color, 220);
-    spawnSparks(360, 440, rar.order >= 4 ? 40 : 22, rar.color);
-    const coinCount = clamp(18 + rar.order * 7 + (state.hookedMutation ? 14 : 0), 18, 56);
-    spawnCoinFountain(state.bobberX, WATERLINE_Y - 12, coinCount);
+    spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, rar.order >= 4 ? 46 : 30, rar.order >= 4 ? 7.2 : 5.6, 0xffffff);
+    spawn3DRipple(state.bobberPos.x, state.bobberPos.z, rar.order >= 4 ? 6.8 : 4.8, rar.hex, 1.35);
+    spawn3DCoinBurst(state.bobberPos.x, 0.5, state.bobberPos.z, clamp(12 + rar.order * 4, 12, 32));
 
     const headline = rar.order >= 5
-      ? `🌟 MYTHIC ${fish.name.toUpperCase()}!`
-      : (state.hookedMutation ? `${state.hookedMutation.short} ${fish.name}!` : `${fish.name}!`);
-    spawnFloatingText(360, 345, headline, rar.color, rar.order >= 4 ? 38 : 32);
-    spawnFloatingText(360, 395, `+${formatMoney(state.hookedValue)}`, '#fef08a', 36);
+      ? `MYTHIC ${fish.name.toUpperCase()}!`
+      : (state.hookedMutation ? `${state.hookedMutation.short} ${fish.name.toUpperCase()}` : fish.name.toUpperCase());
+    spawnCallout(state.bobberPos.x, 3.2, state.bobberPos.z, headline, rar.color, rar.order >= 4 ? 26 : 22);
+    spawnCallout(state.bobberPos.x, 2.2, state.bobberPos.z, `+${formatMoney(state.hookedValue)}`, '#8e691e', 25);
     if (streakMeta.label) {
-      spawnFloatingText(360, 442, streakMeta.label, '#fb923c', 26);
+      spawnCallout(state.bobberPos.x, 1.3, state.bobberPos.z, streakMeta.label, '#c2410c', 18);
     }
 
-    updateHudUI(true);
+    updateHudUI();
   }
 
   function showCatchRevealModal() {
     state.phase = 'REVEAL';
+    state.bobberVisible = false;
     const c = state.lastCatch;
     if (!c || !ui || !ui.catchOverlay) {
-      if (state.pendingChest) {
-        openSunkenChest(state.pendingChest.isMythic);
-      } else {
-        state.phase = 'IDLE';
-      }
+      if (state.pendingChest) openSunkenChest(state.pendingChest.isMythic);
+      else state.phase = 'IDLE';
       return;
     }
 
     const rar = RARITIES[c.fish.rarity];
-    ui.catchCard.className = 'catch-card tier-' + c.fish.rarity;
+    ui.catchCard.className = 'sf-modal catch-card tier-' + c.fish.rarity;
     ui.catchRarityPill.className = 'rarity-pill r-' + c.fish.rarity;
     ui.catchRarityPill.textContent = rar.label;
 
@@ -1693,44 +3181,24 @@
       ui.catchMutationPill.classList.add('hidden');
     }
 
-    if (c.isNewDiscovery) {
-      ui.catchDiscoveryPill.classList.remove('hidden');
-    } else {
-      ui.catchDiscoveryPill.classList.add('hidden');
-    }
-
+    ui.catchDiscoveryPill.classList.toggle('hidden', !c.isNewDiscovery);
     ui.catchName.textContent = c.fish.name;
-    ui.catchSub.textContent = `${c.water.icon} ${c.water.name} · ${c.rod.name}`;
+    ui.catchSub.textContent = `${c.water.name} · ${c.rod.name}`;
     ui.catchWeight.textContent = formatWeight(c.weight);
     ui.catchValue.textContent = '+' + formatMoney(c.value);
-
-    if (c.isNewRecord) {
-      ui.catchRecordBanner.classList.remove('hidden');
-    } else {
-      ui.catchRecordBanner.classList.add('hidden');
-    }
+    ui.catchRecordBanner.classList.toggle('hidden', !c.isNewRecord);
 
     const hasPendingChest = Boolean(state.pendingChest);
-    if (ui.catchChestBanner) {
-      ui.catchChestBanner.classList.toggle('hidden', !hasPendingChest);
-    }
-    if (ui.castAgainBtn) {
-      ui.castAgainBtn.textContent = hasPendingChest ? '🧰 OPEN SUNKEN CHEST!' : '🎣 CAST AGAIN';
-      ui.castAgainBtn.classList.toggle('chest-ready', hasPendingChest);
-    }
-
-    if (rar.order >= 3 || c.isNewRecord) {
-      ui.catchShareBtn.classList.add('highlight');
-    } else {
-      ui.catchShareBtn.classList.remove('highlight');
-    }
-
+    ui.catchChestBanner.classList.toggle('hidden', !hasPendingChest);
+    ui.castAgainBtn.textContent = hasPendingChest ? 'OPEN SUNKEN CHEST' : 'CAST AGAIN';
+    ui.castAgainBtn.classList.toggle('chest-ready', hasPendingChest);
+    ui.catchShareBtn.classList.toggle('highlight', rar.order >= 3 || c.isNewRecord);
     ui.catchShareStatus.textContent = '';
 
     if (catchCtx) {
-      catchCtx.clearRect(0, 0, 320, 200);
+      catchCtx.clearRect(0, 0, 320, 186);
       drawFishIllustration(catchCtx, c.fish, {
-        x: 160, y: 102, scale: 1.32, mutation: c.mutation, time: state.time, showGlow: true,
+        x: 160, y: 95, scale: 1.25, mutation: c.mutation, showGlow: true,
       });
     }
 
@@ -1741,17 +3209,16 @@
   function dismissCatchModal() {
     if (ui && ui.catchOverlay) ui.catchOverlay.classList.add('hidden');
     if (state.modalOpen === 'catch') state.modalOpen = null;
+    clearActiveFish3D();
     if (state.pendingChest) {
       openSunkenChest(state.pendingChest.isMythic);
       return;
     }
-    if (state.phase === 'REVEAL' || state.phase === 'LEAPING') {
-      state.phase = 'IDLE';
-    }
+    if (state.phase === 'REVEAL' || state.phase === 'LEAPING') state.phase = 'IDLE';
     updateHudUI();
   }
 
-  // ===== REEL MINIGAME PHYSICS & RARITY AI =====
+  // ===== INERTIA TENSION REEL MINIGAME =====
   function stepReelMinigame(dt) {
     const cfg = getCfg();
     const rod = getEquippedRod();
@@ -1761,12 +3228,11 @@
 
     state.reelElapsed += dt;
 
-    // 1. Player Catch Bar Physics (smooth thrust + inertia + soft edge bounce)
+    // 1. Player Catch Bar Inertia Physics
     const barHalf = rod.barWidth * 0.5;
     const accel = 2.68 * (0.76 + 0.24 * rod.control);
     const maxSpeed = 1.18 * (0.86 + 0.14 * rod.control);
-    const dir = holding ? 1 : -1;
-    state.barVel += dir * accel * dt;
+    state.barVel += (holding ? 1 : -1) * accel * dt;
     state.barVel *= Math.exp(-3.1 * dt);
     state.barVel = clamp(state.barVel, -maxSpeed, maxSpeed);
     state.barPos += state.barVel * dt;
@@ -1779,10 +3245,9 @@
       state.barVel = -Math.abs(state.barVel) * 0.30;
     }
 
-    // 2. Fish Marker AI (scales distinctly from Common -> Mythic 3-stage thrash!)
+    // 2. Fish AI (scales from Common glide -> Mythic 3-stage thrash/juke/lunge)
     state.fishHoldTimer -= dt;
     state.fishStageTimer -= dt;
-
     if (rar.key === 'mythic' && state.fishStageTimer <= 0) {
       const modes = ['thrash', 'juke', 'lunge'];
       state.fishAiMode = modes[Math.floor(Math.random() * modes.length)];
@@ -1791,17 +3256,13 @@
 
     if (state.fishHoldTimer <= 0) {
       if (rar.key === 'mythic' && state.fishAiMode === 'juke') {
-        // Fake-out juke: brief stutter then opposite wide lunge
-        const away = state.fishPos < 0.5 ? randRange(0.68, 0.93) : randRange(0.07, 0.32);
-        state.fishTarget = away;
+        state.fishTarget = state.fishPos < 0.5 ? randRange(0.68, 0.93) : randRange(0.07, 0.32);
         state.fishHoldTimer = randRange(0.16, 0.30);
       } else if (rar.key === 'mythic' && state.fishAiMode === 'lunge') {
         state.fishTarget = Math.random() < 0.5 ? randRange(0.05, 0.18) : randRange(0.82, 0.95);
         state.fishHoldTimer = randRange(0.28, 0.50);
       } else if (Math.random() < rar.jukeChance) {
-        // Sharp reversal away from current player bar
-        const escapeLeft = state.barPos > 0.5;
-        state.fishTarget = escapeLeft ? randRange(0.07, 0.38) : randRange(0.62, 0.93);
+        state.fishTarget = state.barPos > 0.5 ? randRange(0.07, 0.38) : randRange(0.62, 0.93);
         state.fishHoldTimer = randRange(rar.holdMin, rar.holdMax);
       } else {
         state.fishTarget = randRange(0.08, 0.92);
@@ -1813,34 +3274,25 @@
     const baseSpd = lerp(rar.speedMin, rar.speedMax, 0.5 + 0.5 * Math.sin(state.reelElapsed * 3.1));
     const stageBoost = (rar.key === 'mythic' && state.fishAiMode === 'thrash') ? 1.35 : 1.0;
     const desiredVel = clamp(diff * 5.2, -1, 1) * baseSpd * tension * stageBoost;
-    const accelRate = rar.order >= 4 ? 11.5 : 6.8;
-    state.fishVel = lerp(state.fishVel, desiredVel, clamp(accelRate * dt, 0, 1));
-
-    // Thrashing jitter for Epic/Legendary/Mythic
-    const jitter = rar.thrash > 0
-      ? Math.sin(state.reelElapsed * (14 + rar.order * 3)) * rar.thrash * 0.22 * tension
-      : 0;
-
+    state.fishVel = lerp(state.fishVel, desiredVel, clamp((rar.order >= 4 ? 11.5 : 6.8) * dt, 0, 1));
+    const jitter = rar.thrash > 0 ? Math.sin(state.reelElapsed * (14 + rar.order * 3)) * rar.thrash * 0.22 * tension : 0;
     state.fishPos = clamp(state.fishPos + (state.fishVel + jitter) * dt, 0.04, 0.96);
 
-    // 3. Overlap Check & Progress Fill / Drain
-    const dist = Math.abs(state.fishPos - state.barPos);
-    state.reelInZone = dist <= (barHalf + 0.032);
-
+    // 3. Overlap Check & Progress
+    state.reelInZone = Math.abs(state.fishPos - state.barPos) <= (barHalf + 0.032);
     if (state.reelInZone) {
       state.reelProgress += rar.fillRate * rod.fillMult * dt;
       state.dangerVignette = Math.max(0, state.dangerVignette - dt * 3.0);
-      state.rodBend = lerp(state.rodBend, 0.82, clamp(dt * 8, 0, 1));
+      state.rodBend = lerp(state.rodBend, 0.85, clamp(dt * 8, 0, 1));
       SFX.reelClick(state.reelProgress, rar.order);
       state.reelSparkAccum += dt;
-      if (state.reelSparkAccum > 0.085) {
+      if (state.reelSparkAccum > 0.14) {
         state.reelSparkAccum = 0;
-        const fx = 60 + state.fishPos * 600;
-        spawnSparks(fx, 892, 3, '#4ade80');
-        spawnSplash(state.bobberX, WATERLINE_Y + 8, 3, 180, '#bae6fd');
+        spawn3DSplash(state.bobberPos.x, 0, state.bobberPos.z, 4, 3.0, 0xe8fbff);
+        spawn3DRipple(state.bobberPos.x, state.bobberPos.z, 2.8, 0xffffff, 0.65);
       }
       state.reelHapticAccum += dt;
-      if (state.reelHapticAccum > 0.24) {
+      if (state.reelHapticAccum > 0.26) {
         state.reelHapticAccum = 0;
         hapticLight();
       }
@@ -1848,1796 +3300,987 @@
       state.reelProgress -= (rar.drainRate * tension / rod.resistMult) * dt;
       state.dangerVignette = Math.min(1, state.dangerVignette + dt * 2.8);
       state.shake = Math.max(state.shake, state.reelProgress < 0.25 ? 7 : 3.2);
-      state.rodBend = lerp(state.rodBend, 1.08, clamp(dt * 9, 0, 1));
+      state.rodBend = lerp(state.rodBend, 1.08, clamp(dt * 10, 0, 1));
       SFX.lineCreak();
-      state.reelSparkAccum += dt;
-      if (state.reelSparkAccum > 0.09) {
-        state.reelSparkAccum = 0;
-        spawnSparks(BOAT_X + 110, BOAT_Y - 72, 4, '#f87171');
-      }
     }
 
-    state.reelPeakProgress = Math.max(state.reelPeakProgress, state.reelProgress);
+    state.reelPeakProgress = Math.max(state.reelPeakProgress, clamp(state.reelProgress, 0, 1));
 
-    // Pounding 65Hz heartbeat + escalating climax tension on Rare+ or near 85%->100%
-    if (rar.order >= 2 || state.isMythicTeaseCast || state.reelProgress >= 0.72) {
+    // Rare+ Heartbeat Pulse (65Hz Web Audio!)
+    if (rar.order >= 2 || state.isMythicTeaseCast) {
       state.heartbeatTimer -= dt;
+      const hbRate = lerp(0.72, 0.34, clamp(state.reelProgress, 0, 1));
       if (state.heartbeatTimer <= 0) {
-        const p = clamp(state.reelProgress, 0, 1);
-        state.heartbeatTimer = p >= 0.85 ? 0.28 : lerp(0.84, 0.36, p);
+        state.heartbeatTimer = hbRate;
         state.heartbeatFlash = 1.0;
-        const intensity = clamp(0.45 + p * 0.6 + (rar.order >= 4 ? 0.2 : 0), 0.45, 1.25);
-        SFX.heartbeat(intensity);
-        if (p >= 0.82) hapticLight();
+        SFX.heartbeat(0.75 + rar.order * 0.14 + state.reelProgress * 0.45);
       }
     }
 
-    // Bobber thrashes across surface following fish marker
-    state.bobberX = lerp(state.bobberX, 340 + state.fishPos * 290, clamp(dt * 8, 0, 1));
-    state.bobberY = WATERLINE_Y + 14 + Math.sin(state.time * 18) * 6;
+    // Move bobber dynamically as fish thrashes across the 3D ocean!
+    const pullZ = lerp(state.bobberTarget.z, 0.8, clamp(state.reelProgress, 0, 1) * 0.52);
+    const thrashX = state.bobberTarget.x + (state.fishPos - 0.5) * 4.2;
+    state.bobberPos.x = lerp(state.bobberPos.x, thrashX, clamp(dt * 6.5, 0, 1));
+    state.bobberPos.z = lerp(state.bobberPos.z, pullZ, clamp(dt * 4.5, 0, 1));
 
-    if (state.reelProgress <= 0) {
-      state.reelProgress = 0;
-      onLineSnapped();
-    } else if (state.reelProgress >= 1) {
-      state.reelProgress = 1;
+    if (state.reelProgress >= 1.0) {
+      state.reelProgress = 1.0;
       onCatchComplete();
+    } else if (state.reelProgress <= 0.0) {
+      state.reelProgress = 0.0;
+      onLineSnapped();
     }
-  }
-
-  // ===== ABYSSAL SURGE MINI-EVENT =====
-  function updateStormSurge(dt) {
-    if (state.surgeActive) {
-      state.surgeTimer -= dt;
-      if (Math.random() < dt * 0.9) {
-        triggerLightning();
-      }
-      if (state.surgeTimer <= 0) {
-        state.surgeActive = false;
-        state.surgeTimer = 0;
-        state.surgeCooldown = SURGE_INTERVAL;
-        showToast('🌊 Abyssal Surge subsided.', 'info');
-      }
-    } else {
-      state.surgeCooldown -= dt;
-      if (state.surgeCooldown <= 0) {
-        activateAbyssalSurge();
-      }
-    }
-
-    if (state.lightningAlpha > 0) {
-      state.lightningAlpha = Math.max(0, state.lightningAlpha - dt * 2.8);
-    }
-  }
-
-  function triggerLightning() {
-    state.lightningAlpha = 0.95;
-    const startX = randRange(120, 600);
-    const pts = [{ x: startX, y: 0 }];
-    let cx = startX;
-    let cy = 0;
-    while (cy < WATERLINE_Y) {
-      cy += randRange(48, 86);
-      cx += randRange(-42, 42);
-      pts.push({ x: cx, y: Math.min(WATERLINE_Y, cy) });
-    }
-    state.lightningBolt = pts;
-    spawnSplash(cx, WATERLINE_Y + 6, 16, 260, '#fef08a');
   }
 
   // ===== MAIN SIMULATION STEP =====
   function stepSimulation(rawDt) {
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
-    state.time += dt;
+    const dt = clamp(rawDt || 0.016, 0.001, 0.05);
+    state.fpsAvg = lerp(state.fpsAvg, 1 / dt, 0.06);
 
     if (state.hitStopTimer > 0) {
-      state.hitStopTimer = Math.max(0, state.hitStopTimer - dt);
-      state.shake *= Math.pow(0.02, dt);
+      state.hitStopTimer -= dt;
       return;
     }
+    state.time += dt;
 
-    state.shake *= Math.pow(0.001, dt);
-    if (state.screenFlash > 0) state.screenFlash = Math.max(0, state.screenFlash - dt * 1.9);
-    if (state.snapLineTimer > 0) state.snapLineTimer = Math.max(0, state.snapLineTimer - dt);
-    if (state.heartbeatFlash > 0) state.heartbeatFlash = Math.max(0, state.heartbeatFlash - dt * 3.8);
+    // Rolling Cash Counter & Pop Decay
+    if (state.displayCash !== cloudState.cash) {
+      const diff = cloudState.cash - state.displayCash;
+      if (Math.abs(diff) < 1) state.displayCash = cloudState.cash;
+      else state.displayCash += diff * clamp(dt * 11, 0, 1);
+      const rounded = Math.round(state.displayCash);
+      if (rounded !== state.lastRenderedCash && ui && ui.cashVal) {
+        state.lastRenderedCash = rounded;
+        ui.cashVal.textContent = formatMoney(rounded);
+      }
+    }
+    if (state.cashPopTimer > 0) {
+      state.cashPopTimer -= dt;
+      if (state.cashPopTimer <= 0 && ui && ui.cashPill) ui.cashPill.classList.remove('pop');
+    }
     if (state.questCompleteFlash > 0) {
       state.questCompleteFlash = Math.max(0, state.questCompleteFlash - dt);
-      if (state.questCompleteFlash <= 0) updateQuestHud();
-    }
-    if (state.phase !== 'REELING') {
-      state.dangerVignette = Math.max(0, state.dangerVignette - dt * 2.5);
+      if (state.questCompleteFlash === 0) updateQuestHud();
     }
 
-    // Dynamic Camera Zoom & Focus Tension
-    let targetZoom = 1.0;
-    let targetFocusX = CANVAS_W * 0.5;
-    let targetFocusY = WATERLINE_Y + 20;
-    if (state.phase === 'REELING' && state.hookedFish) {
-      const rar = RARITIES[state.hookedFish.rarity];
-      if (rar.order >= 2 || state.isMythicTeaseCast) {
-        const baseByRarity = [1.0, 1.0, 1.075, 1.095, 1.115, 1.13];
-        const climaxPush = clamp((state.reelProgress - 0.65) / 0.35, 0, 1) * 0.025;
-        targetZoom = clamp((baseByRarity[rar.order] || 1.13) + climaxPush, 1.0, 1.15);
-        targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.52), 255, 485);
-        targetFocusY = WATERLINE_Y + 12;
-      } else if (state.reelProgress >= 0.82) {
-        targetZoom = 1.035;
-        targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.48), 260, 470);
-      }
-    } else if (state.phase === 'BITE' && state.hookedFish && (RARITIES[state.hookedFish.rarity].order >= 2 || state.isMythicTeaseCast)) {
-      targetZoom = state.isMythicTeaseCast ? 1.075 : 1.045;
-      targetFocusX = clamp(lerp(BOAT_X + 100, state.bobberX, 0.55), 255, 485);
-    } else if (state.phase === 'LEAPING' && state.lastCatch && RARITIES[state.lastCatch.fish.rarity].order >= 2) {
-      targetZoom = 1.06;
-    }
-    state.camZoom = lerp(state.camZoom, targetZoom, clamp(dt * 3.8, 0, 1));
-    state.camFocusX = lerp(state.camFocusX, targetFocusX, clamp(dt * 4.2, 0, 1));
-    state.camFocusY = lerp(state.camFocusY, targetFocusY, clamp(dt * 4.2, 0, 1));
+    state.shake = Math.max(0, state.shake - dt * 36);
+    state.heartbeatFlash = Math.max(0, state.heartbeatFlash - dt * 2.8);
+    state.lightningAlpha = Math.max(0, state.lightningAlpha - dt * 2.4);
+    state.snapLineTimer = Math.max(0, state.snapLineTimer - dt);
 
-    // Smooth Rolling Cash & Punch-Scaling Cash Pill
-    if (state.displayCash < cloudState.cash) {
-      const diff = cloudState.cash - state.displayCash;
-      const inc = Math.max(diff * 5.8, 38) * dt;
-      state.displayCash = Math.min(cloudState.cash, state.displayCash + inc);
-    } else if (state.displayCash > cloudState.cash) {
-      const diff = state.displayCash - cloudState.cash;
-      const dec = Math.max(diff * 9.5, 90) * dt;
-      state.displayCash = Math.max(cloudState.cash, state.displayCash - dec);
-    }
-    const roundedCash = Math.round(state.displayCash);
-    if (ui && ui.cashVal && roundedCash !== state.lastRenderedCash) {
-      state.lastRenderedCash = roundedCash;
-      ui.cashVal.textContent = formatMoney(roundedCash);
-    }
-    if (state.cashPillScale > 1.001) {
-      state.cashPillScale = lerp(state.cashPillScale, 1.0, clamp(dt * 15, 0, 1));
-      if (state.cashPillScale < 1.004) state.cashPillScale = 1.0;
-      if (ui && ui.cashPill) {
-        ui.cashPill.style.transform = state.cashPillScale > 1.001 ? `scale(${state.cashPillScale.toFixed(3)})` : '';
-        ui.cashPill.classList.toggle('punch', state.cashPillScale > 1.04);
-      }
-    }
+    if (state.chestSpin.active) stepChestSpin(dt);
 
-    // Live [SERVER] Catch Broadcast Ticker (~16s cadence)
-    state.tickerTimer -= dt;
-    if (state.tickerTimer <= 0) {
-      const msg = SERVER_BROADCASTS[state.tickerCursor % SERVER_BROADCASTS.length];
-      state.tickerCursor++;
-      broadcastServerTicker(msg, false);
-    }
-
-    // Sunken Treasure Chest Roulette Animation
-    if (state.chestSpin.active) {
-      stepChestSpin(dt);
-    }
-
-    updateStormSurge(dt);
-
-    // Edit Mode looping Megalodon showcase leap
-    if (currentMode === 'edit') {
-      if (state.editLeapT >= 0) {
-        state.editLeapT += dt * 0.72;
-        if (state.editLeapT >= 1) {
-          state.editLeapT = -1;
-          state.editLeapTimer = 2.0;
-          spawnSplash(520, WATERLINE_Y + 12, 26, 360, '#bae6fd');
+    // Abyssal Surge periodic event
+    if (currentMode === 'play' && !state.modalOpen) {
+      if (state.surgeActive) {
+        state.surgeTimer -= dt;
+        if (state.surgeTimer <= 0) {
+          state.surgeActive = false;
+          state.surgeTimer = 0;
+          state.surgeCooldown = SURGE_INTERVAL;
+          updateSurgeHud();
         }
       } else {
-        state.editLeapTimer -= dt;
-        if (state.editLeapTimer <= 0) {
-          state.editLeapT = 0;
-          spawnSplash(290, WATERLINE_Y + 12, 28, 390, '#ffffff');
-          spawnRipple(290, WATERLINE_Y + 16, 140, '#f472b6', 180);
-        }
+        state.surgeCooldown -= dt;
+        if (state.surgeCooldown <= 0) activateAbyssalSurge();
       }
     }
 
-    // Core Gameplay Phases
+    // Phase state machine
     if (state.phase === 'IDLE') {
-      state.rodBend = lerp(state.rodBend, 0.08, clamp(dt * 6, 0, 1));
+      state.rodBend = lerp(state.rodBend, 0.06, clamp(dt * 5, 0, 1));
+      state.rodSwing = lerp(state.rodSwing, 0, clamp(dt * 6, 0, 1));
+      state.dangerVignette = Math.max(0, state.dangerVignette - dt * 2.5);
     } else if (state.phase === 'CASTING') {
-      state.castPower += state.castDir * dt * 1.65;
-      if (state.castPower >= 1) {
-        state.castPower = 1;
-        state.castDir = -1;
-      } else if (state.castPower <= 0.05) {
-        state.castPower = 0.05;
-        state.castDir = 1;
-      }
-      state.rodBend = lerp(state.rodBend, -0.45 * state.castPower, clamp(dt * 12, 0, 1));
+      const spd = 1.42;
+      state.castPower += state.castDir * spd * dt;
+      if (state.castPower >= 1.0) { state.castPower = 1.0; state.castDir = -1; }
+      else if (state.castPower <= 0.08) { state.castPower = 0.08; state.castDir = 1; }
+      state.rodBend = lerp(state.rodBend, -0.35 - state.castPower * 0.48, clamp(dt * 10, 0, 1));
+      state.rodSwing = lerp(state.rodSwing, -0.55 - state.castPower * 0.45, clamp(dt * 10, 0, 1));
     } else if (state.phase === 'CAST_FLIGHT') {
-      state.flightT += dt / 0.45;
+      state.flightT += dt * 2.15;
       const t = clamp(state.flightT, 0, 1);
-      state.bobberX = lerp(state.bobberStartX, state.bobberTargetX, t);
-      const arc = Math.sin(t * Math.PI) * 185;
-      state.bobberY = lerp(state.bobberStartY, state.bobberTargetY, t) - arc;
-      state.rodBend = lerp(state.rodBend, 0.35 * (1 - t), clamp(dt * 10, 0, 1));
-      if (state.flightT >= 1) {
-        onBobberLand();
-      }
+      state.bobberPos.x = lerp(state.bobberStart.x, state.bobberTarget.x, t);
+      state.bobberPos.z = lerp(state.bobberStart.z, state.bobberTarget.z, t);
+      const arcH = Math.sin(t * Math.PI) * 4.4;
+      state.bobberPos.y = lerp(state.bobberStart.y, 0.1, t) + arcH;
+      state.rodSwing = lerp(state.rodSwing, 0.35, clamp(dt * 12, 0, 1));
+      state.rodBend = lerp(state.rodBend, 0.28 * (1 - t), clamp(dt * 10, 0, 1));
+      if (t >= 1) onBobberLand();
     } else if (state.phase === 'WAITING') {
+      state.rodSwing = lerp(state.rodSwing, 0.08, clamp(dt * 5, 0, 1));
+      state.rodBend = lerp(state.rodBend, 0.14, clamp(dt * 5, 0, 1));
       state.waitTimer -= dt;
       state.nibbleTimer -= dt;
-      state.bobberY = state.bobberTargetY + Math.sin(state.time * 4.4) * 5;
-      state.rodBend = lerp(state.rodBend, 0.14, clamp(dt * 5, 0, 1));
-      if (state.nibbleTimer <= 0 && state.waitTimer > 0.25) {
+      if (state.nibbleTimer <= 0 && state.waitTimer > 0.35) {
         state.nibbleTimer = 99;
-        spawnRipple(state.bobberX, state.bobberY, 64, 'rgba(254, 240, 138, 0.8)', 110);
-        state.bobberY += 8;
+        state.bobberDip = 0.28;
+        SFX.splash(false);
         hapticLight();
+        spawn3DRipple(state.bobberPos.x, state.bobberPos.z, 2.8, 0xe8fbff, 0.75);
       }
-      if (state.waitTimer <= 0) {
-        triggerBite();
-      }
+      if (state.waitTimer <= 0) triggerBite();
     } else if (state.phase === 'BITE') {
       state.biteTimer -= dt;
-      state.bobberY = state.bobberTargetY + 12 + Math.sin(state.time * 32) * 8;
-      state.rodBend = lerp(state.rodBend, 0.72, clamp(dt * 12, 0, 1));
-      if (Math.random() < dt * 16) {
-        spawnSplash(state.bobberX, WATERLINE_Y + 12, 2, 210);
-      }
-      if (state.biteTimer <= 0) {
-        onBiteMissed();
-      }
+      state.rodBend = 0.52 + Math.sin(state.time * 28) * 0.12;
+      if (state.biteTimer <= 0) onBiteMissed();
     } else if (state.phase === 'REELING') {
       stepReelMinigame(dt);
     } else if (state.phase === 'LEAPING') {
-      state.leapT += dt / 0.78;
-      state.rodBend = lerp(state.rodBend, 0.2, clamp(dt * 6, 0, 1));
-      if (state.leapT >= 1) {
-        showCatchRevealModal();
+      if (!state.leapFrozen) {
+        const isMythic = state.hookedFish && RARITIES[state.hookedFish.rarity].order >= 4;
+        // Dramatic cinematic slow-mo at the breach apex!
+        const apexSlow = (state.leapT > 0.28 && state.leapT < 0.72) ? (isMythic ? 0.42 : 0.62) : 1.0;
+        state.leapT += dt * 0.92 * apexSlow;
+        if (Math.random() < 0.42) {
+          spawn3DSplash(state.leapStart.x, 0.1, state.leapStart.z, 2, 4.2, 0xf2fcff);
+        }
+        if (state.leapT >= 1.0) {
+          state.leapT = 1.0;
+          showCatchRevealModal();
+        }
       }
     } else if (state.phase === 'RECOVER') {
       state.recoverTimer -= dt;
-      state.rodBend = lerp(state.rodBend, 0.05, clamp(dt * 8, 0, 1));
-      if (state.recoverTimer <= 0) {
-        state.phase = 'IDLE';
-        updateHudUI();
+      state.rodBend = lerp(state.rodBend, 0, clamp(dt * 8, 0, 1));
+      if (state.recoverTimer <= 0 && !state.modalOpen) state.phase = 'IDLE';
+    }
+
+    // Dynamic Camera Zoom (1.0 -> 1.15 during Reel Tension!)
+    const targetZoom = state.phase === 'REELING'
+      ? (1.06 + clamp(state.reelProgress, 0, 1) * 0.09)
+      : (state.phase === 'LEAPING' ? 1.12 : 1.0);
+    state.camZoom = lerp(state.camZoom, targetZoom, clamp(dt * 4.5, 0, 1));
+
+    // Update Floating Callouts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const f = state.floatingTexts[i];
+      f.life -= dt;
+      f.wy += dt * 1.15;
+      if (f.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    // Periodic lightweight HUD refresh
+    state.hudAccum += dt;
+    if (state.hudAccum >= 0.2) {
+      state.hudAccum = 0;
+      if (state.surgeActive) updateSurgeHud();
+    }
+
+    step3DWorld(dt);
+  }
+
+  // ===== UPDATE 3D WORLD TRANSFORMS, WAVES, ROD BEND, LINE, FISH & FX =====
+  function step3DWorld(dt) {
+    if (!gfx.webglOk) return;
+    const t = state.time;
+    const w = getWaterDef(cloudState.activeWater);
+    const amp = w.ocean.waveAmp;
+
+    // 1. Ocean & Sky Shaders
+    if (gfx.oceanMat) {
+      gfx.oceanMat.uniforms.uTime.value = t;
+      gfx.oceanMat.uniforms.uSurge.value = state.surgeActive ? 1.0 : state.lightningAlpha;
+      const bobActive = (state.phase === 'WAITING' || state.phase === 'BITE' || state.phase === 'REELING')
+        ? (state.phase === 'WAITING' ? 0.55 : 1.0) : 0.0;
+      gfx.oceanMat.uniforms.uBobberInfo.value.set(state.bobberPos.x, state.bobberPos.z, bobActive);
+    }
+    if (gfx.skyMat) {
+      gfx.skyMat.uniforms.uTime.value = t;
+      gfx.skyMat.uniforms.uSurge.value = state.surgeActive ? 0.7 : state.lightningAlpha;
+    }
+
+    // 2. Biome Horizon Animation
+    const animFn = gfx.biomeAnimators[w.id];
+    if (animFn) animFn(t);
+
+    // 3. Boat Bobbing & Pitching on Real 3D Waves
+    if (gfx.boatGroup) {
+      const bh = sampleWaveHeight(BOAT_BASE_X, BOAT_BASE_Z, t, amp);
+      const sl = sampleWaveSlope(BOAT_BASE_X, BOAT_BASE_Z, t, amp);
+      const tugRock = state.phase === 'REELING' ? Math.sin(t * 14) * 0.045 : 0;
+      gfx.boatGroup.position.set(BOAT_BASE_X, bh - 0.14, BOAT_BASE_Z);
+      gfx.boatGroup.rotation.x = clamp(-sl.dz * 0.42 + tugRock, -0.18, 0.18);
+      gfx.boatGroup.rotation.z = clamp(sl.dx * 0.48 - state.rodBend * 0.04, -0.22, 0.22);
+      if (gfx.boatWakeRing) {
+        gfx.boatWakeRing.rotation.y = Math.sin(t * 0.9) * 0.08;
+        const ws = 1.0 + Math.sin(t * 2.4) * 0.06;
+        gfx.boatWakeRing.scale.set(2.1 * ws, 1, 3.6 * ws);
       }
     }
 
-    // Update Ambient Underwater Shadows
-    for (let i = 0; i < state.shadows.length; i++) {
-      const sh = state.shadows[i];
-      if ((state.phase === 'WAITING' || state.phase === 'BITE') && sh.attracted) {
-        const tx = state.bobberX;
-        const ty = state.bobberY + (sh.isMythic ? 95 : 42);
-        const dx = tx - sh.x;
-        const dy = ty - sh.y;
-        const d = Math.hypot(dx, dy) || 1;
-        sh.dir = dx >= 0 ? 1 : -1;
-        if (d > 24) {
-          sh.x += (dx / d) * sh.speed * 1.45 * dt;
-          sh.y += (dy / d) * sh.speed * 1.2 * dt;
+    // 4. Angler Posture & 8-Segment Parabolic Rod Bending
+    if (gfx.anglerUpper && gfx.rodRoot) {
+      const lean = state.phase === 'CASTING' ? (-0.28 - state.castPower * 0.25)
+        : (state.phase === 'REELING' ? (-0.24 - state.rodBend * 0.14) : Math.sin(t * 1.4) * 0.03);
+      gfx.anglerUpper.rotation.x = lerp(gfx.anglerUpper.rotation.x, lean, clamp(dt * 8, 0, 1));
+      if (gfx.anglerScarf) gfx.anglerScarf.rotation.y = Math.sin(t * 4.5) * 0.16;
+
+      const basePitch = -0.58 + state.rodSwing * 0.65 - (state.phase === 'REELING' ? 0.22 : 0);
+      gfx.rodRoot.rotation.x = lerp(gfx.rodRoot.rotation.x, basePitch, clamp(dt * 10, 0, 1));
+      const strainShake = state.phase === 'REELING' ? Math.sin(t * 36) * 0.035 : 0;
+      for (let i = 0; i < gfx.rodSegments.length; i++) {
+        const weight = (i + 1) / gfx.rodSegments.length;
+        // Parabolic flex forward toward bobber when reeling, backward when charging cast!
+        gfx.rodSegments[i].rotation.x = -state.rodBend * weight * 0.26 + strainShake * weight;
+      }
+      if (gfx.rodTierDecor) gfx.rodTierDecor.rotation.y = t * 1.8;
+    }
+
+    // 5. Bobber Floating on Real 3D Waves
+    if (gfx.bobberGroup) {
+      gfx.bobberGroup.visible = state.bobberVisible && state.phase !== 'LEAPING';
+      if (state.phase !== 'CAST_FLIGHT') {
+        state.bobberDip = Math.max(0, state.bobberDip - dt * 1.4);
+        const wh = sampleWaveHeight(state.bobberPos.x, state.bobberPos.z, t, amp);
+        const biteJump = state.phase === 'BITE' ? Math.sin(t * 34) * 0.26 - 0.18 : 0;
+        const reelPull = state.phase === 'REELING' ? -0.14 + Math.sin(t * 22) * 0.12 : 0;
+        state.bobberPos.y = wh - state.bobberDip + biteJump + reelPull;
+      }
+      gfx.bobberGroup.position.set(state.bobberPos.x, state.bobberPos.y, state.bobberPos.z);
+      gfx.bobberGroup.rotation.z = Math.sin(t * 4.2) * 0.12;
+      if (gfx.bobberBeaconMat) {
+        if (state.phase === 'BITE') {
+          gfx.bobberBeaconMat.emissive.setHex(0xff3b3b);
+          gfx.bobberBeaconMat.emissiveIntensity = 2.6;
+        } else if (state.castPerfect) {
+          gfx.bobberBeaconMat.emissive.setHex(0xfde047);
+          gfx.bobberBeaconMat.emissiveIntensity = 1.9;
+        } else {
+          gfx.bobberBeaconMat.emissive.setHex(0xfbbf24);
+          gfx.bobberBeaconMat.emissiveIntensity = 1.25;
+        }
+      }
+    }
+
+    // 6. Real 3D Segmented Catenary Fishing Line
+    const showLine = (state.bobberVisible || state.phase === 'LEAPING') && state.phase !== 'RECOVER' && state.phase !== 'IDLE' && state.phase !== 'CASTING';
+    if (gfx.rodTipAnchor && gfx.lineSegments.length) {
+      if (showLine) {
+        gfx.rodTipAnchor.getWorldPosition(gfx.tmpV1);
+        let endX = state.bobberPos.x;
+        let endY = state.bobberPos.y + 0.35;
+        let endZ = state.bobberPos.z;
+        if (state.phase === 'LEAPING' && gfx.activeFish3D) {
+          endX = gfx.activeFish3D.position.x;
+          endY = gfx.activeFish3D.position.y;
+          endZ = gfx.activeFish3D.position.z;
+        }
+        const taut = state.phase === 'REELING' || state.phase === 'BITE' || state.phase === 'LEAPING';
+        const sag = taut ? 0.14 : 0.72;
+        const n = gfx.lineSegments.length;
+        for (let i = 0; i < n; i++) {
+          const u0 = i / n;
+          const u1 = (i + 1) / n;
+          const x0 = lerp(gfx.tmpV1.x, endX, u0);
+          const y0 = lerp(gfx.tmpV1.y, endY, u0) - Math.sin(u0 * Math.PI) * sag;
+          const z0 = lerp(gfx.tmpV1.z, endZ, u0);
+          const x1 = lerp(gfx.tmpV1.x, endX, u1);
+          const y1 = lerp(gfx.tmpV1.y, endY, u1) - Math.sin(u1 * Math.PI) * sag;
+          const z1 = lerp(gfx.tmpV1.z, endZ, u1);
+          const seg = gfx.lineSegments[i];
+          seg.visible = true;
+          seg.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+          gfx.tmpV2.set(x1 - x0, y1 - y0, z1 - z0);
+          const len = Math.max(0.01, gfx.tmpV2.length());
+          seg.scale.set(taut ? 0.018 : 0.013, len, taut ? 0.018 : 0.013);
+          gfx.tmpV2.divideScalar(len);
+          gfx.tmpQ.setFromUnitVectors(gfx.tmpUp, gfx.tmpV2);
+          seg.quaternion.copy(gfx.tmpQ);
         }
       } else {
-        sh.x += sh.dir * sh.speed * dt;
-        sh.y = sh.baseY + Math.sin(state.time * 1.3 + sh.phase) * 14;
-        if (sh.x > CANVAS_W + sh.size + 40) {
-          sh.dir = -1;
-        } else if (sh.x < -sh.size - 40) {
-          sh.dir = 1;
+        for (let i = 0; i < gfx.lineSegments.length; i++) gfx.lineSegments[i].visible = false;
+      }
+    }
+
+    // 7. Ambient Swimming 3D Fish Silhouettes & Patrolling Colossal Boss Fin
+    for (let i = 0; i < gfx.swimFish.length; i++) {
+      const sf = gfx.swimFish[i];
+      if (sf.attracted && (state.phase === 'WAITING' || state.phase === 'BITE')) {
+        const dx = state.bobberPos.x - sf.x;
+        const dz = state.bobberPos.z - sf.z;
+        const d = Math.hypot(dx, dz);
+        const targetA = d > 1.2 ? Math.atan2(dx, dz) : (Math.atan2(dx, dz) + Math.PI * 0.45);
+        sf.ang = lerp(sf.ang, targetA, clamp(dt * 3.0, 0, 1));
+      } else {
+        sf.ang += Math.sin(t * 0.65 + sf.phase) * dt * 0.45;
+      }
+      sf.x += Math.sin(sf.ang) * sf.spd * dt;
+      sf.z += Math.cos(sf.ang) * sf.spd * dt;
+      if (sf.x < -11) sf.x = 11;
+      if (sf.x > 11) sf.x = -11;
+      if (sf.z < -18) sf.z = 2;
+      if (sf.z > 3) sf.z = -17;
+      const wh = sampleWaveHeight(sf.x, sf.z, t, amp);
+      sf.g.position.set(sf.x, wh + sf.depth, sf.z);
+      sf.g.rotation.y = sf.ang;
+      sf.tail.rotation.y = Math.sin(t * 7.5 + sf.phase) * 0.42;
+    }
+
+    if (gfx.bossShadow) {
+      const bs = gfx.bossShadow;
+      if (bs.tease && (state.phase === 'WAITING' || state.phase === 'BITE')) {
+        const dx = state.bobberPos.x - bs.x;
+        const dz = state.bobberPos.z - bs.z;
+        const d = Math.hypot(dx, dz);
+        const tgt = d > 1.6 ? Math.atan2(dx, dz) : Math.atan2(dx, dz) + 1.35;
+        bs.ang = lerp(bs.ang, tgt, clamp(dt * 3.2, 0, 1));
+        bs.x += Math.sin(bs.ang) * 3.8 * dt;
+        bs.z += Math.cos(bs.ang) * 3.8 * dt;
+        bs.g.scale.setScalar(1.42);
+      } else {
+        bs.ang += dt * 0.24;
+        bs.x = 3.5 + Math.cos(bs.ang) * 9.5;
+        bs.z = -12.5 + Math.sin(bs.ang) * 5.2;
+        bs.g.scale.setScalar(1.0);
+      }
+      const bwh = sampleWaveHeight(bs.x, bs.z, t, amp);
+      bs.g.position.set(bs.x, bwh - 0.08, bs.z);
+      bs.g.rotation.y = bs.ang + Math.PI * 0.5;
+      bs.wakeMesh.rotation.y = t * 0.5; // Flat XZ wake spins cleanly on rotation.y!
+      bs.g.visible = state.phase !== 'LEAPING';
+    }
+
+    // 8. Active Hooked / Breaching 3D Sea Monster Animation!
+    if (gfx.activeFish3D) {
+      const m = gfx.activeFish3D;
+      if (state.phase === 'REELING') {
+        m.visible = true;
+        const wh = sampleWaveHeight(state.bobberPos.x, state.bobberPos.z, t, amp);
+        const breachPulse = Math.max(0, Math.sin(t * 5.4)) * 0.85;
+        m.position.set(state.bobberPos.x, wh - 0.45 + breachPulse, state.bobberPos.z);
+        m.rotation.set(-0.35 - breachPulse * 0.25, Math.atan2(state.fishVel, 0.35) + Math.PI * 0.25, Math.sin(t * 14) * 0.22);
+        animateFish3D(m, t, 1.4);
+      } else if (state.phase === 'LEAPING') {
+        m.visible = true;
+        const lt = clamp(state.leapT, 0, 1);
+        const isBig = state.hookedFish && (RARITIES[state.hookedFish.rarity].order >= 4);
+        const peakH = (state.hookedFish && state.hookedFish.style === 'kraken') ? 3.4 : (isBig ? 4.4 : 3.6);
+        const lx = lerp(state.leapStart.x, 0.45, lt);
+        const lz = lerp(state.leapStart.z, -2.6, lt);
+        const ly = -0.5 + Math.sin(lt * Math.PI) * peakH;
+        m.position.set(lx, ly, lz);
+        if (state.hookedFish && state.hookedFish.style === 'kraken') {
+          m.rotation.set(Math.sin(lt * Math.PI) * 0.12, -0.35 + lt * 0.9, Math.sin(t * 4) * 0.1);
+        } else {
+          const pitch = lerp(-0.55, 0.55, lt);
+          m.rotation.set(pitch, -1.28 + Math.sin(lt * Math.PI) * 0.18, Math.sin(t * 10) * 0.1);
         }
+        animateFish3D(m, t, 1.8);
+      } else {
+        m.visible = false;
       }
     }
 
-    // Bubbles
-    for (let i = 0; i < state.bubbles.length; i++) {
-      const b = state.bubbles[i];
-      b.y -= b.vy * dt;
-      b.x += Math.sin(state.time * 2.2 + b.wobble) * 12 * dt;
-      if (b.y < WATERLINE_Y + 6) {
-        b.y = CANVAS_H + randRange(10, 80);
-        b.x = randRange(20, CANVAS_W - 20);
-      }
+    // 9. Pooled 3D Expanding Ripple Rings (STRICT: rotation.y ONLY!), Water Spray & Gold Coins
+    for (let i = 0; i < gfx.ripples3D.length; i++) {
+      const r = gfx.ripples3D[i];
+      if (!r.active) continue;
+      r.age += dt;
+      const p = r.age / r.maxAge;
+      if (p >= 1) { r.active = false; r.m.visible = false; continue; }
+      const sc = lerp(0.35, r.maxScale, 1 - Math.pow(1 - p, 2));
+      const wh = sampleWaveHeight(r.x, r.z, t, amp);
+      r.m.position.set(r.x, wh + 0.08, r.z);
+      r.m.scale.set(sc, 1, sc);
+      r.m.rotation.y = r.age * 0.7;
+      r.mat.opacity = (1 - p) * 0.78;
     }
 
-    // Ripples
-    for (let i = state.ripples.length - 1; i >= 0; i--) {
-      const rp = state.ripples[i];
-      rp.r += rp.speed * dt;
-      rp.alpha = Math.max(0, 1 - rp.r / rp.maxR);
-      if (rp.r >= rp.maxR) state.ripples.splice(i, 1);
+    for (let i = 0; i < gfx.spray3D.length; i++) {
+      const p = gfx.spray3D[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.active = false; p.m.visible = false; continue; }
+      p.vy -= 13.5 * dt;
+      p.m.position.x += p.vx * dt;
+      p.m.position.y += p.vy * dt;
+      p.m.position.z += p.vz * dt;
+      const k = clamp(p.life / p.maxLife, 0, 1);
+      p.m.scale.setScalar(p.sz * k);
+      p.mat.opacity = k * 0.9;
     }
 
-    // Particles
-    for (let i = state.particles.length - 1; i >= 0; i--) {
-      const pt = state.particles[i];
-      pt.life -= dt;
-      if (pt.life <= 0) {
-        state.particles.splice(i, 1);
+    for (let i = 0; i < gfx.coins3D.length; i++) {
+      const c = gfx.coins3D[i];
+      if (!c.active) continue;
+      c.life -= dt;
+      if (c.life <= 0) {
+        c.active = false;
+        c.m.visible = false;
+        SFX.coin(state.coinStep++);
         continue;
       }
-      pt.vy += pt.gravity * dt;
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
+      c.vy -= 12.8 * dt;
+      c.m.position.x += c.vx * dt;
+      c.m.position.y += c.vy * dt;
+      c.m.position.z += c.vz * dt;
+      c.m.rotation.y += dt * 9.5;
     }
 
-    // Magnetic Coins flying to top-left Cash Pill
-    for (let i = state.coins.length - 1; i >= 0; i--) {
-      const c = state.coins[i];
-      c.age += dt;
-      c.spin += dt * 14;
-      if (c.age < c.delay) {
-        c.vy += 980 * dt;
-        c.x += c.vx * dt;
-        c.y += c.vy * dt;
-      } else {
-        const tx = 96;
-        const ty = 48;
-        const dx = tx - c.x;
-        const dy = ty - c.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 30) {
-          state.coins.splice(i, 1);
-          punchCashPill(1.26);
-          spawnSparks(96, 48, 2, '#fef08a');
-          SFX.coin(state.coinStep++);
-          continue;
-        }
-        const pull = 1380 * dt;
-        c.vx = lerp(c.vx, (dx / d) * 1240, clamp(dt * 10, 0, 1));
-        c.vy = lerp(c.vy, (dy / d) * 1240, clamp(dt * 10, 0, 1));
-        c.x += c.vx * dt + (dx / d) * pull * 0.25;
-        c.y += c.vy * dt + (dy / d) * pull * 0.25;
+    // 10. Dynamic Camera Framing & Smooth Tension Zoom (1.0 -> 1.15)
+    if (gfx.camera) {
+      const aspect = viewW / Math.max(1, viewH);
+      const baseFov = aspect < 0.75 ? 49 : 41;
+      gfx.camera.fov = baseFov / state.camZoom;
+      gfx.camera.updateProjectionMatrix();
+
+      let camX = -0.35;
+      let camY = 5.85;
+      let camZ = 16.4;
+      let lookX = 0.25;
+      let lookY = 1.15;
+      let lookZ = -5.2;
+
+      if (state.phase === 'REELING') {
+        camX = lerp(-0.35, state.bobberPos.x * 0.28, 0.55);
+        camY = 5.6;
+        camZ = 14.2;
+        lookX = lerp(0.25, state.bobberPos.x, 0.45);
+        lookY = 0.35;
+        lookZ = lerp(-4.5, state.bobberPos.z, 0.45);
+      } else if (state.phase === 'LEAPING' && gfx.activeFish3D) {
+        camX = 0.2;
+        camY = 4.9;
+        camZ = 14.2;
+        lookX = gfx.activeFish3D.position.x * 0.55;
+        lookY = clamp(gfx.activeFish3D.position.y * 0.65, 1.2, 3.2);
+        lookZ = gfx.activeFish3D.position.z;
       }
-    }
 
-    // Floating Texts
-    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
-      const ft = state.floatingTexts[i];
-      ft.life -= dt;
-      ft.y += ft.vy * dt;
-      ft.vy *= Math.pow(0.2, dt);
-      if (ft.life <= 0) state.floatingTexts.splice(i, 1);
-    }
-
-    // Throttled HUD updates
-    state.hudAccum += dt;
-    if (state.hudAccum >= 0.14) {
-      state.hudAccum = 0;
-      updateSurgeHud();
+      const sh = state.shake * 0.022;
+      const sx = sh ? (Math.random() * 2 - 1) * sh : 0;
+      const sy = sh ? (Math.random() * 2 - 1) * sh : 0;
+      gfx.camera.position.x = lerp(gfx.camera.position.x, camX, clamp(dt * 4.2, 0, 1)) + sx;
+      gfx.camera.position.y = lerp(gfx.camera.position.y, camY, clamp(dt * 4.2, 0, 1)) + sy;
+      gfx.camera.position.z = lerp(gfx.camera.position.z, camZ, clamp(dt * 4.2, 0, 1));
+      gfx.camera.lookAt(lookX, lookY, lookZ);
     }
   }
 
-  // ===== CANVAS 2D FISH ILLUSTRATION ENGINE (24 SPECIES + CDN SPRITES) =====
+  // ===== RENDER 3D SCENE (2-PASS BLOOM + ACES FILMIC OR FALLBACK) =====
+  function render3D() {
+    if (!gfx.webglOk || !gfx.renderer || !gfx.scene || !gfx.camera) return;
+    const post = gfx.post;
+    if (post && post.enabled) {
+      gfx.renderer.setRenderTarget(post.sceneRT);
+      gfx.renderer.render(gfx.scene, gfx.camera);
+      gfx.renderer.setRenderTarget(post.bloomA);
+      gfx.renderer.render(post.sceneBright, post.postCam);
+      gfx.renderer.setRenderTarget(post.bloomB);
+      gfx.renderer.render(post.sceneBlurV, post.postCam);
+      gfx.renderer.setRenderTarget(null);
+      gfx.renderer.render(post.sceneComp, post.postCam);
+    } else {
+      gfx.renderer.setRenderTarget(null);
+      gfx.renderer.render(gfx.scene, gfx.camera);
+    }
+  }
+
+  // ===== RENDER DIEGETIC NAUTICAL BRASS & SEA-FOAM IVORY OVERLAY (#fxCanvas) =====
+  function roundRectPath(g, x, y, w, h, r) {
+    const rad = Math.min(r, w * 0.5, h * 0.5);
+    g.beginPath();
+    g.moveTo(x + rad, y);
+    g.arcTo(x + w, y, x + w, y + h, rad);
+    g.arcTo(x + w, y + h, x, y + h, rad);
+    g.arcTo(x, y + h, x, y, rad);
+    g.arcTo(x, y, x + w, y, rad);
+    g.closePath();
+  }
+
+  function renderOverlay2D() {
+    if (!fxCtx) return;
+    const g = fxCtx;
+    g.save();
+    g.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+    g.clearRect(0, 0, viewW, viewH);
+
+    // 1. Tension / Danger Edge Vignette during Rare+ / Out-of-Zone Reeling
+    if (state.phase === 'REELING') {
+      const rarOrder = state.hookedFish ? RARITIES[state.hookedFish.rarity].order : 0;
+      const edgeInt = clamp(state.dangerVignette * 0.45 + state.heartbeatFlash * (rarOrder >= 2 ? 0.22 : 0), 0, 0.58);
+      if (edgeInt > 0.01) {
+        const vig = g.createRadialGradient(viewW * 0.5, viewH * 0.5, Math.min(viewW, viewH) * 0.28, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.72);
+        const col = state.dangerVignette > 0.2 ? `rgba(205, 42, 42, ${edgeInt.toFixed(3)})` : `rgba(218, 165, 48, ${(edgeInt * 0.85).toFixed(3)})`;
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, col);
+        g.fillStyle = vig;
+        g.fillRect(0, 0, viewW, viewH);
+      }
+    }
+
+    // 2. Lightning Surge Flash
+    if (state.lightningAlpha > 0.02) {
+      g.fillStyle = `rgba(220, 248, 255, ${(state.lightningAlpha * 0.35).toFixed(3)})`;
+      g.fillRect(0, 0, viewW, viewH);
+    }
+
+    // 3. Subtle Airy Hold-to-Cast Nautical Prompt in IDLE
+    if (state.phase === 'IDLE' && !state.modalOpen && currentMode === 'play') {
+      const pulse = 0.78 + 0.22 * Math.sin(state.time * 3.4);
+      const pw = 186;
+      const ph = 34;
+      const px = viewW * 0.5 - pw * 0.5;
+      const py = viewH - 166;
+      g.save();
+      g.globalAlpha = pulse;
+      roundRectPath(g, px, py, pw, ph, 17);
+      g.fillStyle = 'rgba(246, 251, 253, 0.86)';
+      g.fill();
+      g.lineWidth = 1.6;
+      g.strokeStyle = '#c59b43';
+      g.stroke();
+      g.fillStyle = '#0f2940';
+      g.font = '800 12px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('HOLD ANYWHERE TO CAST', viewW * 0.5, py + ph * 0.5 + 0.5);
+      g.restore();
+    }
+
+    // 4. CASTING: Sleek Nautical Brass Gold-Zone Power Arc!
+    if (state.phase === 'CASTING') {
+      const boatScr = worldToScreen(BOAT_BASE_X + 0.6, 2.2, BOAT_BASE_Z);
+      const cx = clamp(boatScr.x + 18, 96, viewW - 110);
+      const cy = clamp(boatScr.y - 16, 150, viewH - 220);
+      const rad = 64;
+      const aStart = -Math.PI * 0.78;
+      const aEnd = -Math.PI * 0.06;
+      const span = aEnd - aStart;
+
+      // Translucent sea-foam track
+      g.beginPath();
+      g.arc(cx, cy, rad, aStart, aEnd);
+      g.lineWidth = 16;
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(246, 251, 253, 0.88)';
+      g.stroke();
+
+      // Brass rim stroke
+      g.beginPath();
+      g.arc(cx, cy, rad, aStart, aEnd);
+      g.lineWidth = 18;
+      g.strokeStyle = 'rgba(197, 155, 67, 0.55)';
+      g.stroke();
+      g.beginPath();
+      g.arc(cx, cy, rad, aStart, aEnd);
+      g.lineWidth = 13;
+      g.strokeStyle = '#d7ecf4';
+      g.stroke();
+
+      // Gold Zone band (0.78..0.92)
+      const gA0 = aStart + PERFECT_LO * span;
+      const gA1 = aStart + PERFECT_HI * span;
+      g.beginPath();
+      g.arc(cx, cy, rad, gA0, gA1);
+      g.lineWidth = 13;
+      g.lineCap = 'butt';
+      g.strokeStyle = '#eab308';
+      g.stroke();
+
+      // Fill arc to current castPower
+      const curA = aStart + clamp(state.castPower, 0, 1) * span;
+      const inGold = state.castPower >= PERFECT_LO && state.castPower <= PERFECT_HI;
+      g.beginPath();
+      g.arc(cx, cy, rad, aStart, curA);
+      g.lineWidth = 8;
+      g.lineCap = 'round';
+      g.strokeStyle = inGold ? '#f59e0b' : '#0b8ba3';
+      g.stroke();
+
+      // Brass needle knob
+      const nx = cx + Math.cos(curA) * rad;
+      const ny = cy + Math.sin(curA) * rad;
+      g.beginPath();
+      g.arc(nx, ny, 9.5, 0, Math.PI * 2);
+      g.fillStyle = inGold ? '#fef08a' : '#ffffff';
+      g.fill();
+      g.lineWidth = 2.6;
+      g.strokeStyle = inGold ? '#8e691e' : '#0f2940';
+      g.stroke();
+
+      g.font = '800 11px ui-rounded, system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#0f2940';
+      g.fillText(inGold ? 'GOLD ZONE! +40%' : 'RELEASE TO CAST', cx, cy + 16);
+    }
+
+    // 5. BITE EXCLAMATION (!) Over 3D Bobber
+    if (state.phase === 'BITE') {
+      const bScr = worldToScreen(state.bobberPos.x, state.bobberPos.y + 1.25, state.bobberPos.z);
+      const bx = clamp(bScr.x, 58, viewW - 58);
+      const by = clamp(bScr.y, 120, viewH - 210);
+      const pulse = 1.0 + Math.sin(state.time * 24) * 0.1;
+
+      g.save();
+      g.translate(bx, by);
+      g.scale(pulse, pulse);
+      g.beginPath();
+      g.arc(0, 0, 28, 0, Math.PI * 2);
+      g.fillStyle = state.isMythicTeaseCast ? '#fff0f6' : '#fffdf5';
+      g.fill();
+      g.lineWidth = 3.5;
+      g.strokeStyle = state.isMythicTeaseCast ? '#c02685' : '#d94646';
+      g.stroke();
+
+      g.fillStyle = state.isMythicTeaseCast ? '#c02685' : '#c82828';
+      g.font = '900 32px Georgia, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('!', 0, 1);
+
+      roundRectPath(g, -58, 34, 116, 22, 11);
+      g.fillStyle = 'rgba(246, 251, 253, 0.94)';
+      g.fill();
+      g.lineWidth = 1.4;
+      g.strokeStyle = '#c59b43';
+      g.stroke();
+      g.fillStyle = '#0f2940';
+      g.font = '800 11px ui-rounded, system-ui, sans-serif';
+      g.fillText('TAP TO HOOK!', 0, 45.5);
+      g.restore();
+    }
+
+    // 6. INERTIA TENSION REEL BAR (Bespoke Nautical Brass & Sea-Foam Ivory Instrument!)
+    if (state.phase === 'REELING' && state.hookedFish) {
+      const rod = getEquippedRod();
+      const rar = RARITIES[state.hookedFish.rarity];
+      const barW = Math.min(viewW - 44, 420);
+      const barH = 32;
+      const bx = (viewW - barW) * 0.5;
+      const by = viewH - 178;
+
+      // Outer sea-foam ivory & maritime brass instrument casing
+      roundRectPath(g, bx - 10, by - 36, barW + 20, 98, 20);
+      g.fillStyle = 'rgba(246, 251, 253, 0.92)';
+      g.fill();
+      g.lineWidth = 2.0;
+      g.strokeStyle = state.reelInZone ? '#c59b43' : '#d94646';
+      g.stroke();
+
+      // Header row: Fish rarity + % + Tension instruction
+      const pctNum = Math.round(clamp(state.reelProgress, 0, 1) * 100);
+      g.font = '800 11px Georgia, serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillStyle = rar.color;
+      g.fillText(`${rar.label} BITE · ${pctNum}%`, bx + 4, by - 18);
+
+      g.font = '800 11px ui-rounded, system-ui, sans-serif';
+      g.textAlign = 'right';
+      g.fillStyle = state.reelInZone ? '#178d62' : '#c82828';
+      g.fillText(state.reelInZone ? 'HOLD / RELEASE TO LOCK' : 'LOSING TENSION!', bx + barW - 4, by - 18);
+
+      // Tension Track
+      roundRectPath(g, bx, by, barW, barH, 16);
+      g.fillStyle = '#d6eaf2';
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(15, 41, 64, 0.22)';
+      g.stroke();
+
+      // Player Catch Zone Bar
+      const zoneW = rod.barWidth * barW;
+      const zoneX = bx + state.barPos * barW - zoneW * 0.5;
+      roundRectPath(g, zoneX, by + 3, zoneW, barH - 6, 12);
+      const zg = g.createLinearGradient(zoneX, by, zoneX, by + barH);
+      if (state.reelInZone) {
+        zg.addColorStop(0, '#34d399');
+        zg.addColorStop(1, '#12805a');
+      } else {
+        zg.addColorStop(0, '#f5c762');
+        zg.addColorStop(1, '#c59b43');
+      }
+      g.fillStyle = zg;
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+
+      // Fish Marker Emblem (clean vector fish silhouette inside brass ring!)
+      const fx = bx + state.fishPos * barW;
+      const fy = by + barH * 0.5;
+      g.save();
+      g.translate(fx, fy);
+      g.beginPath();
+      g.arc(0, 0, 13.5, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.lineWidth = 2.4;
+      g.strokeStyle = rar.color;
+      g.stroke();
+      g.fillStyle = '#0f2940';
+      g.beginPath();
+      g.ellipse(1.5, 0, 6.2, 3.8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(-4, 0);
+      g.lineTo(-8.5, -4);
+      g.lineTo(-8.5, 4);
+      g.closePath();
+      g.fill();
+      g.restore();
+
+      // Catch Progress Gauge underneath (cleanly inside brass casing!)
+      const progY = by + barH + 10;
+      const progH = 11;
+      roundRectPath(g, bx, progY, barW, progH, 5.5);
+      g.fillStyle = '#d6eaf2';
+      g.fill();
+      const fillW = Math.max(8, clamp(state.reelProgress, 0, 1) * barW);
+      roundRectPath(g, bx, progY, fillW, progH, 5.5);
+      const pg = g.createLinearGradient(bx, progY, bx + barW, progY);
+      pg.addColorStop(0, '#0b8ba3');
+      pg.addColorStop(0.7, '#178d62');
+      pg.addColorStop(1, '#d99a1e');
+      g.fillStyle = pg;
+      g.fill();
+    }
+
+    // 7. World-Space Floating Callouts
+    for (let i = 0; i < state.floatingTexts.length; i++) {
+      const f = state.floatingTexts[i];
+      const scr = worldToScreen(f.wx, f.wy, f.wz);
+      const alpha = clamp(f.life / (f.maxLife * 0.55), 0, 1);
+      g.save();
+      g.globalAlpha = alpha;
+      g.font = `800 ${f.size}px Georgia, serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4.5;
+      g.strokeStyle = 'rgba(246, 251, 253, 0.95)';
+      g.strokeText(f.text, clamp(scr.x, 80, viewW - 80), clamp(scr.y, 90, viewH - 120));
+      g.fillStyle = f.color;
+      g.fillText(f.text, clamp(scr.x, 80, viewW - 80), clamp(scr.y, 90, viewH - 120));
+      g.restore();
+    }
+
+    g.restore();
+  }
+
+  // ===== 2D PROCEDURAL FISH PORTRAIT ILLUSTRATION (FOR REVEAL, BESTIARY & TROPHY CARD) =====
   function drawFishIllustration(c, fish, opts) {
-    const x = opts.x || 0;
-    const y = opts.y || 0;
-    const scale = opts.scale || 1;
-    const time = opts.time || 0;
-    const mutation = opts.mutation || null;
-    const showGlow = Boolean(opts.showGlow);
-    const rar = RARITIES[fish.rarity] || RARITIES.common;
+    const x = opts.x || 160;
+    const y = opts.y || 95;
+    const sc = opts.scale || 1.0;
+    const mut = opts.mutation || null;
+    const loadedImg = fish.spriteId ? getLoadedSprite(fish.spriteId) : null;
 
     c.save();
     c.translate(x, y);
 
-    if (showGlow) {
-      const gColor = mutation ? mutation.color : rar.color;
-      const rad = c.createRadialGradient(0, 0, 12 * scale, 0, 0, 96 * scale);
-      rad.addColorStop(0, gColor + '66');
-      rad.addColorStop(0.55, gColor + '22');
-      rad.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = rad;
+    if (opts.showGlow) {
+      const glowCol = mut ? mut.color : RARITIES[fish.rarity].color;
+      const rg = c.createRadialGradient(0, 0, 10, 0, 0, 92 * sc);
+      rg.addColorStop(0, glowCol + '55');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = rg;
       c.beginPath();
-      c.arc(0, 0, 96 * scale, 0, Math.PI * 2);
+      c.arc(0, 0, 92 * sc, 0, Math.PI * 2);
       c.fill();
     }
 
-    // Use real Astrocade CDN sprite when available (fish_megalodon / fish_kraken)
-    if (fish.spriteId) {
-      const img = getLoadedSprite(fish.spriteId);
-      if (img) {
-        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-        const h = 132 * scale;
-        const w = h * aspect;
-        const bob = Math.sin(time * 5) * 4 * scale;
-        if (mutation) {
-          c.shadowColor = mutation.color;
-          c.shadowBlur = 24;
-        } else {
-          c.shadowColor = rar.color;
-          c.shadowBlur = 18;
-        }
-        c.drawImage(img, -w * 0.5, -h * 0.5 + bob, w, h);
-        c.shadowBlur = 0;
-        drawMutationSparkles(c, mutation, scale, time);
-        c.restore();
-        return;
-      }
+    if (loadedImg && !mut) {
+      const aspect = loadedImg.naturalWidth / Math.max(1, loadedImg.naturalHeight);
+      const drawH = 128 * sc;
+      const drawW = drawH * aspect;
+      c.drawImage(loadedImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+      c.restore();
+      return;
     }
 
-    // Bespoke layered Canvas 2D fish rendering
-    const wag = Math.sin(time * 7.5) * 6;
-    const c1 = mutation && mutation.key === 'golden' ? '#fde047' : fish.c1;
-    const c2 = mutation && mutation.key === 'golden' ? '#b45309' : (mutation && mutation.key === 'abyssal' ? '#0f172a' : fish.c2);
-    const fin = mutation && mutation.key === 'celestial' ? '#f472b6' : fish.fin;
-
-    c.scale(scale, scale);
+    c.scale(sc, sc);
+    const c1 = mut && mut.key === 'golden' ? '#fbbf24' : (mut && mut.key === 'abyssal' ? '#0f172a' : fish.c1);
+    const c2 = mut && mut.key === 'golden' ? '#b45309' : (mut && mut.key === 'abyssal' ? '#06b6d4' : fish.c2);
+    const finC = mut ? mut.color : fish.fin;
+    const grad = c.createLinearGradient(-64, -36, 64, 36);
+    grad.addColorStop(0, c1);
+    grad.addColorStop(1, c2);
 
     if (fish.style === 'kraken') {
-      // Fallback Galaxy Kraken tentacled monarch
-      c.fillStyle = c2;
-      for (let t = -3; t <= 3; t++) {
+      // Stylized Kraken illustration
+      c.strokeStyle = finC;
+      c.lineWidth = 7;
+      c.lineCap = 'round';
+      for (let i = -3; i <= 3; i++) {
         c.beginPath();
-        c.moveTo(t * 10, 12);
-        c.quadraticCurveTo(t * 22 + Math.sin(time * 6 + t) * 8, 36, t * 26, 56);
-        c.lineWidth = 8;
-        c.strokeStyle = t % 2 === 0 ? c1 : fin;
-        c.lineCap = 'round';
+        c.moveTo(i * 11, 8);
+        c.quadraticCurveTo(i * 22, 34, i * 16 + Math.sin(i) * 14, 52);
         c.stroke();
       }
-      const g = c.createRadialGradient(-8, -14, 6, 0, -6, 44);
-      g.addColorStop(0, fin);
-      g.addColorStop(0.5, c1);
-      g.addColorStop(1, c2);
-      c.fillStyle = g;
+      c.fillStyle = grad;
       c.beginPath();
-      c.ellipse(0, -10, 34, 42, 0, 0, Math.PI * 2);
+      c.ellipse(0, -14, 38, 44, 0, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = '#fef08a';
-      c.beginPath();
-      c.arc(-11, 2, 6, 0, Math.PI * 2);
-      c.arc(11, 2, 6, 0, Math.PI * 2);
-      c.fill();
+      c.fillStyle = '#fff8dc';
+      c.beginPath(); c.arc(-13, -4, 6, 0, Math.PI * 2); c.arc(13, -4, 6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#0f2940';
+      c.beginPath(); c.arc(-13, -4, 2.8, 0, Math.PI * 2); c.arc(13, -4, 2.8, 0, Math.PI * 2); c.fill();
     } else if (fish.style === 'jelly') {
-      for (let t = -2; t <= 2; t++) {
+      c.strokeStyle = finC;
+      c.lineWidth = 4;
+      for (let i = -2; i <= 2; i++) {
         c.beginPath();
-        c.moveTo(t * 11, 4);
-        c.quadraticCurveTo(t * 14 + Math.sin(time * 6 + t) * 7, 28, t * 10, 48);
-        c.strokeStyle = fin;
-        c.lineWidth = 4;
+        c.moveTo(i * 12, 4);
+        c.bezierCurveTo(i * 18, 22, i * 8, 36, i * 14, 50);
         c.stroke();
       }
-      const g = c.createRadialGradient(0, -14, 4, 0, -4, 38);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.45, c1);
-      g.addColorStop(1, c2);
-      c.fillStyle = g;
+      c.fillStyle = grad;
       c.beginPath();
-      c.arc(0, 4, 34, Math.PI, 0);
+      c.arc(0, 4, 36, Math.PI, 0);
       c.closePath();
       c.fill();
-    } else if (fish.style === 'manta') {
-      const g = c.createLinearGradient(0, -42, 0, 42);
-      g.addColorStop(0, c1);
-      g.addColorStop(1, c2);
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(56, 0);
-      c.quadraticCurveTo(10, -56, -24, -46);
-      c.quadraticCurveTo(-8, -12, -36, 0);
-      c.quadraticCurveTo(-8, 12, -24, 46);
-      c.quadraticCurveTo(10, 56, 56, 0);
-      c.fill();
-      c.strokeStyle = fin;
-      c.lineWidth = 4;
-      c.beginPath();
-      c.moveTo(-34, 0);
-      c.quadraticCurveTo(-56, wag, -74, wag * 0.5);
-      c.stroke();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(32, -9, 4, 0, Math.PI * 2);
-      c.arc(32, 9, 4, 0, Math.PI * 2);
-      c.fill();
-    } else if (fish.style === 'eel' || fish.style === 'wyrm') {
-      c.strokeStyle = c2;
-      c.lineWidth = fish.style === 'wyrm' ? 24 : 18;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-64, wag);
-      c.bezierCurveTo(-24, -24, 14, 24, 52, -4);
-      c.stroke();
-      c.strokeStyle = c1;
-      c.lineWidth = fish.style === 'wyrm' ? 15 : 11;
-      c.stroke();
-      c.fillStyle = fin;
-      for (let s = -40; s <= 35; s += 16) {
-        c.beginPath();
-        c.arc(s, Math.sin(s * 0.08) * 8, 4.5, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.fillStyle = '#fef08a';
-      c.beginPath();
-      c.arc(54, -8, 5, 0, Math.PI * 2);
-      c.fill();
     } else {
-      // Streamlined finned fish / shark / whale / swordfish / angler
-      const isLong = fish.style === 'sword' || fish.style === 'barracuda';
-      const isBigShark = fish.style === 'shark' || fish.style === 'hammerhead' || fish.style === 'megalodon' || fish.style === 'whale';
-      const rx = isLong ? 58 : (isBigShark ? 64 : 46);
-      const ry = isLong ? 20 : (isBigShark ? 28 : 26);
+      // Sculpted fish / shark / manta / wyrm vector illustration
+      const isShark = fish.style === 'megalodon' || fish.style === 'shark' || fish.style === 'hammerhead';
+      const isLong = fish.style === 'sword' || fish.style === 'barracuda' || fish.style === 'wyrm' || fish.style === 'eel';
+      const rx = isShark ? 68 : (isLong ? 66 : 48);
+      const ry = isShark ? 28 : (isLong ? 19 : 30);
 
       // Tail fin
-      c.fillStyle = fin;
+      c.fillStyle = finC;
       c.beginPath();
-      c.moveTo(-rx + 8, 0);
-      c.lineTo(-rx - 26, -24 + wag * 0.6);
-      c.lineTo(-rx - 14, wag * 0.3);
-      c.lineTo(-rx - 26, 24 + wag * 0.6);
+      c.moveTo(-rx + 6, 0);
+      c.lineTo(-rx - 30, -26);
+      c.lineTo(-rx - 18, 0);
+      c.lineTo(-rx - 30, 24);
       c.closePath();
       c.fill();
 
       // Dorsal fin
-      c.fillStyle = c2;
       c.beginPath();
-      c.moveTo(-16, -ry + 4);
-      c.quadraticCurveTo(2, -ry - 28, 22, -ry + 6);
+      c.moveTo(-14, -ry + 4);
+      c.quadraticCurveTo(4, -ry - (isShark ? 34 : 22), 20, -ry + 6);
       c.closePath();
       c.fill();
 
-      // Main body gradient
-      const bg = c.createLinearGradient(0, -ry, 0, ry);
-      bg.addColorStop(0, c1);
-      bg.addColorStop(0.65, c2);
-      bg.addColorStop(1, '#e0f2fe');
-      c.fillStyle = bg;
+      // Main body
+      c.fillStyle = grad;
       c.beginPath();
       c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = 'rgba(15, 41, 64, 0.22)';
+      c.stroke();
 
-      // Stripes / markings
-      if (fish.style === 'clown' || fish.style === 'koi') {
-        c.fillStyle = 'rgba(255, 255, 255, 0.85)';
-        c.fillRect(-14, -ry + 4, 11, ry * 1.85);
-        c.fillRect(14, -ry + 6, 9, ry * 1.75);
-      } else if (fish.style === 'lantern' || fish.style === 'angler') {
-        c.strokeStyle = fin;
-        c.lineWidth = 3;
+      if (fish.style === 'sword') {
+        c.strokeStyle = finC;
+        c.lineWidth = 4;
         c.beginPath();
-        c.moveTo(rx * 0.4, -ry * 0.7);
-        c.quadraticCurveTo(rx + 18, -ry - 16, rx + 24, -6);
+        c.moveTo(rx - 4, -2);
+        c.lineTo(rx + 36, -4);
         c.stroke();
-        c.fillStyle = '#fef08a';
-        c.beginPath();
-        c.arc(rx + 24, -6, 6.5, 0, Math.PI * 2);
-        c.fill();
-      } else if (fish.style === 'sword') {
-        c.fillStyle = fin;
-        c.beginPath();
-        c.moveTo(rx - 4, -4);
-        c.lineTo(rx + 42, 0);
-        c.lineTo(rx - 4, 4);
-        c.closePath();
-        c.fill();
       }
-
-      // Pectoral fin
-      c.fillStyle = fin;
-      c.beginPath();
-      c.ellipse(-2, ry * 0.45, 16, 8, 0.45, 0, Math.PI * 2);
-      c.fill();
 
       // Eye
       c.fillStyle = '#ffffff';
       c.beginPath();
-      c.arc(rx * 0.56, -ry * 0.22, 7.5, 0, Math.PI * 2);
+      c.arc(rx * 0.56, -ry * 0.24, 6.5, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = '#0f172a';
+      c.fillStyle = '#0f2940';
       c.beginPath();
-      c.arc(rx * 0.6, -ry * 0.22, 4, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#ffffff';
-      c.beginPath();
-      c.arc(rx * 0.62, -ry * 0.27, 1.6, 0, Math.PI * 2);
-      c.fill();
-
-      // Teeth for sharks / megalodon / angler
-      if (isBigShark || fish.style === 'angler') {
-        c.fillStyle = '#ffffff';
-        for (let k = 0; k < 4; k++) {
-          const tx = rx * 0.32 + k * 7;
-          c.beginPath();
-          c.moveTo(tx, ry * 0.28);
-          c.lineTo(tx + 3.5, ry * 0.48);
-          c.lineTo(tx + 7, ry * 0.28);
-          c.fill();
-        }
-      }
-    }
-
-    drawMutationSparkles(c, mutation, 1, time);
-    c.restore();
-  }
-
-  function drawMutationSparkles(c, mutation, scale, time) {
-    if (!mutation) return;
-    c.save();
-    for (let i = 0; i < 6; i++) {
-      const a = time * 2.4 + i * (Math.PI / 3);
-      const r = (48 + Math.sin(time * 5 + i) * 10) * scale;
-      const sx = Math.cos(a) * r;
-      const sy = Math.sin(a) * r * 0.65;
-      c.fillStyle = mutation.key === 'celestial'
-        ? ['#f472b6', '#38bdf8', '#fde047', '#a855f7'][i % 4]
-        : mutation.color;
-      c.beginPath();
-      c.arc(sx, sy, 4 * scale, 0, Math.PI * 2);
+      c.arc(rx * 0.59, -ry * 0.24, 3.2, 0, Math.PI * 2);
       c.fill();
     }
     c.restore();
   }
 
-  // ===== MAIN CANVAS RENDERER =====
-  function render() {
-    if (!ctx) return;
-    const water = getWaterDef(cloudState.activeWater);
-    const rod = getEquippedRod();
-    const t = state.time;
+  function generateTrophyCardDataUrl(catchObj) {
+    const cv = document.createElement('canvas');
+    cv.width = 640;
+    cv.height = 420;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, 0, 420);
+    bg.addColorStop(0, '#f7fcfe');
+    bg.addColorStop(1, '#dceff6');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 640, 420);
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
+    c.strokeStyle = '#c59b43';
+    c.lineWidth = 8;
+    c.strokeRect(12, 12, 616, 396);
 
-    // World Space Camera Shake + Dynamic Tension Zoom
-    ctx.save();
-    if (state.shake > 0.3) {
-      ctx.translate(randRange(-state.shake, state.shake), randRange(-state.shake, state.shake));
-    }
-    if (state.camZoom > 1.001) {
-      ctx.translate(state.camFocusX, state.camFocusY);
-      ctx.scale(state.camZoom, state.camZoom);
-      ctx.translate(-state.camFocusX, -state.camFocusY);
-    }
+    const fish = catchObj ? catchObj.fish : getFishById(cloudState.bestCatchFishId || 'sun_perch');
+    const val = catchObj ? catchObj.value : cloudState.bestCatchValue;
+    const wt = catchObj ? catchObj.weight : cloudState.bestCatchWeight;
+    const mut = catchObj ? catchObj.mutation : MUTATIONS.find(m => m.key === cloudState.bestCatchMutation) || null;
 
-    // 1. Sky Backdrop
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, WATERLINE_Y);
-    skyGrad.addColorStop(0, water.skyTop);
-    skyGrad.addColorStop(0.62, water.skyMid);
-    skyGrad.addColorStop(1, water.skyHorizon);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(-48, -48, CANVAS_W + 96, WATERLINE_Y + 56);
+    c.fillStyle = '#0f2940';
+    c.font = '700 22px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('ABYSS FISCH  ·  CAPTAIN\'S TROPHY LOG', 320, 52);
 
-    drawSkyBiomeDetails(water, t);
+    drawFishIllustration(c, fish, { x: 320, y: 196, scale: 1.55, mutation: mut, showGlow: true });
 
-    // Storm Surge Golden/Electric Lightning
-    if (state.surgeActive && state.lightningAlpha > 0.02 && state.lightningBolt) {
-      ctx.save();
-      ctx.strokeStyle = `rgba(254, 240, 138, ${state.lightningAlpha.toFixed(2)})`;
-      ctx.lineWidth = 5;
-      ctx.shadowColor = '#facc15';
-      ctx.shadowBlur = 22;
-      ctx.beginPath();
-      for (let i = 0; i < state.lightningBolt.length; i++) {
-        const p = state.lightningBolt[i];
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 2. Underwater Ocean Volume
-    const oceanGrad = ctx.createLinearGradient(0, WATERLINE_Y, 0, CANVAS_H);
-    oceanGrad.addColorStop(0, water.waterTop);
-    oceanGrad.addColorStop(0.45, water.waterMid);
-    oceanGrad.addColorStop(1, water.waterDeep);
-    ctx.fillStyle = oceanGrad;
-    ctx.fillRect(-48, WATERLINE_Y, CANVAS_W + 96, CANVAS_H - WATERLINE_Y + 48);
-
-    // Light shafts (caustics)
-    ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const sx = 70 + i * 118 + Math.sin(t * 0.7 + i) * 28;
-      const rayGrad = ctx.createLinearGradient(sx, WATERLINE_Y, sx + 40, CANVAS_H - 120);
-      rayGrad.addColorStop(0, state.surgeActive ? 'rgba(254, 240, 138, 0.28)' : water.caustic);
-      rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = rayGrad;
-      ctx.beginPath();
-      ctx.moveTo(sx - 24, WATERLINE_Y);
-      ctx.lineTo(sx + 24, WATERLINE_Y);
-      ctx.lineTo(sx + 88, CANVAS_H);
-      ctx.lineTo(sx - 44, CANVAS_H);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    drawSeafloorDetails(water, t);
-    drawUnderwaterShadows(t);
-    drawBubbles();
-
-    // 3. Wave Surface Line
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-48, WATERLINE_Y);
-    for (let x = -48; x <= CANVAS_W + 48; x += 18) {
-      const wy = WATERLINE_Y + Math.sin(x * 0.022 + t * 2.8) * (state.surgeActive ? 8 : 4.5);
-      ctx.lineTo(x, wy);
-    }
-    ctx.lineTo(CANVAS_W + 48, WATERLINE_Y + 26);
-    ctx.lineTo(-48, WATERLINE_Y + 26);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
-    ctx.fill();
-
-    ctx.strokeStyle = state.surgeActive ? 'rgba(254, 240, 138, 0.92)' : 'rgba(224, 242, 254, 0.78)';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    for (let x = -48; x <= CANVAS_W + 48; x += 18) {
-      const wy = WATERLINE_Y + Math.sin(x * 0.022 + t * 2.8) * (state.surgeActive ? 8 : 4.5);
-      if (x === -48) ctx.moveTo(x, wy);
-      else ctx.lineTo(x, wy);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 4. Bobbing Golden Speedboat & Blocky Fisher + Bending Rod
-    const rodTip = drawBoatAndFisher(rod, t);
-
-    // 5. Fishing Line & Bobber
-    drawFishingLineAndBobber(rodTip, t);
-
-    // 6. Ripples, Leaping Fish & World Particles
-    drawRipples();
-    drawLeapingFish(t);
-    drawEditPreviewFish(t);
-    drawParticles();
-
-    // Exit World Zoom Transform for Crisp Screen-Space HUD, Coins & Tension Effects
-    ctx.restore();
-
-    // 7. Pulsing Golden/Crimson Tension Radial Lines & Heartbeat Vignette
-    drawTensionEffects(t);
-
-    // 8. Physical Flying Coins to Top-Left Cash Pill
-    drawCoins();
-
-    // 9. In-Canvas Interactive Phase Prompts & High-Tension Reel Bar
-    drawPhaseOverlays(rod, t);
-    drawFloatingTexts();
-
-    // 10. Danger Vignette & Screen Flash
-    if (state.dangerVignette > 0.02) {
-      const vg = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 220, CANVAS_W * 0.5, CANVAS_H * 0.5, 740);
-      vg.addColorStop(0, 'rgba(239, 68, 68, 0)');
-      vg.addColorStop(1, `rgba(239, 68, 68, ${(state.dangerVignette * 0.52).toFixed(3)})`);
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
-
-    if (state.screenFlash > 0.01) {
-      ctx.fillStyle = state.screenFlashColor;
-      ctx.globalAlpha = Math.min(0.42, state.screenFlash);
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.restore();
+    c.fillStyle = '#0f2940';
+    c.font = '700 32px Georgia, serif';
+    c.fillText(fish.name, 320, 322);
+    c.fillStyle = '#46627a';
+    c.font = '700 18px ui-rounded, system-ui, sans-serif';
+    c.fillText(`${RARITIES[fish.rarity].label}${mut ? ' · ' + mut.label : ''} · ${formatWeight(wt || fish.wMin)}`, 320, 352);
+    c.fillStyle = '#8e691e';
+    c.font = '800 26px ui-rounded, system-ui, sans-serif';
+    c.fillText(`VALUE ${formatMoney(val)}`, 320, 386);
+    return cv.toDataURL('image/png');
   }
 
-  function drawTensionEffects(t) {
-    if (state.phase !== 'REELING' || !state.hookedFish) return;
-    const rar = RARITIES[state.hookedFish.rarity];
-    if (rar.order < 2 && !state.isMythicTeaseCast && state.reelProgress < 0.72) return;
-
-    const p = clamp(state.reelProgress, 0, 1);
-    const pulse = state.heartbeatFlash * 0.45 + 0.5 + 0.25 * Math.sin(t * 14);
-    const losing = !state.reelInZone || p < 0.25;
-    const intensity = clamp((rar.order >= 2 ? 0.34 : 0.16) + Math.max(0, p - 0.45) * 0.72 + state.heartbeatFlash * 0.28, 0, 1);
-
-    ctx.save();
-
-    // Pulsing Golden or Crimson Screen-Edge Vignette
-    const vig = ctx.createRadialGradient(CANVAS_W * 0.5, WATERLINE_Y + 60, 230, CANVAS_W * 0.5, CANVAS_H * 0.5, 760);
-    if (losing) {
-      vig.addColorStop(0, 'rgba(239, 68, 68, 0)');
-      vig.addColorStop(1, `rgba(220, 38, 38, ${(intensity * 0.48).toFixed(3)})`);
-    } else if (rar.order >= 5 || state.isMythicTeaseCast) {
-      vig.addColorStop(0, 'rgba(251, 191, 36, 0)');
-      vig.addColorStop(0.75, `rgba(244, 114, 182, ${(intensity * 0.18).toFixed(3)})`);
-      vig.addColorStop(1, `rgba(250, 204, 21, ${(intensity * 0.46).toFixed(3)})`);
-    } else {
-      vig.addColorStop(0, 'rgba(251, 191, 36, 0)');
-      vig.addColorStop(1, `rgba(245, 158, 11, ${(intensity * 0.38).toFixed(3)})`);
-    }
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Radial Tension Speed Lines around Screen Perimeter
-    const cx = CANVAS_W * 0.5;
-    const cy = WATERLINE_Y + 55;
-    const rayCount = 28;
-    const innerR = 315 - intensity * 42;
-    const outerR = 820;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < rayCount; i++) {
-      const ang = (i / rayCount) * Math.PI * 2 + Math.sin(t * 2.2 + i) * 0.03;
-      const flicker = 0.45 + 0.55 * Math.abs(Math.sin(t * 16 + i * 2.1));
-      const rStart = innerR + (i % 3) * 28 - pulse * 14;
-      ctx.strokeStyle = losing
-        ? `rgba(248, 113, 113, ${(intensity * flicker * 0.55).toFixed(3)})`
-        : (i % 2 === 0
-          ? `rgba(254, 240, 138, ${(intensity * flicker * 0.52).toFixed(3)})`
-          : `rgba(56, 189, 248, ${(intensity * flicker * 0.38).toFixed(3)})`);
-      ctx.lineWidth = 2.2 + (i % 2) * 1.6;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(ang) * rStart, cy + Math.sin(ang) * rStart);
-      ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
-  function drawSkyBiomeDetails(water, t) {
-    ctx.save();
-    if (water.id === 'reef') {
-      // Glowing Sun
-      const sg = ctx.createRadialGradient(570, 210, 14, 570, 210, 130);
-      sg.addColorStop(0, '#fef9c3');
-      sg.addColorStop(0.45, 'rgba(253, 224, 71, 0.55)');
-      sg.addColorStop(1, 'rgba(253, 224, 71, 0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(570, 210, 130, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Clouds
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-      for (let i = 0; i < 3; i++) {
-        const cx = ((i * 260 + t * (10 + i * 3)) % (CANVAS_W + 180)) - 90;
-        const cy = 195 + i * 48;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-        ctx.arc(cx + 28, cy - 8, 32, 0, Math.PI * 2);
-        ctx.arc(cx + 58, cy, 24, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Distant Tropical Island
-      ctx.fillStyle = '#0d9488';
-      ctx.beginPath();
-      ctx.moveTo(430, WATERLINE_Y);
-      ctx.quadraticCurveTo(540, 420, 680, WATERLINE_Y);
-      ctx.fill();
-      ctx.fillStyle = '#0f766e';
-      ctx.beginPath();
-      ctx.moveTo(520, WATERLINE_Y);
-      ctx.quadraticCurveTo(615, 385, 720, WATERLINE_Y);
-      ctx.fill();
-    } else if (water.id === 'trench') {
-      // Aurora Ribbons
-      for (let i = 0; i < 2; i++) {
-        ctx.strokeStyle = i === 0 ? 'rgba(34, 211, 238, 0.34)' : 'rgba(168, 85, 247, 0.28)';
-        ctx.lineWidth = 34;
-        ctx.beginPath();
-        for (let x = 0; x <= CANVAS_W; x += 36) {
-          const y = 210 + i * 55 + Math.sin(x * 0.01 + t * 0.9 + i) * 32;
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-      // Sea Monoliths
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.moveTo(490, WATERLINE_Y);
-      ctx.lineTo(540, 355);
-      ctx.lineTo(610, 385);
-      ctx.lineTo(670, WATERLINE_Y);
-      ctx.fill();
-    } else if (water.id === 'caldera') {
-      // Smoking Volcano Silhouette + Lava Glow
-      ctx.fillStyle = '#2a0a0a';
-      ctx.beginPath();
-      ctx.moveTo(390, WATERLINE_Y);
-      ctx.lineTo(530, 315);
-      ctx.lineTo(605, 315);
-      ctx.lineTo(720, WATERLINE_Y);
-      ctx.fill();
-      ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(555, 318);
-      ctx.quadraticCurveTo(540, 405, 515, WATERLINE_Y);
-      ctx.moveTo(580, 318);
-      ctx.quadraticCurveTo(605, 420, 628, WATERLINE_Y);
-      ctx.stroke();
-      // Rising embers
-      ctx.fillStyle = '#fde047';
-      for (let i = 0; i < 14; i++) {
-        const ex = 430 + ((i * 53) % 270) + Math.sin(t * 2 + i) * 14;
-        const ey = WATERLINE_Y - ((t * 55 + i * 37) % 340);
-        ctx.fillRect(ex, ey, 4, 4);
-      }
-    } else {
-      // Cosmic Starfield + Ringed Planet
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 42; i++) {
-        const sx = (i * 97) % CANVAS_W;
-        const sy = 50 + ((i * 61) % 390);
-        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.8 + i));
-        ctx.globalAlpha = tw;
-        ctx.beginPath();
-        ctx.arc(sx, sy, (i % 3 === 0) ? 2.5 : 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      const pg = ctx.createRadialGradient(565, 250, 12, 565, 250, 62);
-      pg.addColorStop(0, '#f472b6');
-      pg.addColorStop(0.7, '#6d28d9');
-      pg.addColorStop(1, '#1e1042');
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(565, 250, 56, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.ellipse(565, 252, 92, 20, -0.26, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawSeafloorDetails(water, t) {
-    ctx.save();
-    ctx.fillStyle = water.floor;
-    ctx.beginPath();
-    ctx.moveTo(0, CANVAS_H);
-    ctx.lineTo(0, CANVAS_H - 130);
-    ctx.quadraticCurveTo(180, CANVAS_H - 190, 380, CANVAS_H - 125);
-    ctx.quadraticCurveTo(560, CANVAS_H - 70, CANVAS_W, CANVAS_H - 160);
-    ctx.lineTo(CANVAS_W, CANVAS_H);
-    ctx.closePath();
-    ctx.fill();
-
-    // Glowing coral / vents / crystals along floor
-    for (let i = 0; i < 6; i++) {
-      const cx = 60 + i * 124;
-      const cy = CANVAS_H - 115 - (i % 2) * 28;
-      const sway = Math.sin(t * 1.8 + i) * 6;
-      ctx.strokeStyle = water.accent;
-      ctx.globalAlpha = 0.48;
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 48);
-      ctx.quadraticCurveTo(cx + sway, cy + 16, cx + sway * 1.6, cy - 16);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawUnderwaterShadows(t) {
-    for (let i = 0; i < state.shadows.length; i++) {
-      const sh = state.shadows[i];
-      ctx.save();
-      ctx.translate(sh.x, sh.y);
-      ctx.scale(sh.dir, 1);
-
-      if (sh.isMythic) {
-        const isColossal = Boolean(sh.isTeaseColossal);
-        const auraR = sh.size * (isColossal ? 1.18 + Math.sin(t * 7) * 0.08 : 0.92);
-        const aura = ctx.createRadialGradient(0, 0, 14, 0, 0, auraR);
-        if (isColossal) {
-          aura.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
-          aura.addColorStop(0.48, 'rgba(34, 211, 238, 0.52)');
-          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        } else {
-          aura.addColorStop(0, state.surgeActive ? 'rgba(254, 240, 138, 0.5)' : 'rgba(244, 114, 182, 0.36)');
-          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        }
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
-        ctx.fill();
-
-        const mythicImg = sh.mythicSprite ? getLoadedSprite(sh.mythicSprite) : null;
-        if (mythicImg) {
-          const aspect = mythicImg.naturalWidth / Math.max(1, mythicImg.naturalHeight);
-          const mh = sh.size * (isColossal ? 0.85 : 0.72);
-          const mw = mh * aspect;
-          ctx.globalAlpha = isColossal ? 0.58 : (state.surgeActive ? 0.34 : 0.22);
-          ctx.shadowColor = isColossal ? '#22d3ee' : (state.surgeActive ? '#fde047' : '#f472b6');
-          ctx.shadowBlur = isColossal ? 32 : 18;
-          ctx.drawImage(mythicImg, -mw * 0.5, -mh * 0.5, mw, mh);
-          ctx.shadowBlur = 0;
-          ctx.restore();
-          continue;
-        }
-      }
-
-      const wag = Math.sin(t * (sh.isMythic ? 3.2 : 6.4) + sh.phase) * (sh.size * 0.12);
-      ctx.globalAlpha = sh.isTeaseColossal ? 0.82 : (sh.isMythic && state.surgeActive ? 0.62 : sh.alpha);
-      ctx.fillStyle = sh.isTeaseColossal ? '#082f49' : (sh.isMythic ? '#0f172a' : '#021226');
-      if (sh.isTeaseColossal) {
-        ctx.shadowColor = '#22d3ee';
-        ctx.shadowBlur = 24;
-      }
-
-      // Silhouette body
-      ctx.beginPath();
-      ctx.ellipse(0, 0, sh.size * 0.56, sh.size * 0.24, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Tail
-      ctx.beginPath();
-      ctx.moveTo(-sh.size * 0.48, 0);
-      ctx.lineTo(-sh.size * 0.85, -sh.size * 0.24 + wag);
-      ctx.lineTo(-sh.size * 0.72, wag * 0.4);
-      ctx.lineTo(-sh.size * 0.85, sh.size * 0.24 + wag);
-      ctx.closePath();
-      ctx.fill();
-      // Dorsal
-      ctx.beginPath();
-      ctx.moveTo(-sh.size * 0.1, -sh.size * 0.2);
-      ctx.lineTo(sh.size * 0.08, -sh.size * 0.48);
-      ctx.lineTo(sh.size * 0.22, -sh.size * 0.18);
-      ctx.closePath();
-      ctx.fill();
-
-      if (sh.isMythic) {
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = sh.isTeaseColossal ? '#fef08a' : (state.surgeActive ? '#fde047' : '#f472b6');
-        ctx.beginPath();
-        ctx.arc(sh.size * 0.34, -sh.size * 0.05, sh.isTeaseColossal ? 7 : 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
-
-  function drawBubbles() {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.42)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < state.bubbles.length; i++) {
-      const b = state.bubbles[i];
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawBoatAndFisher(rod, t) {
-    const bobY = Math.sin(t * 2.6) * 5.5;
-    const tilt = Math.sin(t * 2.1) * 0.035 + (state.phase === 'REELING' ? 0.045 : 0);
-
-    ctx.save();
-    ctx.translate(BOAT_X, BOAT_Y + bobY);
-    ctx.rotate(tilt);
-
-    // Water wake glow under hull
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(0, 22, 108, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Golden Speedboat Hull
-    const hullGrad = ctx.createLinearGradient(0, -18, 0, 24);
-    hullGrad.addColorStop(0, '#fde047');
-    hullGrad.addColorStop(0.55, '#f59e0b');
-    hullGrad.addColorStop(1, '#b45309');
-    ctx.fillStyle = hullGrad;
-    ctx.beginPath();
-    ctx.moveTo(-98, -10);
-    ctx.lineTo(86, -16);
-    ctx.quadraticCurveTo(116, -12, 92, 18);
-    ctx.lineTo(-84, 18);
-    ctx.quadraticCurveTo(-104, 10, -98, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Racing stripe & windshield
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-86, -2, 168, 7);
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.moveTo(26, -15);
-    ctx.lineTo(54, -40);
-    ctx.lineTo(74, -15);
-    ctx.closePath();
-    ctx.fill();
-
-    // Blocky Roblox-style Fisher
-    // Legs
-    ctx.fillStyle = '#1e3a8a';
-    ctx.fillRect(-20, -40, 14, 26);
-    ctx.fillRect(-2, -40, 14, 26);
-    // Torso (life vest)
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-22, -76, 38, 38);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(-10, -76, 14, 38);
-    // Head
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(-17, -106, 28, 28);
-    // Eyes
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-1, -96, 4, 5);
-    ctx.fillRect(6, -96, 4, 5);
-    // Angler Cap
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(-20, -116, 36, 12);
-    ctx.fillRect(-4, -108, 28, 5);
-    // Casting Arm
-    ctx.fillStyle = '#fde68a';
-    ctx.save();
-    ctx.translate(10, -68);
-    ctx.rotate(-0.35 - state.rodBend * 0.28);
-    ctx.fillRect(0, -6, 30, 12);
-
-    // Fishing Rod with realistic dynamic bend
-    const tipLocalX = 112;
-    const tipLocalY = -58 + state.rodBend * 52;
-    ctx.strokeStyle = rod.shaftColor;
-    ctx.lineWidth = 6;
-    ctx.lineCap = 'round';
-    ctx.shadowColor = rod.glow;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(24, 0);
-    ctx.quadraticCurveTo(72, -44 + state.rodBend * 14, tipLocalX, tipLocalY);
-    ctx.stroke();
-
-    // Glowing rod tip
-    ctx.fillStyle = rod.tipColor;
-    ctx.beginPath();
-    ctx.arc(tipLocalX, tipLocalY, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Exact world-space rod tip coordinates independent of camera zoom/shake
-    const a2 = -0.35 - state.rodBend * 0.28;
-    const rx1 = tipLocalX * Math.cos(a2) - tipLocalY * Math.sin(a2) + 10;
-    const ry1 = tipLocalX * Math.sin(a2) + tipLocalY * Math.cos(a2) - 68;
-    const tipCanvasX = rx1 * Math.cos(tilt) - ry1 * Math.sin(tilt) + BOAT_X;
-    const tipCanvasY = rx1 * Math.sin(tilt) + ry1 * Math.cos(tilt) + (BOAT_Y + bobY);
-
-    ctx.restore();
-    ctx.restore();
-
-    return { x: tipCanvasX, y: tipCanvasY };
-  }
-
-  function drawFishingLineAndBobber(rodTip, t) {
-    if (state.phase === 'IDLE' || state.phase === 'CASTING' || state.phase === 'REVEAL') return;
-
-    ctx.save();
-    if (state.snapLineTimer > 0) {
-      // Recoiling snapped line
-      ctx.strokeStyle = '#f87171';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(rodTip.x, rodTip.y);
-      ctx.quadraticCurveTo(rodTip.x + 60, rodTip.y + 50, rodTip.x + 110, rodTip.y + Math.sin(t * 40) * 35);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
-    if (state.phase === 'RECOVER' || state.phase === 'LEAPING') {
-      ctx.restore();
-      return;
-    }
-
-    // Fishing line from rod tip to bobber
-    const lineDanger = state.phase === 'REELING' && !state.reelInZone;
-    ctx.strokeStyle = lineDanger ? '#ef4444' : (state.phase === 'REELING' ? '#fef08a' : 'rgba(241, 245, 249, 0.85)');
-    ctx.lineWidth = lineDanger ? 3.5 : 2.2;
-    if (lineDanger) {
-      ctx.shadowColor = '#ef4444';
-      ctx.shadowBlur = 12;
-    }
-    ctx.beginPath();
-    ctx.moveTo(rodTip.x, rodTip.y);
-    const midX = (rodTip.x + state.bobberX) * 0.5;
-    const sag = state.phase === 'REELING' ? -6 : (state.phase === 'WAITING' ? 28 : 10);
-    const midY = (rodTip.y + state.bobberY) * 0.5 + sag;
-    ctx.quadraticCurveTo(midX, midY, state.bobberX, state.bobberY);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Red-White Classic Bobber
-    ctx.translate(state.bobberX, state.bobberY);
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawRipples() {
-    ctx.save();
-    for (let i = 0; i < state.ripples.length; i++) {
-      const rp = state.ripples[i];
-      ctx.strokeStyle = rp.color;
-      ctx.globalAlpha = rp.alpha;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.34, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawLeapingFish(t) {
-    if (state.phase !== 'LEAPING' || !state.lastCatch) return;
-    const p = clamp(state.leapT, 0, 1);
-    const lx = lerp(state.leapStartX, 360, p);
-    const ly = lerp(WATERLINE_Y + 30, 395, Math.sin(p * Math.PI * 0.72)) - Math.sin(p * Math.PI) * 120;
-    const sc = lerp(0.75, 1.85, Math.min(1, p * 1.3));
-    drawFishIllustration(ctx, state.lastCatch.fish, {
-      x: lx, y: ly, scale: sc, mutation: state.lastCatch.mutation, time: t, showGlow: true,
-    });
-  }
-
-  function drawEditPreviewFish(t) {
-    if (currentMode !== 'edit' || state.editLeapT < 0) return;
-    const p = clamp(state.editLeapT, 0, 1);
-    const mega = getFishById('mythic_megalodon');
-    const lx = lerp(290, 520, p);
-    const ly = WATERLINE_Y + 25 - Math.sin(p * Math.PI) * 240;
-    drawFishIllustration(ctx, mega, {
-      x: lx, y: ly, scale: 1.55, mutation: MUTATIONS[2], time: t, showGlow: true,
-    });
-  }
-
-  function drawParticles() {
-    ctx.save();
-    for (let i = 0; i < state.particles.length; i++) {
-      const pt = state.particles[i];
-      ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawCoins() {
-    ctx.save();
-    for (let i = 0; i < state.coins.length; i++) {
-      const c = state.coins[i];
-      const w = Math.max(3, Math.abs(Math.cos(c.spin)) * c.r);
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y, w, c.r, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fef9c3';
-      ctx.beginPath();
-      ctx.ellipse(c.x - w * 0.2, c.y - c.r * 0.2, w * 0.35, c.r * 0.35, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawRoundedRect(c, x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r);
-    c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r);
-    c.arcTo(x, y, x + w, y, r);
-    c.closePath();
-  }
-
-  function drawPhaseOverlays(rod, t) {
-    if (currentMode === 'edit' || state.modalOpen) return;
-
-    // 1. IDLE Instant Hook Prompt (<1s frictionless entry)
-    if (state.phase === 'IDLE') {
-      const pulse = 1 + Math.sin(t * 4.6) * 0.055;
-      ctx.save();
-      ctx.translate(360, 680);
-      ctx.scale(pulse, pulse);
-
-      // Expanding thumb ripple behind prompt
-      const rip = (t * 0.9) % 1;
-      ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - rip) * 0.55})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 170 + rip * 65, 42 + rip * 26, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      drawRoundedRect(ctx, -182, -38, 364, 76, 38);
-      const grad = ctx.createLinearGradient(0, -38, 0, 38);
-      grad.addColorStop(0, 'rgba(14, 165, 233, 0.92)');
-      grad.addColorStop(1, 'rgba(3, 105, 161, 0.94)');
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#fef08a';
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 30px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = 8;
-      ctx.fillText('HOLD TO CAST! 🎣', 0, 1);
-      ctx.restore();
-      return;
-    }
-
-    // 2. CASTING Power Bar with GOLD PERFECT ZONE
-    if (state.phase === 'CASTING') {
-      const bx = 110;
-      const by = 665;
-      const bw = 500;
-      const bh = 44;
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(4, 16, 36, 0.88)';
-      drawRoundedRect(ctx, bx - 16, by - 46, bw + 32, bh + 66, 22);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#fef08a';
-      ctx.font = '900 18px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('RELEASE IN GOLD FOR PERFECT CAST (+40% LUCK!)', 360, by - 18);
-
-      // Track
-      drawRoundedRect(ctx, bx, by, bw, bh, 22);
-      ctx.fillStyle = '#0f294a';
-      ctx.fill();
-
-      // Gold Perfect Zone highlight
-      const px1 = bx + bw * PERFECT_LO;
-      const pw = bw * (PERFECT_HI - PERFECT_LO);
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
-      ctx.fillRect(px1, by + 3, pw, bh - 6);
-
-      // Power Fill
-      const fillW = Math.max(16, bw * state.castPower);
-      const inGold = state.castPower >= PERFECT_LO && state.castPower <= PERFECT_HI;
-      const fg = ctx.createLinearGradient(bx, by, bx + bw, by);
-      fg.addColorStop(0, '#38bdf8');
-      fg.addColorStop(0.75, '#34d399');
-      fg.addColorStop(1, '#facc15');
-      drawRoundedRect(ctx, bx, by, fillW, bh, 22);
-      ctx.fillStyle = inGold ? '#fef08a' : fg;
-      ctx.fill();
-
-      // Pointer indicator
-      const curX = bx + bw * state.castPower;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(curX - 4, by - 6, 8, bh + 12);
-
-      ctx.strokeStyle = inGold ? '#fef08a' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 3;
-      drawRoundedRect(ctx, bx, by, bw, bh, 22);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
-    // 3. WAITING Suspense Pill
-    if (state.phase === 'WAITING') {
-      ctx.save();
-      drawRoundedRect(ctx, 215, 652, 290, 50, 25);
-      ctx.fillStyle = 'rgba(4, 18, 38, 0.76)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      const dots = '.'.repeat((Math.floor(t * 3) % 3) + 1);
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '900 20px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('WAITING FOR BITE' + dots, 360, 678);
-      ctx.restore();
-      return;
-    }
-
-    // 4. BITE Dramatic Alert & 1.2s Shrinking Ring
-    if (state.phase === 'BITE') {
-      const frac = clamp(state.biteTimer / BITE_WINDOW, 0, 1);
-      const pulse = 1 + Math.sin(t * 28) * 0.06;
-
-      // Reaction Ring around Bobber
-      ctx.save();
-      ctx.strokeStyle = frac < 0.35 ? '#ef4444' : '#fef08a';
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.arc(state.bobberX, state.bobberY, 54, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
-      ctx.stroke();
-      ctx.restore();
-
-      // Giant BITE Banner
-      ctx.save();
-      ctx.translate(360, 665);
-      ctx.scale(pulse, pulse);
-      drawRoundedRect(ctx, -238, -46, 476, 92, 26);
-      const bg = ctx.createLinearGradient(0, -46, 0, 46);
-      bg.addColorStop(0, '#f59e0b');
-      bg.addColorStop(1, '#dc2626');
-      ctx.fillStyle = bg;
-      ctx.fill();
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 34px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('❗❗ BITE! TAP TO HOOK!', 0, -4);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = '900 16px Inter, -apple-system, sans-serif';
-      ctx.fillText(`${state.biteTimer.toFixed(1)}s LEFT!`, 0, 27);
-      ctx.restore();
-      return;
-    }
-
-    // 5. HIGH-TENSION SKILL REEL MINIGAME BAR
-    if (state.phase === 'REELING') {
-      const rar = RARITIES[state.hookedFish.rarity];
-      const trackX = 60;
-      const trackW = 600;
-      const trackY = 858;
-      const trackH = 68;
-
-      ctx.save();
-      // Glass Backplate
-      drawRoundedRect(ctx, 34, 754, 652, 232, 28);
-      ctx.fillStyle = 'rgba(4, 15, 32, 0.90)';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = state.reelInZone ? '#34d399' : '#ef4444';
-      ctx.stroke();
-
-      // Header Status
-      ctx.font = '900 22px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = rar.color;
-      const headerTxt = rar.order >= 5
-        ? '⚠️ MYTHIC ON THE LINE!'
-        : (rar.order >= 3 ? `🔥 ${rar.label} CATCH FIGHTING!` : `🎣 REELING · ${rar.label}`);
-      ctx.fillText(headerTxt, 60, 790);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = state.reelInZone ? '#4ade80' : '#f87171';
-      ctx.fillText(state.reelInZone ? 'LOCKED ON!' : 'LOSING LINE!', 660, 790);
-
-      // Catch Progress Meter (0% -> 100%)
-      const progY = 808;
-      const progH = 26;
-      drawRoundedRect(ctx, trackX, progY, trackW, progH, 13);
-      ctx.fillStyle = '#0f172a';
-      ctx.fill();
-      const progFillW = Math.max(12, trackW * clamp(state.reelProgress, 0, 1));
-      const pGrad = ctx.createLinearGradient(trackX, progY, trackX + trackW, progY);
-      if (state.reelProgress < 0.25) {
-        pGrad.addColorStop(0, '#ef4444');
-        pGrad.addColorStop(1, '#f97316');
-      } else {
-        pGrad.addColorStop(0, '#10b981');
-        pGrad.addColorStop(0.65, '#38bdf8');
-        pGrad.addColorStop(1, '#fde047');
-      }
-      drawRoundedRect(ctx, trackX, progY, progFillW, progH, 13);
-      ctx.fillStyle = pGrad;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 2;
-      drawRoundedRect(ctx, trackX, progY, trackW, progH, 13);
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 14px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`CATCH PROGRESS · ${Math.round(state.reelProgress * 100)}%`, 360, progY + progH * 0.5 + 1);
-
-      // Main Tension Reel Track
-      drawRoundedRect(ctx, trackX, trackY, trackW, trackH, 18);
-      ctx.fillStyle = '#081b34';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Player Catch Bar (glowing emerald-gold zone)
-      const barW = rod.barWidth * trackW;
-      const barX = trackX + (state.barPos - rod.barWidth * 0.5) * trackW;
-      drawRoundedRect(ctx, barX, trackY + 5, barW, trackH - 10, 13);
-      const barGrad = ctx.createLinearGradient(barX, trackY, barX, trackY + trackH);
-      if (state.reelInZone) {
-        barGrad.addColorStop(0, '#4ade80');
-        barGrad.addColorStop(1, '#059669');
-      } else {
-        barGrad.addColorStop(0, '#fbbf24');
-        barGrad.addColorStop(1, '#b45309');
-      }
-      ctx.fillStyle = barGrad;
-      ctx.shadowColor = state.reelInZone ? '#22c55e' : '#f59e0b';
-      ctx.shadowBlur = 16;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#fef9c3';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      // Fish Marker icon darting inside bar
-      const fishX = trackX + state.fishPos * trackW;
-      const fishY = trackY + trackH * 0.5;
-      ctx.save();
-      ctx.translate(fishX, fishY);
-      const fDir = state.fishVel >= 0 ? 1 : -1;
-      ctx.scale(fDir, 1);
-      ctx.fillStyle = rar.color;
-      ctx.shadowColor = rar.color;
-      ctx.shadowBlur = 14;
-      ctx.beginPath();
-      ctx.ellipse(2, 0, 18, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(-26, -12);
-      ctx.lineTo(-26, 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(10, -3, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 1-Thumb Instruction Strip
-      ctx.fillStyle = '#e0f2fe';
-      ctx.font = '900 17px Inter, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('HOLD ANYWHERE = MOVE RIGHT ▶   ·   RELEASE = ◀ LEFT', 360, 956);
-      ctx.restore();
-    }
-  }
-
-  function drawFloatingTexts() {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i < state.floatingTexts.length; i++) {
-      const ft = state.floatingTexts[i];
-      ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
-      ctx.font = `900 ${ft.size}px Inter, -apple-system, sans-serif`;
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = 'rgba(2, 10, 24, 0.85)';
-      ctx.strokeText(ft.text, ft.x, ft.y);
-      ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y);
-    }
-    ctx.restore();
-  }
-
-  // ===== 720x1080 VIRAL TROPHY SHARE CARD =====
-  function generateShareCardDataUrl(catchData) {
-    if (typeof document === 'undefined' || !document.createElement) return '';
-    const c = document.createElement('canvas');
-    c.width = 720;
-    c.height = 1080;
-    const g = c.getContext('2d');
-    if (!g) return '';
-
-    const fish = catchData ? catchData.fish : getFishById(cloudState.bestCatchFishId || 'mythic_megalodon');
-    const weight = catchData ? catchData.weight : (cloudState.bestCatchWeight || 2450);
-    const value = catchData ? catchData.value : (cloudState.bestCatchValue || 4400);
-    const mutation = catchData
-      ? catchData.mutation
-      : (MUTATIONS.find(m => m.key === cloudState.bestCatchMutation) || null);
-    const water = catchData ? catchData.water : getWaterDef(cloudState.activeWater);
-    const rod = catchData ? catchData.rod : getEquippedRod();
-    const rar = RARITIES[fish.rarity];
-
-    // Deep Bioluminescent Background
-    const bg = g.createLinearGradient(0, 0, 0, 1080);
-    bg.addColorStop(0, '#071c36');
-    bg.addColorStop(0.5, '#0b2c52');
-    bg.addColorStop(1, '#030c1c');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, 720, 1080);
-
-    // Radiant Center Glow
-    const glow = g.createRadialGradient(360, 420, 30, 360, 420, 360);
-    glow.addColorStop(0, rar.color + '66');
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, 720, 1080);
-
-    // Gold Frame
-    g.strokeStyle = '#fbbf24';
-    g.lineWidth = 8;
-    drawRoundedRect(g, 24, 24, 672, 1032, 34);
-    g.stroke();
-
-    // Header Title
-    g.fillStyle = '#fef08a';
-    g.font = '900 44px Inter, -apple-system, sans-serif';
-    g.textAlign = 'center';
-    g.fillText(rar.order >= 5 ? '🌟 MYTHIC CATCH! 🌟' : `${rar.label} CATCH!`, 360, 102);
-
-    g.fillStyle = '#7dd3fc';
-    g.font = '800 22px Inter, -apple-system, sans-serif';
-    g.fillText(`${water.icon} ${water.name.toUpperCase()} · ${rod.name.toUpperCase()}`, 360, 146);
-
-    // Fish Portrait Showcase
-    drawFishIllustration(g, fish, {
-      x: 360, y: 410, scale: 2.55, mutation, time: 1.2, showGlow: true,
-    });
-
-    // Species Name
-    g.fillStyle = '#ffffff';
-    g.font = '900 54px Inter, -apple-system, sans-serif';
-    g.fillText(fish.name, 360, 650);
-
-    // Mutation Badge
-    if (mutation) {
-      drawRoundedRect(g, 190, 682, 340, 52, 26);
-      g.fillStyle = mutation.color;
-      g.fill();
-      g.fillStyle = '#0f172a';
-      g.font = '900 24px Inter, -apple-system, sans-serif';
-      g.fillText(mutation.label, 360, 716);
-    }
-
-    // Weight & Value Boxes
-    drawRoundedRect(g, 74, 768, 270, 130, 22);
-    g.fillStyle = 'rgba(5, 18, 38, 0.85)';
-    g.fill();
-    g.strokeStyle = '#38bdf8';
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = '#94a3b8';
-    g.font = '900 18px Inter, -apple-system, sans-serif';
-    g.fillText('WEIGHT', 209, 808);
-    g.fillStyle = '#ffffff';
-    g.font = '900 42px Inter, -apple-system, sans-serif';
-    g.fillText(formatWeight(weight), 209, 864);
-
-    drawRoundedRect(g, 376, 768, 270, 130, 22);
-    g.fillStyle = 'rgba(42, 26, 6, 0.72)';
-    g.fill();
-    g.strokeStyle = '#fbbf24';
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = '#fde68a';
-    g.font = '900 18px Inter, -apple-system, sans-serif';
-    g.fillText('VALUE', 511, 808);
-    g.fillStyle = '#fde047';
-    g.font = '900 42px Inter, -apple-system, sans-serif';
-    g.fillText(formatMoney(value), 511, 864);
-
-    // Footer Branding
-    g.fillStyle = '#bae6fd';
-    g.font = '900 28px Inter, -apple-system, sans-serif';
-    g.fillText('ABYSS FISCH: MYTHIC CATCH', 360, 976);
-    g.fillStyle = '#64748b';
-    g.font = '800 18px Inter, -apple-system, sans-serif';
-    g.fillText(`BESTIARY ${getBestiaryCount()}/24 · CAN YOU BEAT THIS CATCH?`, 360, 1014);
-
-    try {
-      return c.toDataURL('image/png');
-    } catch (_) {
-      return '';
-    }
-  }
-
-  async function triggerShare(catchData, statusEl) {
+  function showTrophyShareModal(catchObj) {
+    if (!ui || !ui.shareOverlay || !ui.sharePreviewImg) return;
     SFX.unlock();
     SFX.click();
-    const dataUrl = generateShareCardDataUrl(catchData);
-    const name = catchData ? catchData.fish.name : (cloudState.bestCatchName || 'Mythic Catch');
-    const val = catchData ? catchData.value : cloudState.bestCatchValue;
-    const wt = catchData ? catchData.weight : cloudState.bestCatchWeight;
-    let shared = false;
-    try {
-      if (typeof lib !== 'undefined' && typeof lib.share === 'function') {
-        await lib.share?.({
-          title: `ABYSS FISCH · ${name} (${formatMoney(val)})!`.slice(0, 48),
-          text: `I reeled in a ${formatWeight(wt)} ${name} worth ${formatMoney(val)} in ABYSS FISCH: MYTHIC CATCH!`,
-          image: dataUrl,
-        });
-        shared = true;
-      }
-    } catch (_) {
-      if (statusEl) statusEl.textContent = 'SHARE CANCELLED';
-      return;
-    }
-
-    if (shared) {
-      if (statusEl) statusEl.textContent = '✓ TROPHY CARD SHARED!';
-      hapticSuccess();
-      return;
-    }
-
-    if (ui && ui.sharePreviewImg && ui.shareOverlay && dataUrl) {
-      ui.sharePreviewImg.src = dataUrl;
-      ui.shareOverlay.classList.remove('hidden');
-    }
+    ui.sharePreviewImg.src = generateTrophyCardDataUrl(catchObj);
+    ui.shareOverlay.classList.remove('hidden');
   }
 
-  // ===== HUD, SHOP, BESTIARY & LEADERBOARD UI =====
+  // ===== HUD, DOCK & MODAL RENDERERS =====
   function updateSurgeHud() {
     if (!ui || !ui.surgeBanner) return;
+    ui.surgeBanner.classList.toggle('hidden', !state.surgeActive);
     if (state.surgeActive) {
-      ui.surgeBanner.classList.remove('hidden');
       ui.surgeTimer.textContent = Math.max(1, Math.ceil(state.surgeTimer)) + 's';
-    } else {
-      ui.surgeBanner.classList.add('hidden');
     }
   }
 
-  function updateHudUI(bumpCash) {
+  function updateHudUI() {
     if (!ui) return;
+    const water = getWaterDef(cloudState.activeWater);
     const rod = getEquippedRod();
     const bait = getActiveBaitDef();
-    const water = getWaterDef(cloudState.activeWater);
-    const streakMeta = getStreakMeta(state.catchStreak);
+    const sm = getStreakMeta(state.catchStreak);
 
-    if (bumpCash) {
-      punchCashPill(1.26);
-    }
-    const shownCash = Math.round(state.displayCash);
-    if (ui.cashVal) {
-      ui.cashVal.textContent = formatMoney(shownCash);
-      state.lastRenderedCash = shownCash;
-    }
+    ui.cashVal.textContent = formatMoney(Math.round(state.displayCash));
+    ui.rodNameText.textContent = rod.name;
+    ui.waterTagText.textContent = water.name.toUpperCase();
+    ui.bestiaryCount.textContent = `${getBestiaryCount()}/${FISH_CATALOG.length}`;
+    ui.muteIcon.innerHTML = cloudState.soundOn ? ICONS.soundOn : ICONS.soundOff;
 
-    if (ui.streakBadge) {
-      if (streakMeta.label) {
-        ui.streakBadge.textContent = streakMeta.label;
-        ui.streakBadge.className = 'streak-badge' + (streakMeta.tierClass ? ' ' + streakMeta.tierClass : '');
-        ui.streakBadge.classList.remove('hidden');
-      } else {
-        ui.streakBadge.classList.add('hidden');
-      }
-    }
-
-    ui.rodPill.textContent = `${rod.icon} ${rod.name}`;
     if (bait) {
-      ui.baitPill.textContent = `${bait.icon} ${bait.name} ×${cloudState.baits[bait.id]}`;
+      ui.baitNameText.textContent = `${bait.name} x${cloudState.baits[bait.id]}`;
       ui.baitPill.classList.remove('hidden');
     } else {
       ui.baitPill.classList.add('hidden');
     }
-    ui.recordPill.textContent = `🏆 BEST CATCH: ${formatMoney(cloudState.bestCatchValue)}`;
-    ui.bestiaryCount.textContent = `${getBestiaryCount()}/${FISH_CATALOG.length}`;
-    ui.waterTag.textContent = `${water.icon} ${water.name.toUpperCase()}`;
-    ui.muteIcon.textContent = cloudState.soundOn ? '🔊' : '🔇';
 
-    // Dim bottom dock during active reel minigame
-    if (state.phase === 'REELING' || state.phase === 'BITE') {
-      ui.hudBottom.classList.add('reeling-dim');
+    if (sm.label) {
+      ui.streakText.textContent = sm.label;
+      ui.streakBadge.className = 'streak-badge' + (sm.tierClass ? ' ' + sm.tierClass : '');
     } else {
-      ui.hudBottom.classList.remove('reeling-dim');
+      ui.streakBadge.className = 'streak-badge hidden';
     }
 
-    // Rod Dock status + notification dot
+    ui.hudBottom.classList.toggle('reeling-dim', state.phase === 'REELING' || state.phase === 'BITE');
+
     const nextRod = RODS[cloudState.rodIdx + 1];
     if (nextRod) {
-      ui.rodDockSub.textContent = `Next: ${formatMoney(nextRod.cost)}`;
+      ui.rodDockSub.textContent = `Next ${formatMoney(nextRod.cost)}`;
       ui.rodNotifyDot.classList.toggle('hidden', cloudState.cash < nextRod.cost);
     } else {
-      ui.rodDockSub.textContent = 'MAX ROD!';
+      ui.rodDockSub.textContent = 'Max Tier';
       ui.rodNotifyDot.classList.add('hidden');
     }
 
-    // Bait Dock status
     const totalBaits = (cloudState.baits.worm || 0) + (cloudState.baits.shrimp || 0) + (cloudState.baits.chum || 0);
     ui.baitDockSub.textContent = totalBaits > 0 ? `${totalBaits} casts left` : 'From $60';
     ui.baitNotifyDot.classList.toggle('hidden', !(totalBaits === 0 && cloudState.cash >= BAITS[0].cost));
@@ -3648,54 +4291,55 @@
   }
 
   function renderWaterDock() {
-    if (!ui || !ui.waterDock || typeof document === 'undefined') return;
+    if (!ui || !ui.waterDock) return;
     ui.waterDock.innerHTML = '';
     for (let i = 0; i < WATERS.length; i++) {
       const w = WATERS[i];
       const unlocked = cloudState.unlockedWaters.indexOf(w.id) !== -1;
       const isActive = cloudState.activeWater === w.id;
       const canUnlock = !unlocked && cloudState.cash >= w.unlockCost;
-
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'water-btn' + (isActive ? ' active' : (canUnlock ? ' can-unlock' : (!unlocked ? ' locked' : '')));
       btn.innerHTML =
-        `<span class="wb-ico">${w.icon}</span>` +
+        `<span class="wb-ico">${ICONS[w.id]}</span>` +
         `<span class="wb-name">${w.shortName}</span>` +
-        `<span class="wb-sub">${isActive ? 'ACTIVE' : (unlocked ? 'TRAVEL' : '🔒 ' + formatMoney(w.unlockCost))}</span>`;
-
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        selectOrUnlockWater(w.id);
-      });
+        `<span class="wb-sub">${isActive ? 'ACTIVE' : (unlocked ? 'SAIL' : formatMoney(w.unlockCost))}</span>`;
+      btn.addEventListener('click', e => { e.stopPropagation(); selectOrUnlockWater(w.id); });
       ui.waterDock.appendChild(btn);
     }
   }
 
-  function selectOrUnlockWater(waterId) {
-    if (state.phase === 'REELING' || state.phase === 'BITE') return false;
+  function selectOrUnlockWater(waterId, forceFree) {
+    if (!forceFree && (state.phase === 'REELING' || state.phase === 'BITE')) return false;
     const w = getWaterDef(waterId);
     SFX.unlock();
     const unlocked = cloudState.unlockedWaters.indexOf(w.id) !== -1;
     if (!unlocked) {
-      if (cloudState.cash < w.unlockCost) {
-        hapticError();
-        showToast(`Need ${formatMoney(w.unlockCost)} to unlock ${w.name}!`, 'danger');
+      if (!forceFree && cloudState.cash < w.unlockCost) {
+        hapticMedium();
+        showToast(`Need ${formatMoney(w.unlockCost)} for ${w.name}`, 'danger');
         return false;
       }
-      cloudState.cash -= w.unlockCost;
+      if (!forceFree) cloudState.cash -= w.unlockCost;
       cloudState.unlockedWaters.push(w.id);
-      SFX.upgrade();
-      hapticSuccess();
-      showToast(`${w.icon} UNLOCKED ${w.name.toUpperCase()}!`, 'gold');
-    } else {
+      if (!forceFree) {
+        SFX.upgrade();
+        hapticHeavy();
+        showToast(`UNLOCKED ${w.name.toUpperCase()}`, 'gold');
+      }
+    } else if (!forceFree) {
       SFX.click();
       hapticLight();
     }
 
     cloudState.activeWater = w.id;
-    state.phase = 'IDLE';
-    spawnUnderwaterShadows();
+    if (!forceFree) {
+      state.phase = 'IDLE';
+      state.bobberVisible = false;
+      clearActiveFish3D();
+    }
+    applySeaBiome(w.id);
     saveCloudState();
     updateHudUI();
     return true;
@@ -3705,19 +4349,14 @@
     const rod = RODS[idx];
     if (!rod) return false;
     SFX.unlock();
-    if (idx <= cloudState.rodIdx) {
-      SFX.click();
-      return true;
-    }
-    if (cloudState.cash < rod.cost) {
-      hapticError();
-      return false;
-    }
+    if (idx <= cloudState.rodIdx) { SFX.click(); return true; }
+    if (cloudState.cash < rod.cost) { hapticMedium(); return false; }
     cloudState.cash -= rod.cost;
     cloudState.rodIdx = idx;
+    updateRodVisuals(idx);
     SFX.upgrade();
-    hapticSuccess();
-    showToast(`${rod.icon} EQUIPPED ${rod.name.toUpperCase()}!`, 'gold');
+    hapticHeavy();
+    showToast(`EQUIPPED ${rod.name.toUpperCase()}`, 'gold');
     saveCloudState();
     updateHudUI();
     renderRodsModal();
@@ -3728,16 +4367,13 @@
     const bait = BAITS.find(b => b.id === baitId);
     if (!bait) return false;
     SFX.unlock();
-    if (cloudState.cash < bait.cost) {
-      hapticError();
-      return false;
-    }
+    if (cloudState.cash < bait.cost) { hapticMedium(); return false; }
     cloudState.cash -= bait.cost;
     cloudState.baits[bait.id] = (cloudState.baits[bait.id] || 0) + bait.pack;
     cloudState.activeBait = bait.id;
     SFX.upgrade();
     hapticMedium();
-    showToast(`${bait.icon} +${bait.pack} ${bait.name} Equipped!`, 'info');
+    showToast(`+${bait.pack} ${bait.name.toUpperCase()} EQUIPPED`, 'info');
     saveCloudState();
     updateHudUI();
     renderBaitsModal();
@@ -3756,70 +4392,57 @@
 
   function renderRodsModal() {
     if (!ui || !ui.rodsList) return;
-    ui.rodsCashSub.textContent = `Cash: ${formatMoney(cloudState.cash)}`;
+    ui.rodsCashSub.textContent = `Treasury: ${formatMoney(cloudState.cash)}`;
     ui.rodsList.innerHTML = '';
     for (let i = 0; i < RODS.length; i++) {
       const r = RODS[i];
       const owned = i <= cloudState.rodIdx;
       const equipped = i === cloudState.rodIdx;
       const canBuy = !owned && cloudState.cash >= r.cost;
-
       const row = document.createElement('div');
       row.className = 'shop-item' + (equipped ? ' equipped' : (canBuy ? ' affordable' : ''));
       row.innerHTML =
         `<div class="shop-item-left">` +
-          `<div class="shop-swatch" style="background:${r.swatch}">${r.icon}</div>` +
+          `<div class="shop-swatch" style="background:${r.swatch}">${ICONS.rod}</div>` +
           `<div class="shop-info">` +
             `<div class="shop-name">${r.name}</div>` +
-            `<div class="shop-stats">Bar ${Math.round(r.barWidth * 100)}% · Control ${r.control}× · Luck ${r.luck}×${r.mutMult >= 3 ? ' · 🌟 Mutation Boost!' : ''}</div>` +
+            `<div class="shop-stats">Zone ${Math.round(r.barWidth * 100)}% · Control ${r.control}x · Luck ${r.luck}x</div>` +
           `</div>` +
-        `</div>` +
-        `<div class="shop-action-col"></div>`;
-
-      const act = row.querySelector('.shop-action-col');
+        `</div><div class="shop-action-col"></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
-      if (equipped) {
-        btn.className = 'item-btn active-tag';
-        btn.textContent = '✓ EQUIPPED';
-        btn.disabled = true;
-      } else if (owned) {
-        btn.className = 'item-btn active-tag';
-        btn.textContent = 'UPGRADED';
-        btn.disabled = true;
-      } else {
+      if (equipped) { btn.className = 'item-btn active-tag'; btn.textContent = 'EQUIPPED'; btn.disabled = true; }
+      else if (owned) { btn.className = 'item-btn equip'; btn.textContent = 'OWNED'; btn.disabled = true; }
+      else {
         btn.className = 'item-btn buy';
         btn.textContent = formatMoney(r.cost);
         btn.disabled = !canBuy;
         btn.addEventListener('click', () => buyOrEquipRod(i));
       }
-      act.appendChild(btn);
+      row.querySelector('.shop-action-col').appendChild(btn);
       ui.rodsList.appendChild(row);
     }
   }
 
   function renderBaitsModal() {
     if (!ui || !ui.baitsList) return;
-    ui.baitsCashSub.textContent = `Cash: ${formatMoney(cloudState.cash)} · 5 casts per pack`;
+    ui.baitsCashSub.textContent = `Treasury: ${formatMoney(cloudState.cash)} · 5 casts per pack`;
     ui.baitsList.innerHTML = '';
     for (let i = 0; i < BAITS.length; i++) {
       const b = BAITS[i];
       const qty = cloudState.baits[b.id] || 0;
       const isEq = cloudState.activeBait === b.id && qty > 0;
       const canBuy = cloudState.cash >= b.cost;
-
       const row = document.createElement('div');
       row.className = 'shop-item' + (isEq ? ' equipped' : (canBuy ? ' affordable' : ''));
       row.innerHTML =
         `<div class="shop-item-left">` +
-          `<div class="shop-swatch" style="background:${b.swatch}">${b.icon}</div>` +
+          `<div class="shop-swatch" style="background:${b.swatch}">${ICONS.bait}</div>` +
           `<div class="shop-info">` +
-            `<div class="shop-name">${b.name} ${qty > 0 ? `<span class="bait-qty">(×${qty})</span>` : ''}</div>` +
+            `<div class="shop-name">${b.name}${qty > 0 ? ' (x' + qty + ')' : ''}</div>` +
             `<div class="shop-stats">${b.desc}</div>` +
           `</div>` +
-        `</div>` +
-        `<div class="shop-action-col"></div>`;
-
+        `</div><div class="shop-action-col"></div>`;
       const act = row.querySelector('.shop-action-col');
       const buyBtn = document.createElement('button');
       buyBtn.type = 'button';
@@ -3828,16 +4451,14 @@
       buyBtn.disabled = !canBuy;
       buyBtn.addEventListener('click', () => buyBaitPack(b.id));
       act.appendChild(buyBtn);
-
       if (qty > 0) {
         const eqBtn = document.createElement('button');
         eqBtn.type = 'button';
         eqBtn.className = isEq ? 'item-btn active-tag' : 'item-btn equip';
-        eqBtn.textContent = isEq ? '✓ ACTIVE' : 'EQUIP';
+        eqBtn.textContent = isEq ? 'ACTIVE' : 'EQUIP';
         eqBtn.addEventListener('click', () => toggleBaitEquip(b.id));
         act.appendChild(eqBtn);
       }
-
       ui.baitsList.appendChild(row);
     }
   }
@@ -3846,14 +4467,13 @@
     if (!ui || !ui.bestiaryGrid) return;
     const count = getBestiaryCount();
     ui.bestiarySub.textContent = `Discovered ${count} / ${FISH_CATALOG.length} Species`;
-
     ui.milestoneBar.innerHTML = '';
     for (let i = 0; i < BESTIARY_MILESTONES.length; i++) {
       const ms = BESTIARY_MILESTONES[i];
       const done = count >= ms.count;
       const chip = document.createElement('div');
       chip.className = 'mile-chip' + (done ? ' done' : '');
-      chip.textContent = `${ms.count}/24 · ${done ? '✓' : formatMoney(ms.bonus)}`;
+      chip.textContent = `${ms.count}/24 · ${done ? 'CLAIMED' : formatMoney(ms.bonus)}`;
       ui.milestoneBar.appendChild(chip);
     }
 
@@ -3864,56 +4484,32 @@
       const rar = RARITIES[f.rarity];
       const card = document.createElement('div');
       card.className = 'best-card' + (rec ? (' found b-' + f.rarity) : '');
-
       const thumb = document.createElement('div');
       thumb.className = 'best-thumb';
       if (rec) {
-        const loadedImg = f.spriteId ? getLoadedSprite(f.spriteId) : null;
-        if (loadedImg) {
-          const im = document.createElement('img');
-          im.crossOrigin = 'anonymous';
-          im.src = loadedImg.src;
-          im.alt = f.name;
-          thumb.appendChild(im);
-        } else {
-          const mini = document.createElement('canvas');
-          mini.width = 112;
-          mini.height = 66;
-          const mc = mini.getContext('2d');
-          if (mc) {
-            drawFishIllustration(mc, f, { x: 56, y: 34, scale: 0.48, time: 0.4, showGlow: false });
-          }
-          thumb.appendChild(mini);
-        }
+        const mini = document.createElement('canvas');
+        mini.width = 112;
+        mini.height = 66;
+        const mc = mini.getContext('2d');
+        if (mc) drawFishIllustration(mc, f, { x: 56, y: 34, scale: 0.46, showGlow: false });
+        thumb.appendChild(mini);
       } else {
         const q = document.createElement('span');
         q.className = 'best-unknown';
         q.textContent = '?';
         thumb.appendChild(q);
       }
-
       const nameEl = document.createElement('div');
       nameEl.className = 'best-name';
-      nameEl.textContent = rec ? f.name : '???';
-
+      nameEl.textContent = rec ? f.name : 'Undiscovered';
       const rarEl = document.createElement('div');
       rarEl.className = 'best-rarity';
       rarEl.style.color = rar.color;
-      rarEl.textContent = `${getWaterDef(f.water).icon} ${rar.label}`;
-
+      rarEl.textContent = `${getWaterDef(f.water).shortName.toUpperCase()} · ${rar.label}`;
       const metaEl = document.createElement('div');
       metaEl.className = 'best-meta';
-      if (rec) {
-        const mutBadge = rec.bestMutation ? (' · ' + rec.bestMutation.toUpperCase()) : '';
-        metaEl.textContent = `${formatWeight(rec.bestWeight)}${mutBadge}`;
-      } else {
-        metaEl.textContent = 'Undiscovered';
-      }
-
-      card.appendChild(thumb);
-      card.appendChild(nameEl);
-      card.appendChild(rarEl);
-      card.appendChild(metaEl);
+      metaEl.textContent = rec ? `${formatWeight(rec.bestWeight)}${rec.bestMutation ? ' · ' + rec.bestMutation.toUpperCase() : ''}` : '---';
+      card.append(thumb, nameEl, rarEl, metaEl);
       ui.bestiaryGrid.appendChild(card);
     }
   }
@@ -3921,30 +4517,24 @@
   function renderLeaderboardModal() {
     if (!ui || !ui.lbList) return;
     ui.lbSub.textContent = `Global Top 5 · Your Best: ${formatMoney(cloudState.bestCatchValue)}`;
-    ui.lbShareStatus.textContent = '';
     ui.lbList.innerHTML = '';
-
     const entries = state.globalLeaderboard;
     if (!entries || entries.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'lb-empty';
       empty.textContent = cloudState.bestCatchValue > 0
-        ? `Your Biggest Catch: ${formatMoney(cloudState.bestCatchValue)}! Catch bigger Mythics to claim #1!`
-        : 'Land your first catch to post on the Global Top 5 Leaderboard!';
+        ? `Your Biggest Catch: ${formatMoney(cloudState.bestCatchValue)}. Hook rarer Mythics to claim #1.`
+        : 'Land your first catch to chart on the Global Top 5 Leaderboard.';
       ui.lbList.appendChild(empty);
       return;
     }
-
-    const medals = ['🥇', '🥈', '🥉', '#4', '#5'];
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      const name = e.playerName || e.username || e.name || ('Angler ' + (i + 1));
+      const name = String(e.playerName || e.username || e.name || ('Captain ' + (i + 1))).slice(0, 20);
       const score = Number(e.score ?? e.value ?? 0);
       const row = document.createElement('div');
       row.className = 'lb-row' + (i === 0 ? ' rank-1' : '');
-      row.innerHTML =
-        `<span class="lb-rank"><span>${medals[i] || ('#' + (i + 1))}</span><span>${String(name).slice(0, 20)}</span></span>` +
-        `<span class="lb-score">${formatMoney(score)}</span>`;
+      row.innerHTML = `<span class="lb-rank"><span class="lb-pos">#${i + 1}</span><span>${name}</span></span><span class="lb-score">${formatMoney(score)}</span>`;
       ui.lbList.appendChild(row);
     }
   }
@@ -3955,16 +4545,10 @@
     SFX.unlock();
     SFX.click();
     state.modalOpen = name;
-    if (name === 'rods') {
-      renderRodsModal();
-      ui.rodsOverlay.classList.remove('hidden');
-    } else if (name === 'baits') {
-      renderBaitsModal();
-      ui.baitsOverlay.classList.remove('hidden');
-    } else if (name === 'bestiary') {
-      renderBestiaryModal();
-      ui.bestiaryOverlay.classList.remove('hidden');
-    } else if (name === 'leaderboard') {
+    if (name === 'rods') { renderRodsModal(); ui.rodsOverlay.classList.remove('hidden'); }
+    else if (name === 'baits') { renderBaitsModal(); ui.baitsOverlay.classList.remove('hidden'); }
+    else if (name === 'bestiary') { renderBestiaryModal(); ui.bestiaryOverlay.classList.remove('hidden'); }
+    else if (name === 'leaderboard') {
       renderLeaderboardModal();
       ui.leaderboardOverlay.classList.remove('hidden');
       refreshGlobalLeaderboard().then(renderLeaderboardModal);
@@ -4015,9 +4599,7 @@
         if (d.bestiary && typeof d.bestiary === 'object') {
           cloudState.bestiary = Object.assign(Object.create(null), d.bestiary);
         }
-        if (Array.isArray(d.claimedMilestones)) {
-          cloudState.claimedMilestones = d.claimedMilestones.slice();
-        }
+        if (Array.isArray(d.claimedMilestones)) cloudState.claimedMilestones = d.claimedMilestones.slice();
         if (typeof d.soundOn === 'boolean') cloudState.soundOn = d.soundOn;
         if (typeof d.hadMythicTease === 'boolean') cloudState.hadMythicTease = d.hadMythicTease;
         if (typeof d.questIdx === 'number') cloudState.questIdx = Math.max(0, Math.floor(d.questIdx)) % MICRO_QUESTS.length;
@@ -4032,9 +4614,9 @@
 
     state.displayCash = cloudState.cash;
     state.hadMythicTease = Boolean(cloudState.hadMythicTease);
-
+    updateRodVisuals(cloudState.rodIdx);
+    applySeaBiome(cloudState.activeWater);
     await refreshGlobalLeaderboard();
-    spawnUnderwaterShadows();
     updateHudUI();
     syncBgmPlayback();
   }
@@ -4067,9 +4649,7 @@
   async function submitBestCatchToLeaderboard(val) {
     const score = Math.round(val);
     if (score <= 0) return;
-    try {
-      await lib.addPlayerScoreToLeaderboard?.(score);
-    } catch (_) {}
+    try { await lib.addPlayerScoreToLeaderboard?.(score); } catch (_) {}
     await refreshGlobalLeaderboard();
   }
 
@@ -4086,27 +4666,17 @@
     SFX.unlock();
     if (state.modalOpen || currentMode === 'edit') return;
     state.pointerDown = true;
-    if (state.phase === 'IDLE') {
-      startCastCharge();
-    } else if (state.phase === 'BITE') {
-      attemptHookSet();
-    }
+    if (state.phase === 'IDLE') startCastCharge();
+    else if (state.phase === 'BITE') attemptHookSet();
   }
 
   function handlePressUp() {
     state.pointerDown = false;
-    if (state.phase === 'CASTING') {
-      releaseCast();
-    }
+    if (state.phase === 'CASTING') releaseCast();
   }
 
   function bindInputEvents() {
-    const unlockGesture = e => {
-      if (e && e.target && ui.muteBtn && (e.target === ui.muteBtn || ui.muteBtn.contains(e.target))) return;
-      SFX.unlock();
-    };
-    window.addEventListener('pointerdown', unlockGesture, { passive: true });
-    window.addEventListener('keydown', unlockGesture, { passive: true });
+    window.addEventListener('resize', resizeViewport);
     document.addEventListener('visibilitychange', () => SFX.syncVisibility());
 
     ui.canvas.addEventListener('pointerdown', e => {
@@ -4114,7 +4684,6 @@
       handlePressDown();
       try { ui.canvas.setPointerCapture(e.pointerId); } catch (_) {}
     });
-
     const onUp = () => handlePressUp();
     ui.canvas.addEventListener('pointerup', onUp);
     ui.canvas.addEventListener('pointercancel', onUp);
@@ -4123,25 +4692,12 @@
     window.addEventListener('keydown', e => {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
         e.preventDefault();
-        if (state.modalOpen === 'catch') {
-          dismissCatchModal();
-          return;
-        }
-        if (state.modalOpen === 'nearMiss') {
-          dismissNearMissModal();
-          return;
-        }
-        if (state.modalOpen === 'chest') {
-          if (state.chestSpin.settled) dismissChestModal();
-          return;
-        }
-        if (!state.spaceDown) {
-          state.spaceDown = true;
-          handlePressDown();
-        }
+        if (state.modalOpen === 'catch') { dismissCatchModal(); return; }
+        if (state.modalOpen === 'nearMiss') { dismissNearMissModal(); return; }
+        if (state.modalOpen === 'chest') { if (state.chestSpin.settled) dismissChestModal(); return; }
+        if (!state.spaceDown) { state.spaceDown = true; handlePressDown(); }
       }
     });
-
     window.addEventListener('keyup', e => {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
         state.spaceDown = false;
@@ -4149,12 +4705,10 @@
       }
     });
 
-    // Top HUD & Bottom Shop buttons
     ui.bestiaryBtn.addEventListener('click', e => { e.stopPropagation(); openModal('bestiary'); });
     ui.leaderboardBtn.addEventListener('click', e => { e.stopPropagation(); openModal('leaderboard'); });
     ui.openRodsBtn.addEventListener('click', e => { e.stopPropagation(); openModal('rods'); });
     ui.openBaitsBtn.addEventListener('click', e => { e.stopPropagation(); openModal('baits'); });
-
     ui.muteBtn.addEventListener('click', e => {
       e.stopPropagation();
       cloudState.soundOn = !cloudState.soundOn;
@@ -4164,19 +4718,10 @@
       if (cloudState.soundOn) SFX.click();
     });
 
-    // Catch Modal buttons
-    ui.castAgainBtn.addEventListener('click', () => {
-      SFX.unlock();
-      SFX.click();
-      hapticLight();
-      dismissCatchModal();
-    });
-    ui.catchOverlay.addEventListener('click', e => {
-      if (e.target === ui.catchOverlay) dismissCatchModal();
-    });
-    ui.catchShareBtn.addEventListener('click', () => triggerShare(state.lastCatch, ui.catchShareStatus));
+    ui.castAgainBtn.addEventListener('click', () => { SFX.unlock(); SFX.click(); hapticLight(); dismissCatchModal(); });
+    ui.catchOverlay.addEventListener('click', e => { if (e.target === ui.catchOverlay) dismissCatchModal(); });
+    ui.catchShareBtn.addEventListener('click', () => showTrophyShareModal(state.lastCatch));
 
-    // Close Modal buttons + backdrop tap
     ui.closeRodsBtn.addEventListener('click', closeAllModals);
     ui.closeBaitsBtn.addEventListener('click', closeAllModals);
     ui.closeBestiaryBtn.addEventListener('click', closeAllModals);
@@ -4184,58 +4729,26 @@
     [ui.rodsOverlay, ui.baitsOverlay, ui.bestiaryOverlay, ui.leaderboardOverlay].forEach(ov => {
       if (ov) ov.addEventListener('click', e => { if (e.target === ov) closeAllModals(); });
     });
-    ui.lbShareBtn.addEventListener('click', () => triggerShare(null, ui.lbShareStatus));
+    ui.lbShareBtn.addEventListener('click', () => showTrophyShareModal(null));
 
-    const closeShare = () => {
-      SFX.click();
-      ui.shareOverlay.classList.add('hidden');
-    };
+    const closeShare = () => { SFX.click(); ui.shareOverlay.classList.add('hidden'); };
     ui.closeShareBtn.addEventListener('click', closeShare);
     ui.closeShareDoneBtn.addEventListener('click', closeShare);
 
-    // Near-Miss Hook Card buttons
-    if (ui.nearMissUpgradeBtn) {
-      ui.nearMissUpgradeBtn.addEventListener('click', () => {
-        SFX.unlock();
-        hapticMedium();
-        const targetIdx = state.lastNearMiss ? state.lastNearMiss.nextRodIdx : Math.min(cloudState.rodIdx + 1, RODS.length - 1);
-        const targetRod = RODS[targetIdx];
-        dismissNearMissModal();
-        if (targetRod && targetIdx > cloudState.rodIdx && cloudState.cash >= targetRod.cost) {
-          buyOrEquipRod(targetIdx);
-        } else {
-          openModal('rods');
-        }
-      });
-    }
-    if (ui.nearMissRetryBtn) {
-      ui.nearMissRetryBtn.addEventListener('click', () => {
-        SFX.unlock();
-        SFX.click();
-        hapticLight();
-        dismissNearMissModal();
-      });
-    }
-    if (ui.nearMissOverlay) {
-      ui.nearMissOverlay.addEventListener('click', e => {
-        if (e.target === ui.nearMissOverlay) dismissNearMissModal();
-      });
-    }
+    ui.nearMissUpgradeBtn.addEventListener('click', () => {
+      SFX.unlock();
+      hapticMedium();
+      const targetIdx = state.lastNearMiss ? state.lastNearMiss.nextRodIdx : Math.min(cloudState.rodIdx + 1, RODS.length - 1);
+      const targetRod = RODS[targetIdx];
+      dismissNearMissModal();
+      if (targetRod && targetIdx > cloudState.rodIdx && cloudState.cash >= targetRod.cost) buyOrEquipRod(targetIdx);
+      else openModal('rods');
+    });
+    ui.nearMissRetryBtn.addEventListener('click', () => { SFX.unlock(); SFX.click(); hapticLight(); dismissNearMissModal(); });
+    ui.nearMissOverlay.addEventListener('click', e => { if (e.target === ui.nearMissOverlay) dismissNearMissModal(); });
 
-    // Sunken Treasure Chest Roulette buttons
-    if (ui.chestCollectBtn) {
-      ui.chestCollectBtn.addEventListener('click', () => {
-        SFX.unlock();
-        SFX.click();
-        hapticLight();
-        dismissChestModal();
-      });
-    }
-    if (ui.chestOverlay) {
-      ui.chestOverlay.addEventListener('click', e => {
-        if (e.target === ui.chestOverlay && state.chestSpin.settled) dismissChestModal();
-      });
-    }
+    ui.chestCollectBtn.addEventListener('click', () => { SFX.unlock(); SFX.click(); hapticLight(); dismissChestModal(); });
+    ui.chestOverlay.addEventListener('click', e => { if (e.target === ui.chestOverlay && state.chestSpin.settled) dismissChestModal(); });
   }
 
   // ===== FRAME LOOP =====
@@ -4244,7 +4757,8 @@
     const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
     lastTs = ts;
     stepSimulation(rawDt);
-    render();
+    render3D();
+    renderOverlay2D();
     requestAnimationFrame(frame);
   }
 
@@ -4252,26 +4766,27 @@
   function bindDOM() {
     ui = {
       canvas: document.getElementById('gameCanvas'),
+      fxCanvas: document.getElementById('fxCanvas'),
       cashPill: document.getElementById('cashPill'),
       cashVal: document.getElementById('cashVal'),
       streakBadge: document.getElementById('streakBadge'),
+      streakText: document.getElementById('streakText'),
       rodPill: document.getElementById('rodPill'),
+      rodNameText: document.getElementById('rodNameText'),
       baitPill: document.getElementById('baitPill'),
-      recordPill: document.getElementById('recordPill'),
+      baitNameText: document.getElementById('baitNameText'),
       bestiaryBtn: document.getElementById('bestiaryBtn'),
       bestiaryCount: document.getElementById('bestiaryCount'),
       leaderboardBtn: document.getElementById('leaderboardBtn'),
       muteBtn: document.getElementById('muteBtn'),
       muteIcon: document.getElementById('muteIcon'),
       waterTag: document.getElementById('waterTag'),
+      waterTagText: document.getElementById('waterTagText'),
       questBar: document.getElementById('questBar'),
       questFill: document.getElementById('questFill'),
       questText: document.getElementById('questText'),
       questProg: document.getElementById('questProg'),
-      serverTicker: document.getElementById('serverTicker'),
-      tickerText: document.getElementById('tickerText'),
       surgeBanner: document.getElementById('surgeBanner'),
-      surgeText: document.getElementById('surgeText'),
       surgeTimer: document.getElementById('surgeTimer'),
       mythicAlertBanner: document.getElementById('mythicAlertBanner'),
       toastStack: document.getElementById('toastStack'),
@@ -4322,7 +4837,6 @@
       closeShareBtn: document.getElementById('closeShareBtn'),
       closeShareDoneBtn: document.getElementById('closeShareDoneBtn'),
       nearMissOverlay: document.getElementById('nearMissOverlay'),
-      nearMissCard: document.getElementById('nearMissCard'),
       nearMissCanvas: document.getElementById('nearMissCanvas'),
       nearMissTitle: document.getElementById('nearMissTitle'),
       nearMissMeterFill: document.getElementById('nearMissMeterFill'),
@@ -4330,7 +4844,6 @@
       nearMissUpgradeBtn: document.getElementById('nearMissUpgradeBtn'),
       nearMissRetryBtn: document.getElementById('nearMissRetryBtn'),
       chestOverlay: document.getElementById('chestOverlay'),
-      chestCard: document.getElementById('chestCard'),
       chestBadge: document.getElementById('chestBadge'),
       chestTitle: document.getElementById('chestTitle'),
       rouletteTrack: document.getElementById('rouletteTrack'),
@@ -4340,19 +4853,9 @@
       chestRewardSub: document.getElementById('chestRewardSub'),
       chestCollectBtn: document.getElementById('chestCollectBtn'),
     };
-
-    dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
-    if (ui.canvas) {
-      ui.canvas.width = Math.round(CANVAS_W * dpr);
-      ui.canvas.height = Math.round(CANVAS_H * dpr);
-      ctx = ui.canvas.getContext('2d');
-    }
-    if (ui.catchFishCanvas) {
-      catchCtx = ui.catchFishCanvas.getContext('2d');
-    }
-    if (ui.nearMissCanvas) {
-      nearMissCtx = ui.nearMissCanvas.getContext('2d');
-    }
+    if (ui.fxCanvas) fxCtx = ui.fxCanvas.getContext('2d');
+    if (ui.catchFishCanvas) catchCtx = ui.catchFishCanvas.getContext('2d');
+    if (ui.nearMissCanvas) nearMissCtx = ui.nearMissCanvas.getContext('2d');
   }
 
   async function run(mode) {
@@ -4366,35 +4869,19 @@
           name: 'ABYSS FISCH: MYTHIC CATCH',
           params: {
             'Reel Tension': {
-              key: 'reelTension',
-              type: 'slider',
-              min: 0.5,
-              max: 1.8,
-              step: 0.05,
+              key: 'reelTension', type: 'slider', min: 0.5, max: 1.8, step: 0.05,
               onChange: val => { cfg.reelTension = clamp(Number(val) || 1.0, 0.5, 1.8); },
             },
             'Bite Speed': {
-              key: 'biteSpeed',
-              type: 'slider',
-              min: 0.5,
-              max: 2.0,
-              step: 0.1,
+              key: 'biteSpeed', type: 'slider', min: 0.5, max: 2.0, step: 0.1,
               onChange: val => { cfg.biteSpeed = clamp(Number(val) || 1.0, 0.5, 2.0); },
             },
             'Mythic Luck': {
-              key: 'mythicLuck',
-              type: 'slider',
-              min: 0.5,
-              max: 4.0,
-              step: 0.1,
+              key: 'mythicLuck', type: 'slider', min: 0.5, max: 4.0, step: 0.1,
               onChange: val => { cfg.mythicLuck = clamp(Number(val) || 1.0, 0.5, 4.0); },
             },
             'Starting Cash ($)': {
-              key: 'startingCash',
-              type: 'slider',
-              min: 0,
-              max: 10000,
-              step: 100,
+              key: 'startingCash', type: 'slider', min: 0, max: 10000, step: 100,
               onChange: val => {
                 cfg.startingCash = Math.max(0, Math.round(Number(val) || 0));
                 if (cloudState.totalCaught === 0) {
@@ -4409,7 +4896,7 @@
       } catch (_) {}
     }
 
-    if (typeof document !== 'undefined' && document.body) {
+    if (document.body) {
       let editBanner = document.getElementById('astrocadeEditBanner');
       if (currentMode === 'edit') {
         if (!editBanner) {
@@ -4427,43 +4914,117 @@
       booted = true;
       bindDOM();
       preloadAstrocadeAssets();
+      init3DWorld();
       bindInputEvents();
-      spawnUnderwaterShadows();
       updateHudUI();
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(frame);
-      }
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
       await loadCloudAndLeaderboard();
     } else {
+      resizeViewport();
       updateHudUI();
     }
   }
 
+  // ===== VERIFICATION & DEMO HOOK (window.__af3d) =====
+  window.__af3d = {
+    getState() {
+      return {
+        phase: state.phase,
+        sea: cloudState.activeWater,
+        cash: cloudState.cash,
+        rod: getEquippedRod().name,
+        streak: state.catchStreak,
+        hookedFish: state.hookedFish ? state.hookedFish.id : null,
+        reelProgress: Number(state.reelProgress.toFixed(2)),
+        postEnabled: Boolean(gfx.post && gfx.post.enabled),
+        webglOk: gfx.webglOk,
+        viewW,
+        viewH,
+        fps: Math.round(state.fpsAvg),
+      };
+    },
+    switchSea(seaId) {
+      const target = WATERS.some(w => w.id === seaId) ? seaId : 'reef';
+      selectOrUnlockWater(target, true);
+      step3DWorld(0.016);
+      render3D();
+      renderOverlay2D();
+      return this.getState();
+    },
+    demoReel(fishId) {
+      closeAllModals();
+      if (ui && ui.catchOverlay) ui.catchOverlay.classList.add('hidden');
+      if (ui && ui.nearMissOverlay) ui.nearMissOverlay.classList.add('hidden');
+      if (ui && ui.chestOverlay) ui.chestOverlay.classList.add('hidden');
+      state.modalOpen = null;
+      state.floatingTexts = [];
+      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; gfx.coins3D[i].m.visible = false; }
+      for (let i = 0; i < gfx.ripples3D.length; i++) { gfx.ripples3D[i].active = false; gfx.ripples3D[i].m.visible = false; }
+      const fish = getFishById(fishId || 'reef_megalodon');
+      state.hookedFish = fish;
+      state.hookedWeight = Math.round((fish.wMin + fish.wMax) * 0.55);
+      state.hookedMutation = MUTATIONS[1];
+      state.hookedValue = Math.round(fish.baseVal * 2.5);
+      state.bobberVisible = true;
+      state.bobberPos = { x: 1.4, y: 0, z: -2.6 };
+      state.bobberTarget = { x: 1.4, y: 0, z: -2.6 };
+      state.phase = 'REELING';
+      state.reelProgress = 0.68;
+      state.reelPeakProgress = 0.68;
+      state.barPos = 0.54;
+      state.fishPos = 0.58;
+      state.reelInZone = true;
+      state.rodBend = 0.92;
+      state.camZoom = 1.12;
+      state.catchStreak = Math.max(state.catchStreak, 3);
+      spawnActiveFish3D(fish, state.hookedMutation);
+      spawn3DRipple(1.4, -2.6, 4.2, RARITIES[fish.rarity].hex, 1.1);
+      spawn3DSplash(1.4, 0, -2.6, 22, 5.0, 0xf2fcff);
+      updateHudUI();
+      step3DWorld(0.016);
+      render3D();
+      renderOverlay2D();
+      return this.getState();
+    },
+    demoMythicBreach(fishId, mutationKey) {
+      closeAllModals();
+      if (ui && ui.catchOverlay) ui.catchOverlay.classList.add('hidden');
+      state.modalOpen = null;
+      state.floatingTexts = [];
+      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; gfx.coins3D[i].m.visible = false; }
+      for (let i = 0; i < gfx.ripples3D.length; i++) { gfx.ripples3D[i].active = false; gfx.ripples3D[i].m.visible = false; }
+      const fish = getFishById(fishId || (cloudState.activeWater === 'abyss' ? 'galaxy_kraken' : 'reef_megalodon'));
+      const mut = MUTATIONS.find(m => m.key === mutationKey) || MUTATIONS[1];
+      state.hookedFish = fish;
+      state.hookedMutation = mut;
+      state.hookedValue = fish.baseVal * mut.mult;
+      state.phase = 'LEAPING';
+      state.leapT = 0.48;
+      state.leapFrozen = true;
+      state.leapStart = { x: 1.2, y: -0.4, z: -2.6 };
+      state.bobberPos = { x: 1.2, y: 0, z: -2.6 };
+      state.bobberVisible = true;
+      state.rodBend = 0.68;
+      state.camZoom = 1.08;
+      spawnActiveFish3D(fish, mut);
+      spawn3DRipple(0.8, -2.6, 5.4, mut.hex, 1.3);
+      spawn3DSplash(0.8, 0.2, -2.6, 36, 6.2, 0xf6fdff);
+      spawn3DCoinBurst(0.8, 0.8, -2.6, 14);
+      spawnCallout(0.8, 4.9, -2.6, `MYTHIC ${fish.name.toUpperCase()}!`, mut.color, 24);
+      updateHudUI();
+      step3DWorld(0.016);
+      render3D();
+      renderOverlay2D();
+      return this.getState();
+    },
+  };
+
   window.run = run;
   window.__abyssFischSim = {
-    state,
-    cloudState,
-    FISH_CATALOG,
-    WATERS,
-    RODS,
-    BAITS,
-    MICRO_QUESTS,
-    CHEST_REWARDS,
-    stepSimulation,
-    render,
-    startCastCharge,
-    releaseCast,
-    attemptHookSet,
-    dismissCatchModal,
-    dismissNearMissModal,
-    dismissChestModal,
-    openSunkenChest,
-    getStreakMeta,
-    broadcastServerTicker,
-    buyOrEquipRod,
-    buyBaitPack,
-    selectOrUnlockWater,
-    generateShareCardDataUrl,
+    state, cloudState, FISH_CATALOG, WATERS, RODS, BAITS, MICRO_QUESTS, CHEST_REWARDS,
+    stepSimulation, startCastCharge, releaseCast, attemptHookSet,
+    dismissCatchModal, dismissNearMissModal, dismissChestModal,
+    openSunkenChest, getStreakMeta, buyOrEquipRod, buyBaitPack, selectOrUnlockWater,
   };
 
   if (typeof document !== 'undefined') {

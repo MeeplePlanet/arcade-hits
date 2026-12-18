@@ -10,61 +10,63 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="gameCanvas" width="720" height="1280"></canvas>
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
 
     <div id="hudLayer" class="hud-layer">
       <div class="hud-top">
         <div class="top-row">
           <div class="stats-group">
-            <div class="glass-pill cash-pill" id="cashPill">
-              <span class="cash-ico">🪙</span>
-              <span class="cash-val" id="cashVal">$100</span>
+            <div class="linen-pill cash-pill" id="cashPill">
+              <span class="coin-emblem" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="#d99726"/><circle cx="12" cy="12" r="7.5" fill="#f3c95b" stroke="#9a6412" stroke-width="1.4"/><path d="M12 7.2v9.6M9.6 10.2c0-1.1 1-1.8 2.4-1.8s2.3.6 2.3 1.6c0 1.1-.9 1.5-2.3 1.8-1.4.3-2.4.7-2.4 1.9 0 1.1 1 1.8 2.4 1.8s2.4-.7 2.4-1.8" fill="none" stroke="#6f4308" stroke-width="1.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="cash-val" id="cashVal">$120</span>
             </div>
-            <div class="glass-pill best-pill" id="bestPill">
+            <div class="linen-pill best-pill" id="bestPill">
               <span class="best-lbl">BEST</span>
               <span class="best-val" id="bestVal">$0</span>
             </div>
           </div>
 
           <div class="top-actions">
-            <button class="icon-btn" id="lbBtn" type="button" aria-label="Leaderboard">🏆</button>
-            <button class="icon-btn share-ico-btn" id="shareHudBtn" type="button" aria-label="Share Best Harvest">📸</button>
-            <button class="icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">🔊</button>
+            <button class="circle-btn" id="lbBtn" type="button" aria-label="Leaderboard">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4h12v3a6 6 0 0 1-12 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 6H3.5a2 2 0 0 0 0 4H6M18 6h2.5a2 2 0 0 1 0 4H18M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+            <button class="circle-btn" id="shareHudBtn" type="button" aria-label="Share Harvest Card">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            </button>
+            <button class="circle-btn" id="muteBtn" type="button" aria-label="Toggle Sound">
+              <svg id="muteIconOn" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg id="muteIconOff" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
           </div>
         </div>
 
-        <div class="weather-bar" id="weatherBar">
-          <div class="weather-main">
-            <div class="weather-now">
-              <span class="weather-ico" id="weatherIco">☀️</span>
-              <div class="weather-text">
-                <div class="weather-name" id="weatherName">SUNNY BLOOM</div>
-                <div class="weather-bonus" id="weatherBonus">1.35x GROWTH · PLANT NOW!</div>
+        <div class="status-strip">
+          <div class="weather-pill" id="weatherBar">
+            <div class="weather-row">
+              <span class="weather-ico" id="weatherIco" aria-hidden="true"></span>
+              <div class="weather-meta">
+                <span class="weather-name" id="weatherName">SUNNY BLOOM</span>
+                <span class="weather-bonus" id="weatherBonus">1.35x GROWTH</span>
               </div>
+              <span class="weather-next" id="weatherNext">THUNDER IN 7s</span>
             </div>
-            <div class="weather-next" id="weatherNext">⚡ THUNDERSTORM IN 7s!</div>
+            <div class="slim-track"><div class="weather-fill" id="weatherFill"></div></div>
           </div>
-          <div class="weather-track">
-            <div class="weather-fill" id="weatherFill"></div>
-          </div>
-        </div>
 
-        <div class="quest-bar" id="questBar">
-          <div class="quest-main">
-            <span class="quest-text" id="questText">🎯 HARVEST 3 CROPS</span>
-            <div class="quest-right">
-              <span class="quest-prog" id="questProg">0/3</span>
-              <span class="quest-reward" id="questReward">🎁 FREE CRATE!</span>
+          <div class="goal-pill" id="questBar">
+            <div class="goal-row">
+              <span class="goal-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+              </span>
+              <span class="goal-text" id="questText">Harvest 3 Crops</span>
+              <span class="goal-prog" id="questProg">0/3</span>
+              <span class="goal-reward" id="questReward">FREE CRATE</span>
             </div>
+            <div class="slim-track"><div class="goal-fill" id="questFill"></div></div>
           </div>
-          <div class="quest-track">
-            <div class="quest-fill" id="questFill"></div>
-          </div>
-        </div>
-
-        <div class="server-ticker" id="serverTicker">
-          <span class="ticker-dot"></span>
-          <span class="ticker-text" id="tickerText">☄️ [SERVER] Kai_99 harvested a CELESTIAL Galaxy Pumpkin ($2.40M)!</span>
         </div>
       </div>
 
@@ -73,57 +75,77 @@
       <div class="bottom-dock" id="bottomDock">
         <button class="storm-charge-btn" id="stormChargeBtn" type="button">
           <div class="storm-charge-fill" id="stormChargeFill"></div>
-          <span class="storm-charge-text" id="stormChargeText">⚡ STORM CHARGE 0% · HARVEST &amp; SWAT TO FILL</span>
+          <span class="storm-charge-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13L13 2z" fill="currentColor"/></svg>
+          </span>
+          <span class="storm-charge-text" id="stormChargeText">STORM CHARGE 0% · HARVEST &amp; SWAT</span>
         </button>
 
-        <div class="dock-head">
-          <div class="dock-title">
-            <span>🌱 SEED SHOP</span>
-            <span class="selected-hint" id="selectedHint">TAP SOIL TO PLANT</span>
+        <div class="tray-card" id="trayCard">
+          <div class="tray-header">
+            <div class="tray-tabs" role="tablist">
+              <button class="tray-tab active" id="tabSeedsBtn" type="button" role="tab" aria-selected="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 21V11M12 11C12 6.5 16 4 20 4c0 4.5-2.5 8-8 8M12 14C12 9.5 8 7 4 7c0 4.5 2.5 8 8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>SEEDS</span>
+              </button>
+              <button class="tray-tab" id="tabUpgradesBtn" type="button" role="tab" aria-selected="false">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3l2.5 5.2L20 9l-4 4 1 5.6L12 16l-5 2.6 1-5.6-4-4 5.5-.8L12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                <span>UPGRADES</span>
+                <span class="tab-dot hidden" id="upgDot"></span>
+              </button>
+            </div>
+
+            <div class="tray-meta">
+              <span class="blight-badge" id="blightStatus">SAFE</span>
+              <span class="restock-badge" id="restockPill">45s</span>
+              <button class="collapse-btn" id="trayToggleBtn" type="button" aria-label="Toggle Tray">
+                <svg id="trayChevron" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
           </div>
-          <div class="restock-pill" id="restockPill">🔄 RESTOCK 45s</div>
+
+          <div class="tray-body" id="trayBody">
+            <div class="seed-grid" id="seedGrid"></div>
+            <div class="upgrade-row hidden" id="upgradeRow"></div>
+          </div>
         </div>
-
-        <div class="seed-grid" id="seedGrid"></div>
-
-        <div class="dock-head upg-head">
-          <span>⚡ GARDEN UPGRADES</span>
-          <span class="blight-status" id="blightStatus">🛡️ GARDEN SAFE</span>
-        </div>
-
-        <div class="upgrade-row" id="upgradeRow"></div>
       </div>
     </div>
 
     <div id="crateOverlay" class="crate-overlay hidden" role="dialog" aria-modal="true">
       <div class="crate-panel" id="cratePanel">
         <div class="crate-head">
-          <span class="crate-badge">🎁 MYSTERY SEED CRATE</span>
-          <span class="crate-sub" id="crateSub">ROLLING HIGH-TIER SEED...</span>
+          <span class="crate-badge">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h16v11H4zM3 6h18v3H3zM12 6v14M9 6c-1.8 0-3-1-3-2.3S7.2 1.5 8.8 2.2C10.5 3 12 6 12 6s1.5-3 3.2-3.8C16.8 1.5 18 2.4 18 3.7S16.8 6 15 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            MYSTERY SEED CRATE
+          </span>
+          <span class="crate-sub" id="crateSub">ROLLING HIGH-TIER SEED</span>
         </div>
         <div class="crate-viewport" id="crateViewport">
           <div class="crate-needle" id="crateNeedle"></div>
           <div class="crate-track" id="crateTrack"></div>
         </div>
-        <div class="crate-result" id="crateResult">✨ NEAR-MISS MYTHIC ODDS ACTIVE!</div>
+        <div class="crate-result" id="crateResult">NEAR-MISS MYTHIC ODDS ACTIVE</div>
       </div>
     </div>
 
     <div id="welcomeOverlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-card welcome-card">
-        <div class="modal-badge">🌦️ OFFLINE GROWTH COMPLETE</div>
-        <h2 class="modal-title">WELCOME BACK!</h2>
-        <div class="welcome-sub" id="welcomeSub">While you were away, your garden thrived!</div>
+        <div class="modal-badge">CONSERVATORY LOG</div>
+        <h2 class="modal-title">WELCOME BACK</h2>
+        <div class="welcome-sub" id="welcomeSub">While you were away, your greenhouse thrived.</div>
         <div class="welcome-stats" id="welcomeStats"></div>
-        <button class="primary-btn" id="welcomeClaimBtn" type="button">⚡ COLLECT &amp; HARVEST!</button>
+        <button class="primary-btn" id="welcomeClaimBtn" type="button">COLLECT &amp; HARVEST</button>
       </div>
     </div>
 
     <div id="lbOverlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-card lb-modal">
         <div class="modal-head">
-          <span>🏆 TOP STORM FARMERS</span>
-          <button class="close-btn" id="closeLbBtn" type="button" aria-label="Close">✕</button>
+          <span class="modal-head-title">TOP BOTANISTS</span>
+          <button class="close-btn" id="closeLbBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <div class="lb-your-best" id="lbYourBest">YOUR BIGGEST CROP: $0</div>
         <div class="lb-list" id="lbList"></div>
@@ -134,8 +156,10 @@
     <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-card share-modal">
         <div class="modal-head">
-          <span>📸 HARVEST CARD (720×1080)</span>
-          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">✕</button>
+          <span class="modal-head-title">HARVEST CARD</span>
+          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </button>
         </div>
         <img id="sharePreviewImg" alt="Mutant Garden Harvest Card" />
         <div class="share-status" id="shareStatus"></div>
@@ -143,6 +167,7 @@
       </div>
     </div>
   </div>
+  <script src="three-lite.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

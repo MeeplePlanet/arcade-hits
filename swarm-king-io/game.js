@@ -1,100 +1,234 @@
 (() => {
   'use strict';
 
-  // ===== CONSTANTS & TUNING =====
-  const CANVAS_W = 720;
-  const CANVAS_H = 1280;
-  const WORLD_W = 2800;
-  const WORLD_H = 2800;
-  const ARENA_PAD = 92;
-  const RING_CIRC = 2 * Math.PI * 59; // 370.708
+  const THREE = window.THREE;
+
+  // ===== WORLD & GAMEPLAY CONSTANTS =====
+  const ARENA_RADIUS = 56.2;
+  const FLOOR_RADIUS = 60.0;
+  const ROUND_DURATION = 120.0;
   const GOLDEN_ANGLE = 2.399963229728653;
-  const PLAYER_ID = 1;
-  const BERSERK_DURATION = 1.65;
-  const BERSERK_WIPE_REFUND = 2.5;
+  const MAGNET_RING_CIRC = 2 * Math.PI * 44; // 276.46
+  const MAGNET_DURATION = 3.0;
+  const MAGNET_WIPE_REFUND = 2.5;
+  const COMBO_DECAY = 5.2;
+  const GOAL_DURATION = 20.0;
   const MAX_PLAYER_BODIES = 90;
-  const MAX_BOT_BODIES = 65;
-  const MAX_APEX_ARMY = 96;
+  const MAX_RIVAL_BODIES = 44;
+  const MAX_BOSS_BODIES = 36;
+  const MAX_INST_UNITS = 420;
+  const MAX_COINS = 180;
+  const MAX_SPARKS = 220;
 
   const DEFAULT_CONFIG = {
-    rivalSquads: 8,
+    rivalSquads: 6,
     gameSpeed: 1.0,
     chestFrequency: 'high',
-    berserkCooldown: 8.5,
+    berserkCooldown: 7.0,
   };
 
-  const ERAS = [
-    { minUnits: 0,  name: 'CAVEMAN',       icon: '🪓', scale: 1.00, dmg: 1.00, aura: '#fbbf24', glow: 'rgba(251, 191, 36, 0.48)',  crown: '#f59e0b', badgeBg: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
-    { minUnits: 14, name: 'KNIGHT',        icon: '⚔️', scale: 1.12, dmg: 1.18, aura: '#fde047', glow: 'rgba(253, 224, 71, 0.58)',  crown: '#facc15', badgeBg: 'linear-gradient(135deg, #fde047 0%, #f59e0b 100%)' },
-    { minUnits: 25, name: 'CYBORG',        icon: '🤖', scale: 1.24, dmg: 1.38, aura: '#38bdf8', glow: 'rgba(56, 189, 248, 0.66)',  crown: '#22d3ee', badgeBg: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)' },
-    { minUnits: 40, name: 'MECHA TITAN',   icon: '🦾', scale: 1.36, dmg: 1.60, aura: '#fb923c', glow: 'rgba(251, 146, 60, 0.72)',  crown: '#f97316', badgeBg: 'linear-gradient(135deg, #fb923c 0%, #dc2626 100%)' },
-    { minUnits: 60, name: 'LASER EMPEROR', icon: '⚡', scale: 1.48, dmg: 1.85, aura: '#c084fc', glow: 'rgba(192, 132, 252, 0.78)', crown: '#e879f9', badgeBg: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)' },
-    { minUnits: 85, name: 'GALAXY GOD',    icon: '🌟', scale: 1.62, dmg: 2.15, aura: '#fef08a', glow: 'rgba(254, 240, 138, 0.92)', crown: '#ffffff', badgeBg: 'linear-gradient(135deg, #fde047 0%, #ec4899 55%, #38bdf8 100%)' },
+  // 6 Live Physical 3D Evolution Tiers
+  const TIERS = [
+    {
+      lv: 1, minUnits: 0, name: 'BRONZE RECRUIT', short: 'RECRUIT',
+      scale: 1.00, dmg: 1.00,
+      tunic: '#c96a4b', armor: '#c88b43', helm: '#b87a34', crest: '#9b4228',
+      weapon: '#d49a4e', shield: '#b87b35', halo: null,
+      emissive: '#000000', emissiveInt: 0,
+      cssClass: 'tier-1',
+    },
+    {
+      lv: 2, minUnits: 12, name: 'IRON HOPLITE', short: 'HOPLITE',
+      scale: 1.07, dmg: 1.16,
+      tunic: '#9e382b', armor: '#9ba8b8', helm: '#aebbc9', crest: '#d94432',
+      weapon: '#d4dce6', shield: '#c98e3a', halo: null,
+      emissive: '#000000', emissiveInt: 0,
+      cssClass: 'tier-2',
+    },
+    {
+      lv: 3, minUnits: 24, name: 'SILVER KNIGHT', short: 'KNIGHT',
+      scale: 1.14, dmg: 1.34,
+      tunic: '#236fd8', armor: '#e4ecf6', helm: '#edf3fa', crest: '#287de8',
+      weapon: '#f2f7ff', shield: '#2b7be6', halo: null,
+      emissive: '#3889e6', emissiveInt: 0.14,
+      cssClass: 'tier-3',
+    },
+    {
+      lv: 4, minUnits: 40, name: 'SOLAR PALADIN', short: 'PALADIN',
+      scale: 1.22, dmg: 1.56,
+      tunic: '#fff5dd', armor: '#f5be3b', helm: '#ffd25a', crest: '#ff9b26',
+      weapon: '#ffe885', shield: '#f2b830', halo: '#ffcf54',
+      emissive: '#f59e0b', emissiveInt: 0.55,
+      cssClass: 'tier-4',
+    },
+    {
+      lv: 5, minUnits: 60, name: 'CYBER CHAMPION', short: 'CHAMPION',
+      scale: 1.30, dmg: 1.82,
+      tunic: '#1e3c5c', armor: '#dff5ff', helm: '#f5c84c', crest: '#26ebff',
+      weapon: '#48f0ff', shield: '#f0be42', halo: '#34ecff',
+      emissive: '#1bd8f0', emissiveInt: 0.72,
+      cssClass: 'tier-5',
+    },
+    {
+      lv: 6, minUnits: 85, name: 'GALAXY GOD', short: 'GALAXY GOD',
+      scale: 1.40, dmg: 2.15,
+      tunic: '#5c2cc9', armor: '#a36bff', helm: '#ffe278', crest: '#fff0a8',
+      weapon: '#ffd86b', shield: '#965cff', halo: '#c78cff',
+      emissive: '#a855f7', emissiveInt: 0.92,
+      cssClass: 'tier-6',
+    },
   ];
 
+  // 6 Primary Named Classical Heraldic Rivals (+4 overflow for Edit Mode up to 10)
   const RIVAL_SPECS = [
-    { name: 'Red Scout', color: '#ef4444', dark: '#991b1b', light: '#fca5a5', ring: 'rgba(239, 68, 68, 0.85)' },
-    { name: 'Cobalt',    color: '#3b82f6', dark: '#1e40af', light: '#93c5fd', ring: 'rgba(59, 130, 246, 0.85)' },
-    { name: 'Viper',     color: '#10b981', dark: '#065f46', light: '#6ee7b7', ring: 'rgba(16, 185, 129, 0.85)' },
-    { name: 'Fuchsia',   color: '#ec4899', dark: '#9d174d', light: '#f9a8d4', ring: 'rgba(236, 72, 153, 0.85)' },
-    { name: 'Blaze',     color: '#f97316', dark: '#9a3412', light: '#fdba74', ring: 'rgba(249, 115, 22, 0.85)' },
-    { name: 'Phantom',   color: '#8b5cf6', dark: '#5b21b6', light: '#c4b5fd', ring: 'rgba(139, 92, 246, 0.85)' },
-    { name: 'Frost',     color: '#06b6d4', dark: '#155e75', light: '#67e8f9', ring: 'rgba(6, 182, 212, 0.85)' },
-    { name: 'Volt',      color: '#84cc16', dark: '#3f6212', light: '#bef264', ring: 'rgba(132, 204, 22, 0.85)' },
-    { name: 'Crimson',   color: '#f43f5e', dark: '#881337', light: '#fda4af', ring: 'rgba(244, 63, 94, 0.85)' },
-    { name: 'Titan',     color: '#d97706', dark: '#78350f', light: '#fcd34d', ring: 'rgba(217, 119, 6, 0.85)' },
+    { name: 'Sparta',  tunic: '#d63d34', armor: '#b92b24', crest: '#ff7b6b', shield: '#8c1d18', dot: '#d63d34' },
+    { name: 'Athens',  tunic: '#2972d6', armor: '#1f5bb0', crest: '#7cc2ff', shield: '#184688', dot: '#2972d6' },
+    { name: 'Corinth', tunic: '#1e9a63', armor: '#167a4e', crest: '#6ce3a8', shield: '#115e3b', dot: '#1e9a63' },
+    { name: 'Delphi',  tunic: '#8446d6', armor: '#6831b3', crest: '#cca3ff', shield: '#4f238a', dot: '#8446d6' },
+    { name: 'Troy',    tunic: '#e37722', armor: '#be5e14', crest: '#ffc078', shield: '#8f440c', dot: '#e37722' },
+    { name: 'Rhodes',  tunic: '#149ba8', armor: '#0d7b86', crest: '#6ee8f2', shield: '#0a5e66', dot: '#149ba8' },
+    { name: 'Thebes',  tunic: '#c93878', armor: '#a1285d', crest: '#ff8ec0', shield: '#781b44', dot: '#c93878' },
+    { name: 'Argos',   tunic: '#789e22', armor: '#5c7c16', crest: '#c8ec6b', shield: '#435c0e', dot: '#789e22' },
+    { name: 'Crete',   tunic: '#b86228', armor: '#91491a', crest: '#f5b378', shield: '#6e3410', dot: '#b86228' },
+    { name: 'Olympia', tunic: '#4e63c9', armor: '#394ba6', crest: '#9eb0ff', shield: '#28367d', dot: '#4e63c9' },
   ];
 
-  const COIN_MULTS = [1.0, 1.25, 1.5, 1.8, 2.2];
+  const BOSS_SPEC = {
+    name: 'MINOTAUR REX',
+    tunic: '#8f1919',
+    armor: '#5c1414',
+    crest: '#ff4232',
+    shield: '#c98e2b',
+    dot: '#b91c1c',
+  };
 
+  // 3 Persistent Cloud Upgrades: START SQUAD, MOVE SPEED, MAGNET RADIUS
   const UPGRADE_DEFS = [
     {
       key: 'startSquadLv',
       name: 'START SQUAD',
-      icon: '🛡️',
       maxLv: 5,
-      costs: [400, 900, 1800, 3400],
-      desc: lv => `Start with ${6 + (lv - 1) * 3} units`,
+      costs: [300, 750, 1500, 3000],
+      desc: lv => `Start with ${getStartSquadForLv(lv)} units`,
+      svg: '<svg class="upg-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3L4.5 6.2v5.4c0 4.6 3.1 7.8 7.5 9.4 4.4-1.6 7.5-4.8 7.5-9.4V6.2L12 3z" fill="currentColor"/></svg>',
+    },
+    {
+      key: 'moveSpeedLv',
+      name: 'MOVE SPEED',
+      maxLv: 5,
+      costs: [300, 750, 1500, 3000],
+      desc: lv => `+${(lv - 1) * 7}% March`,
+      svg: '<svg class="upg-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13.5 3L5.5 13.5h5.8L10 21l8.5-10.8h-5.8L13.5 3z" fill="currentColor"/></svg>',
     },
     {
       key: 'magnetLv',
-      name: 'MAGNET RANGE',
-      icon: '🧲',
+      name: 'MAGNET RADIUS',
       maxLv: 5,
-      costs: [400, 900, 1800, 3400],
-      desc: lv => `Pull ${145 + (lv - 1) * 40}px`,
-    },
-    {
-      key: 'coinValueLv',
-      name: 'COIN VALUE',
-      icon: '🪙',
-      maxLv: 5,
-      costs: [400, 900, 1800, 3400],
-      desc: lv => `Gold +${Math.round((COIN_MULTS[lv - 1] - 1) * 100)}%`,
+      costs: [300, 750, 1500, 3000],
+      desc: lv => `${getMagnetRadiusForLv(lv).toFixed(1)}m Pull`,
+      svg: '<svg class="upg-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 5v7a6 6 0 0 0 12 0V5h-3.6v7a2.4 2.4 0 0 1-4.8 0V5H6z" fill="currentColor"/></svg>',
     },
   ];
 
-  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
-  // ===== PERSISTENT CLOUD STATE =====
+  const MICRO_GOAL_TEMPLATES = [
+    {
+      kind: 'units',
+      build(loop, curUnits) {
+        const target = loop === 0 ? 20 : Math.max(20 + loop * 18, Math.ceil((curUnits + 12) / 5) * 5);
+        const reward = 180 + loop * 110;
+        return { kind: 'units', target, reward, label: `Reach ${target} Units → +$${reward}` };
+      },
+    },
+    {
+      kind: 'wipe',
+      build(loop) {
+        const target = 1 + (loop >= 2 ? 1 : 0);
+        const reward = 220 + loop * 120;
+        return { kind: 'wipe', target, reward, label: target === 1 ? `Absorb 1 Squad → +$${reward}` : `Absorb ${target} Squads → +$${reward}` };
+      },
+    },
+    {
+      kind: 'chest',
+      build(loop) {
+        const target = 1;
+        const reward = 260 + loop * 130;
+        return { kind: 'chest', target, reward, label: `Crack 1 Boss Chest → +$${reward}` };
+      },
+    },
+    {
+      kind: 'evolve',
+      build(loop, curUnits, curTier) {
+        const targetTier = Math.min(TIERS.length - 1, Math.max(3, curTier + 1));
+        const tierName = TIERS[targetTier].short;
+        const reward = 360 + loop * 150;
+        return { kind: 'evolve', target: targetTier, reward, label: `Evolve to ${tierName} → +$${reward}` };
+      },
+    },
+    {
+      kind: 'combo',
+      build(loop) {
+        const target = Math.min(8, 3 + loop);
+        const reward = 300 + loop * 140;
+        return { kind: 'combo', target, reward, label: `Hit ×${target} Rampage → +$${reward}` };
+      },
+    },
+  ];
+
+  // ===== CLOUD PERSISTENT STATE =====
   const cloudState = {
     bankGold: 0,
     bestScore: 0,
     bestArmy: 0,
-    totalCrushes: 0,
+    totalWipes: 0,
     startSquadLv: 1,
+    moveSpeedLv: 1,
     magnetLv: 1,
-    coinValueLv: 1,
     soundOn: true,
   };
 
   let booted = false;
   let currentMode = 'play';
   let ui = null;
-  let ctx = null;
-  let mmCtx = null;
-  let dpr = 1;
+  let fxCtx = null;
+  let viewW = 720;
+  let viewH = 1280;
+  let fxDpr = 1;
+  let lastTs = 0;
+  let nextSquadId = 2;
 
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+  function moveAngleTowards(cur, target, maxStep) {
+    const diff = wrapAngle(target - cur);
+    if (Math.abs(diff) <= maxStep) return target;
+    return wrapAngle(cur + Math.sign(diff) * maxStep);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function getStartSquadForLv(lv) {
+    return [6, 9, 12, 15, 19][clamp((lv || 1) - 1, 0, 4)];
+  }
+  function getSpeedMultForLv(lv) {
+    return 1.0 + (clamp(lv || 1, 1, 5) - 1) * 0.07;
+  }
+  function getMagnetRadiusForLv(lv) {
+    return 5.5 + (clamp(lv || 1, 1, 5) - 1) * 1.6;
+  }
+  function getTierIndexForUnits(count) {
+    let idx = 0;
+    for (let i = 0; i < TIERS.length; i++) {
+      if (count >= TIERS[i].minUnits) idx = i;
+    }
+    return idx;
+  }
   function getCfg() {
     const cfg = window.gameConfig || (window.gameConfig = Object.assign({}, DEFAULT_CONFIG));
     if (typeof cfg.rivalSquads !== 'number') cfg.rivalSquads = DEFAULT_CONFIG.rivalSquads;
@@ -103,15 +237,32 @@
     if (typeof cfg.berserkCooldown !== 'number') cfg.berserkCooldown = DEFAULT_CONFIG.berserkCooldown;
     return cfg;
   }
+  function getBaseMagnetCd() {
+    return clamp(Number(getCfg().berserkCooldown) || DEFAULT_CONFIG.berserkCooldown, 4.5, 12.0);
+  }
+  function getPlayerMagnetRadius() {
+    const base = getMagnetRadiusForLv(cloudState.magnetLv);
+    const armyBonus = Math.min(3.0, Math.sqrt(Math.max(1, state.player ? state.player.units.length : 6)) * 0.35);
+    const mult = state.magnetTimer > 0 ? 2.25 : 1.0;
+    return (base + armyBonus) * mult;
+  }
 
-  // ===== ASTROCADE CDN ASSETS (SPRITES & AUDIO VIA BARE lib.getAsset) =====
-  const SPRITE_IDS = ['hero_knight', 'enemy_red'];
+  // ===== AUDIO (ASTROCADE CDN VIA lib.getAsset + PROCEDURAL WEBAUDIO SYNTH) & BARE HAPTICS =====
+  // Verified from asset_map.json: bgm_swarm, sfx_evolve, sfx_jackpot
   const AUDIO_IDS = ['bgm_swarm', 'sfx_evolve', 'sfx_jackpot'];
-
-  const sprites = Object.create(null);
   const cdnAudio = Object.create(null);
-  let assetsInitialized = false;
+  let audioInitialized = false;
   let audioUnlocked = false;
+  let lastCoinHapticTime = 0;
+
+  function hapticLight() { try { lib.haptics.play('light'); } catch (_) {} }
+  function hapticMedium() { try { lib.haptics.play('medium'); } catch (_) {} }
+  function hapticHeavy() { try { lib.haptics.play('heavy'); } catch (_) {} }
+  function hapticCoinTick(now) {
+    if (now - lastCoinHapticTime < 0.085) return;
+    lastCoinHapticTime = now;
+    try { lib.haptics.play('light'); } catch (_) {}
+  }
 
   function getAstrocadeAssetUrl(id) {
     try {
@@ -121,20 +272,13 @@
     }
   }
 
-  function getLoadedSprite(id) {
-    const entry = sprites[id];
-    if (!entry || !entry.loaded) return null;
-    const img = entry.img;
-    return img && img.complete && img.naturalWidth > 0 ? img : null;
-  }
-
   function syncBgmPlayback() {
     const bgm = cdnAudio.bgm_swarm;
     if (!bgm || bgm.errored) return;
     const shouldPlay = audioUnlocked && cloudState.soundOn && !document.hidden;
     if (shouldPlay) {
       bgm.el.loop = true;
-      bgm.el.volume = 0.30;
+      bgm.el.volume = 0.28;
       if (bgm.el.paused) {
         const p = bgm.el.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -151,7 +295,7 @@
     const loaded = entry.ready || entry.pool.some(el => el.readyState >= 2);
     if (!loaded) return false;
     const nowMs = performance.now();
-    if (nowMs - entry.lastPlayMs < 85) return true;
+    if (nowMs - entry.lastPlayMs < 95) return true;
     entry.lastPlayMs = nowMs;
     const el = entry.pool[entry.cursor % entry.pool.length];
     entry.cursor++;
@@ -167,27 +311,9 @@
     }
   }
 
-  function preloadAstrocadeAssets() {
-    if (assetsInitialized) return;
-    assetsInitialized = true;
-
-    for (let i = 0; i < SPRITE_IDS.length; i++) {
-      const id = SPRITE_IDS[i];
-      const url = getAstrocadeAssetUrl(id);
-      if (!url) continue;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      const entry = { img, loaded: false };
-      img.onload = () => {
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) entry.loaded = true;
-      };
-      img.onerror = () => {
-        entry.loaded = false;
-      };
-      img.src = url;
-      sprites[id] = entry;
-    }
-
+  function preloadAudioAssets() {
+    if (audioInitialized) return;
+    audioInitialized = true;
     for (let i = 0; i < AUDIO_IDS.length; i++) {
       const id = AUDIO_IDS[i];
       const url = getAstrocadeAssetUrl(id);
@@ -197,8 +323,8 @@
         el.preload = 'auto';
         el.crossOrigin = 'anonymous';
         el.loop = true;
-        el.volume = 0.30;
-        const entry = { el, url, ready: false, errored: false };
+        el.volume = 0.28;
+        const entry = { el, ready: false, errored: false };
         const onReady = () => {
           entry.ready = true;
           syncBgmPlayback();
@@ -206,16 +332,13 @@
         el.addEventListener('canplay', onReady);
         el.addEventListener('canplaythrough', onReady);
         el.addEventListener('loadeddata', onReady);
-        el.addEventListener('error', () => {
-          entry.errored = true;
-          entry.ready = false;
-        });
+        el.addEventListener('error', () => { entry.errored = true; entry.ready = false; });
         el.src = url;
         try { el.load(); } catch (_) {}
         cdnAudio[id] = entry;
       } else {
         const pool = [];
-        const entry = { pool, cursor: 0, url, ready: false, errored: false, lastPlayMs: 0 };
+        const entry = { pool, cursor: 0, ready: false, errored: false, lastPlayMs: 0 };
         for (let k = 0; k < 2; k++) {
           const el = document.createElement('audio');
           el.preload = 'auto';
@@ -233,27 +356,12 @@
     }
   }
 
-  // ===== BARE ASTROCADE HAPTICS =====
-  let lastCoinHapticTime = 0;
-  function hapticTap() { try { lib.haptics.play('tap'); } catch (_) {} }
-  function hapticThud() { try { lib.haptics.play('thud'); } catch (_) {} }
-  function hapticSuccess() { try { lib.haptics.play('success'); } catch (_) {} }
-  function hapticWarning() { try { lib.haptics.play('warning'); } catch (_) {} }
-  function hapticError() { try { lib.haptics.play('error'); } catch (_) {} }
-
-  function hapticCoinTap(now) {
-    if (now - lastCoinHapticTime < 0.08) return;
-    lastCoinHapticTime = now;
-    hapticTap();
-  }
-
-  // ===== HYBRID CDN + PROCEDURAL WEBAUDIO SFX =====
   const SFX = (() => {
     let ac = null;
-    let coinStep = 0;
-    let lastCoinTime = 0;
-    let lastCoinPlay = 0;
-    let lastClashPlay = 0;
+    let recruitStep = 0;
+    let lastRecruitAt = 0;
+    let lastClashAt = 0;
+    let lastCoinAt = 0;
 
     function ensure() {
       if (!cloudState.soundOn || document.hidden) return null;
@@ -262,9 +370,7 @@
         if (!AC) return null;
         ac = new AC();
       }
-      if (ac.state === 'suspended') {
-        ac.resume().catch(() => {});
-      }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
       return ac;
     }
 
@@ -275,10 +381,10 @@
       const osc = c.createOscillator();
       const g = c.createGain();
       osc.type = type || 'sine';
-      osc.frequency.setValueAtTime(Math.max(24, freq), t0);
-      if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), t0 + dur);
+      osc.frequency.setValueAtTime(Math.max(28, freq), t0);
+      if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(28, freqEnd), t0 + dur);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol || 0.12, t0 + 0.01);
+      g.gain.linearRampToValueAtTime(vol || 0.11, t0 + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(g);
       g.connect(c.destination);
@@ -297,9 +403,9 @@
       src.buffer = buf;
       const flt = c.createBiquadFilter();
       flt.type = 'bandpass';
-      flt.frequency.value = cutoff || 1400;
+      flt.frequency.value = cutoff || 1500;
       const g = c.createGain();
-      g.gain.value = vol || 0.13;
+      g.gain.value = vol || 0.11;
       src.connect(flt);
       flt.connect(g);
       g.connect(c.destination);
@@ -321,10 +427,10 @@
           ac.resume().catch(() => {});
         }
       },
-      setSoundEnabled(enabled) {
+      setSoundEnabled(on) {
         audioUnlocked = true;
         syncBgmPlayback();
-        if (!enabled) {
+        if (!on) {
           for (let i = 0; i < AUDIO_IDS.length; i++) {
             const entry = cdnAudio[AUDIO_IDS[i]];
             if (entry && entry.pool) {
@@ -338,1985 +444,3426 @@
           ac.resume().catch(() => {});
         }
       },
-      coin(now) {
-        if (now - lastCoinPlay < 0.042) return;
-        lastCoinPlay = now;
-        if (now - lastCoinTime > 0.72) coinStep = 0;
-        lastCoinTime = now;
-        const freq = PENTATONIC[coinStep % PENTATONIC.length];
-        coinStep = Math.min(PENTATONIC.length - 1, coinStep + 1);
-        tone(freq, 0.11, 'triangle', 0.12, freq * 1.18, 0);
-        tone(freq * 2, 0.07, 'sine', 0.05, freq * 2.12, 0.015);
+      recruit(now) {
+        if (now - lastRecruitAt < 0.045) return;
+        if (now - lastRecruitAt > 0.75) recruitStep = 0;
+        lastRecruitAt = now;
+        const f = PENTATONIC[recruitStep % PENTATONIC.length];
+        recruitStep = Math.min(PENTATONIC.length - 1, recruitStep + 1);
+        tone(f, 0.10, 'triangle', 0.10, f * 1.15, 0);
+        tone(f * 1.5, 0.06, 'sine', 0.04, f * 1.62, 0.015);
       },
-      recruit() {
-        tone(440, 0.09, 'triangle', 0.11, 784, 0);
-        tone(659.25, 0.10, 'sine', 0.08, 1046.5, 0.03);
+      coin(now) {
+        if (now - lastCoinAt < 0.04) return;
+        lastCoinAt = now;
+        const f = PENTATONIC[(Math.floor(now * 9) + 3) % PENTATONIC.length];
+        tone(f * 1.25, 0.09, 'sine', 0.08, f * 1.5, 0);
       },
       clash(now) {
-        if (now - lastClashPlay < 0.065) return;
-        lastClashPlay = now;
-        tone(210 + Math.random() * 60, 0.07, 'sawtooth', 0.08, 75, 0);
-        noise(0.055, 0.09, 1700, 0);
+        if (now - lastClashAt < 0.065) return;
+        lastClashAt = now;
+        noise(0.065, 0.10, 1850, 0);
+        tone(175, 0.07, 'sawtooth', 0.07, 92, 0);
       },
-      berserk() {
-        tone(160, 0.24, 'sawtooth', 0.16, 680, 0);
-        tone(330, 0.28, 'triangle', 0.14, 990, 0.05);
-        noise(0.18, 0.14, 900, 0);
-      },
-      clutch() {
-        tone(320, 0.18, 'square', 0.13, 140, 0);
-        tone(520, 0.15, 'triangle', 0.11, 880, 0.06);
-      },
-      jackpot() {
-        if (!playCdnSfx('sfx_jackpot', 0.72)) {
-          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
-          for (let i = 0; i < notes.length; i++) {
-            tone(notes[i], 0.18, 'triangle', 0.14, notes[i] * 1.04, i * 0.045);
-          }
-          tone(110, 0.24, 'sawtooth', 0.16, 48, 0);
-          noise(0.14, 0.14, 1500, 0);
-        }
+      absorb(combo) {
+        playCdnSfx('sfx_jackpot', 0.56);
+        const idx = clamp((combo || 1) - 1, 0, PENTATONIC.length - 1);
+        const base = PENTATONIC[idx];
+        tone(130, 0.16, 'triangle', 0.15, 58, 0);
+        tone(base, 0.14, 'triangle', 0.12, base * 1.12, 0.02);
+        tone(base * 1.25, 0.16, 'sine', 0.10, base * 1.5, 0.07);
+        noise(0.11, 0.12, 1200, 0);
       },
       evolve() {
-        if (!playCdnSfx('sfx_evolve', 0.78)) {
-          const chord = [392.0, 523.25, 659.25, 783.99, 1046.5];
-          for (let i = 0; i < chord.length; i++) {
-            tone(chord[i], 0.34, 'triangle', 0.14, chord[i] * 1.06, i * 0.055);
-          }
-          noise(0.22, 0.12, 2400, 0.02);
-        }
+        playCdnSfx('sfx_evolve', 0.72);
+        tone(523.25, 0.14, 'triangle', 0.12, 659.25, 0);
+        tone(659.25, 0.15, 'triangle', 0.12, 783.99, 0.09);
+        tone(1046.5, 0.30, 'sine', 0.13, 1318.5, 0.18);
       },
-      upgrade() {
-        tone(523.25, 0.12, 'triangle', 0.13, 659.25, 0);
-        tone(783.99, 0.16, 'triangle', 0.13, 1046.5, 0.06);
+      chest() {
+        playCdnSfx('sfx_jackpot', 0.68);
+        tone(587.33, 0.11, 'triangle', 0.12, 880, 0);
+        tone(880, 0.14, 'triangle', 0.12, 1174.66, 0.07);
+        tone(1318.51, 0.24, 'sine', 0.11, 1567.98, 0.14);
       },
-      click() {
-        tone(680, 0.055, 'sine', 0.08, 860, 0);
+      magnet() {
+        tone(220, 0.24, 'sawtooth', 0.10, 620, 0);
+        tone(440, 0.26, 'sine', 0.11, 880, 0.04);
+        noise(0.18, 0.09, 2200, 0);
       },
-      death() {
-        tone(280, 0.32, 'sawtooth', 0.16, 70, 0);
-        tone(190, 0.38, 'triangle', 0.14, 48, 0.1);
-        noise(0.26, 0.15, 700, 0);
+      bossHorn() {
+        tone(146.83, 0.36, 'sawtooth', 0.12, 138.59, 0);
+        tone(220.0, 0.38, 'triangle', 0.10, 207.65, 0.08);
+      },
+      goalDone() {
+        tone(659.25, 0.11, 'triangle', 0.11, 783.99, 0);
+        tone(1046.5, 0.20, 'sine', 0.12, 1318.5, 0.08);
+      },
+      buy() {
+        tone(587.33, 0.09, 'triangle', 0.11, 783.99, 0);
+        tone(880, 0.15, 'sine', 0.11, 1174.66, 0.06);
+      },
+      defeat() {
+        tone(246.94, 0.24, 'sawtooth', 0.11, 146.83, 0);
+        tone(196.0, 0.32, 'triangle', 0.11, 98.0, 0.14);
       },
     };
   })();
 
-  // ===== UTILITY MATH =====
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
+  // ===== PROCEDURAL PBR TEXTURES & SKY SHADER =====
+  const texCache = {};
+
+  function makeCanvasTex(w, h, drawFn, repeat, isLinear, maxAniso) {
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext('2d');
+    drawFn(g, w, h);
+    const tex = new THREE.CanvasTexture(cv);
+    if (!isLinear) tex.colorSpace = THREE.SRGBColorSpace;
+    if (repeat && repeat > 1) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+    } else {
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+    }
+    tex.anisotropy = Math.min(maxAniso || 4, 8);
+    tex.needsUpdate = true;
+    return tex;
   }
 
-  function lerp(a, b, t) {
-    return a + (b - a) * t;
+  function createContactAOTexture() {
+    return makeCanvasTex(128, 128, (g, W, H) => {
+      const grad = g.createRadialGradient(W * 0.5, H * 0.5, 4, W * 0.5, H * 0.5, W * 0.48);
+      grad.addColorStop(0, 'rgba(46, 30, 14, 0.72)');
+      grad.addColorStop(0.56, 'rgba(58, 38, 18, 0.36)');
+      grad.addColorStop(1, 'rgba(58, 38, 18, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, W, H);
+    }, 1, false);
   }
 
-  function randRange(lo, hi) {
-    return lo + Math.random() * (hi - lo);
+  function createMagnetVortexTexture() {
+    return makeCanvasTex(256, 256, (g, W, H) => {
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      g.clearRect(0, 0, W, H);
+
+      // Subtle warm golden perimeter band (never washes out center legion!)
+      const rg = g.createRadialGradient(cx, cy, W * 0.30, cx, cy, W * 0.49);
+      rg.addColorStop(0, 'rgba(245, 185, 55, 0)');
+      rg.addColorStop(0.68, 'rgba(245, 185, 55, 0.14)');
+      rg.addColorStop(0.88, 'rgba(245, 195, 72, 0.46)');
+      rg.addColorStop(0.95, 'rgba(255, 226, 122, 0.76)');
+      rg.addColorStop(1, 'rgba(245, 185, 55, 0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(cx, cy, W * 0.49, 0, Math.PI * 2);
+      g.fill();
+
+      // 8 Swirling Olympic Gold & Aegean Energy Suction Arcs
+      g.lineCap = 'round';
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * Math.PI * 2;
+        g.strokeStyle = k % 2 === 0 ? 'rgba(255, 214, 92, 0.88)' : 'rgba(72, 188, 255, 0.68)';
+        g.lineWidth = k % 2 === 0 ? 4.5 : 3.0;
+        g.beginPath();
+        for (let s = 0; s <= 18; s++) {
+          const t = s / 18;
+          const r = W * (0.28 + t * 0.195);
+          const ang = a0 + t * 1.25;
+          const px = cx + Math.cos(ang) * r;
+          const py = cy + Math.sin(ang) * r;
+          if (s === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.stroke();
+      }
+    }, 1, false);
   }
 
-  function getEraIndex(armyCount) {
-    let idx = 0;
-    for (let i = ERAS.length - 1; i >= 0; i--) {
-      if (armyCount >= ERAS[i].minUnits) {
-        idx = i;
-        break;
+  // Procedural PBR Olympic Ivory-Marble & Warm-Terracotta Colosseum Floor (Albedo + Roughness + Bump)
+  function createColosseumFloorPBR(maxAniso) {
+    const RING_RADII = [0.165, 0.365, 0.625, 0.855, 0.965];
+    const SPOKES = 24;
+
+    const map = makeCanvasTex(1024, 1024, (g, W, H) => {
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const R = W * 0.5;
+
+      // Base warm sun-baked travertine stone (balanced luminance so bright lighting never washes it out!)
+      g.fillStyle = '#ddd0b8';
+      g.fillRect(0, 0, W, H);
+
+      // Rich radial alternating ivory-travertine & Mediterranean terracotta mosaic bands
+      const bands = [
+        { r0: 0.855, r1: 0.985, colA: '#c46c44', colB: '#d17f57', count: 48 },
+        { r0: 0.625, r1: 0.855, colA: '#e4d8c3', colB: '#d6c6ab', count: 24 },
+        { r0: 0.365, r1: 0.625, colA: '#d49d76', colB: '#e4d5bc', count: 24 },
+        { r0: 0.165, r1: 0.365, colA: '#eae0cc', colB: '#ddcfb4', count: 16 },
+      ];
+
+      for (let b = 0; b < bands.length; b++) {
+        const bd = bands[b];
+        for (let i = 0; i < bd.count; i++) {
+          const a0 = (i / bd.count) * Math.PI * 2;
+          const a1 = ((i + 1) / bd.count) * Math.PI * 2;
+          g.fillStyle = (i % 2 === 0) ? bd.colA : bd.colB;
+          g.beginPath();
+          g.arc(cx, cy, R * bd.r1, a0, a1);
+          g.arc(cx, cy, R * bd.r0, a1, a0, true);
+          g.closePath();
+          g.fill();
+        }
+      }
+
+      // Warm cream-marble central Olympic medallion + sunburst rays
+      const medGrad = g.createRadialGradient(cx, cy, 4, cx, cy, R * 0.165);
+      medGrad.addColorStop(0, '#f3ebd8');
+      medGrad.addColorStop(0.7, '#e5d7bd');
+      medGrad.addColorStop(1, '#d3c0a0');
+      g.fillStyle = medGrad;
+      g.beginPath();
+      g.arc(cx, cy, R * 0.165, 0, Math.PI * 2);
+      g.fill();
+
+      // Central 12-point inlaid polished bronze sunburst star
+      g.fillStyle = '#bd8328';
+      g.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const rad = i % 2 === 0 ? R * 0.138 : R * 0.058;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = '#efe5d0';
+      g.beginPath();
+      g.arc(cx, cy, R * 0.046, 0, Math.PI * 2);
+      g.fill();
+
+      // Subtle marble veins & warm travertine stone grain
+      g.strokeStyle = 'rgba(126, 98, 68, 0.18)';
+      g.lineWidth = 1.8;
+      for (let v = 0; v < 64; v++) {
+        const vx = ((v * 239) % 1000) / 1000 * W;
+        const vy = ((v * 419) % 1000) / 1000 * H;
+        g.beginPath();
+        g.moveTo(vx, vy);
+        g.quadraticCurveTo(vx + ((v % 3) - 1) * 55, vy + 36, vx + ((v % 5) - 2) * 75, vy + 82);
+        g.stroke();
+      }
+      for (let i = 0; i < 7500; i++) {
+        const px = (i * 5381) % W;
+        const py = (i * 8291) % H;
+        g.fillStyle = (i & 1) ? 'rgba(255, 248, 232, 0.15)' : 'rgba(116, 88, 58, 0.13)';
+        g.fillRect(px, py, 2, 2);
+      }
+
+      // Crisp carved radial stone slab joints
+      g.strokeStyle = 'rgba(92, 70, 48, 0.48)';
+      g.lineWidth = 2.6;
+      for (let s = 0; s < SPOKES; s++) {
+        const a = (s / SPOKES) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * R * 0.165, cy + Math.sin(a) * R * 0.165);
+        g.lineTo(cx + Math.cos(a) * R * 0.985, cy + Math.sin(a) * R * 0.985);
+        g.stroke();
+      }
+
+      // Concentric inlaid polished bronze rings
+      for (let r = 0; r < RING_RADII.length; r++) {
+        const rr = R * RING_RADII[r];
+        g.strokeStyle = '#7e5214';
+        g.lineWidth = r === 4 ? 14 : 10;
+        g.beginPath();
+        g.arc(cx, cy, rr, 0, Math.PI * 2);
+        g.stroke();
+
+        g.strokeStyle = '#d49d3e';
+        g.lineWidth = r === 4 ? 7 : 5;
+        g.beginPath();
+        g.arc(cx, cy, rr, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }, 1, false, maxAniso);
+
+    // Roughness map: Matte travertine stone (~205) vs glossy polished ivory marble (~66) vs mirror-polished bronze inlays (~34)!
+    const roughnessMap = makeCanvasTex(1024, 1024, (g, W, H) => {
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const R = W * 0.5;
+
+      // Matte travertine base
+      g.fillStyle = 'rgb(206, 206, 206)';
+      g.fillRect(0, 0, W, H);
+
+      // Glossy marble bands
+      const glossyBands = [
+        { r0: 0.625, r1: 0.865, vA: 72, vB: 182, count: 24 },
+        { r0: 0.365, r1: 0.625, vA: 196, vB: 68, count: 24 },
+        { r0: 0.155, r1: 0.365, vA: 64, vB: 122, count: 16 },
+      ];
+      for (let b = 0; b < glossyBands.length; b++) {
+        const bd = glossyBands[b];
+        for (let i = 0; i < bd.count; i++) {
+          const a0 = (i / bd.count) * Math.PI * 2;
+          const a1 = ((i + 1) / bd.count) * Math.PI * 2;
+          const v = (i % 2 === 0) ? bd.vA : bd.vB;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+          g.beginPath();
+          g.arc(cx, cy, R * bd.r1, a0, a1);
+          g.arc(cx, cy, R * bd.r0, a1, a0, true);
+          g.closePath();
+          g.fill();
+        }
+      }
+
+      // Polished central medallion
+      g.fillStyle = 'rgb(54, 54, 54)';
+      g.beginPath();
+      g.arc(cx, cy, R * 0.155, 0, Math.PI * 2);
+      g.fill();
+
+      // Matte recessed stone seams
+      g.strokeStyle = 'rgb(235, 235, 235)';
+      g.lineWidth = 4;
+      for (let s = 0; s < SPOKES; s++) {
+        const a = (s / SPOKES) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * R * 0.155, cy + Math.sin(a) * R * 0.155);
+        g.lineTo(cx + Math.cos(a) * R * 0.985, cy + Math.sin(a) * R * 0.985);
+        g.stroke();
+      }
+
+      // Mirror-polished bronze concentric rings
+      for (let r = 0; r < RING_RADII.length; r++) {
+        g.strokeStyle = 'rgb(34, 34, 34)';
+        g.lineWidth = 10;
+        g.beginPath();
+        g.arc(cx, cy, R * RING_RADII[r], 0, Math.PI * 2);
+        g.stroke();
+      }
+    }, 1, true, maxAniso);
+
+    // Bump map: Carved radial stone joints, subtle pitting, raised bronze rings
+    const bumpMap = makeCanvasTex(1024, 1024, (g, W, H) => {
+      const cx = W * 0.5;
+      const cy = H * 0.5;
+      const R = W * 0.5;
+
+      g.fillStyle = 'rgb(184, 184, 184)';
+      g.fillRect(0, 0, W, H);
+
+      for (let i = 0; i < 6000; i++) {
+        const px = (i * 4999) % W;
+        const py = (i * 7823) % H;
+        g.fillStyle = (i & 1) ? 'rgba(218,218,218,0.22)' : 'rgba(148,148,148,0.22)';
+        g.fillRect(px, py, 2, 2);
+      }
+
+      g.strokeStyle = 'rgb(48, 48, 48)';
+      g.lineWidth = 3.5;
+      for (let s = 0; s < SPOKES; s++) {
+        const a = (s / SPOKES) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * R * 0.155, cy + Math.sin(a) * R * 0.155);
+        g.lineTo(cx + Math.cos(a) * R * 0.985, cy + Math.sin(a) * R * 0.985);
+        g.stroke();
+      }
+
+      for (let r = 0; r < RING_RADII.length; r++) {
+        g.strokeStyle = 'rgb(238, 238, 238)';
+        g.lineWidth = 9;
+        g.beginPath();
+        g.arc(cx, cy, R * RING_RADII[r], 0, Math.PI * 2);
+        g.stroke();
+      }
+    }, 1, true, maxAniso);
+
+    return { map, roughnessMap, bumpMap };
+  }
+
+  // Classical Fluted Marble Column PBR Maps
+  function createFlutedMarblePBR(maxAniso) {
+    const FLUTES = 14;
+    const map = makeCanvasTex(256, 256, (g, W, H) => {
+      const sw = W / FLUTES;
+      for (let i = 0; i < FLUTES; i++) {
+        const x = i * sw;
+        const grad = g.createLinearGradient(x, 0, x + sw, 0);
+        grad.addColorStop(0, '#fcf8ef');
+        grad.addColorStop(0.22, '#dfd3be');
+        grad.addColorStop(0.5, '#ede4d2');
+        grad.addColorStop(0.84, '#f8f2e4');
+        grad.addColorStop(1, '#fffdf7');
+        g.fillStyle = grad;
+        g.fillRect(x, 0, sw + 1, H);
+      }
+      // Subtle horizontal drum joints
+      g.fillStyle = 'rgba(130, 108, 82, 0.22)';
+      g.fillRect(0, H * 0.33, W, 2);
+      g.fillRect(0, H * 0.67, W, 2);
+    }, 1, false, maxAniso);
+
+    const bumpMap = makeCanvasTex(256, 256, (g, W, H) => {
+      const sw = W / FLUTES;
+      for (let i = 0; i < FLUTES; i++) {
+        const x = i * sw;
+        const grad = g.createLinearGradient(x, 0, x + sw, 0);
+        grad.addColorStop(0, 'rgb(245,245,245)');
+        grad.addColorStop(0.5, 'rgb(70,70,70)');
+        grad.addColorStop(1, 'rgb(245,245,245)');
+        g.fillStyle = grad;
+        g.fillRect(x, 0, sw + 1, H);
+      }
+    }, 1, true, maxAniso);
+
+    return { map, bumpMap };
+  }
+
+  // Bright Mediterranean Cerulean Sky Dome Shader (#fff0d1 warm sunlit limestone horizon -> #3889e6 crisp Aegean zenith)
+  function createMediterraneanSkyMaterial(isEnvMap) {
+    const sunDir = new THREE.Vector3(0.42, 0.68, -0.60).normalize();
+    return new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uSunDir: { value: sunDir },
+        uIsEnv: { value: isEnvMap ? 1.0 : 0.0 },
+      },
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vDir = normalize(position);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uSunDir;',
+        'uniform float uIsEnv;',
+        'varying vec3 vDir;',
+        'void main() {',
+        '  vec3 d = normalize(vDir);',
+        '  float h = clamp(d.y, -1.0, 1.0);',
+        '  vec3 groundTint = vec3(0.84, 0.81, 0.74);',
+        '  vec3 horizon    = vec3(1.000, 0.941, 0.820);', // #fff0d1 warm sunlit limestone horizon
+        '  vec3 midSky     = vec3(0.490, 0.745, 0.945);',
+        '  vec3 zenith     = vec3(0.220, 0.537, 0.902);', // #3889e6 crisp Aegean blue zenith
+        '  vec3 sky = mix(horizon, midSky, smoothstep(0.0, 0.30, max(h, 0.0)));',
+        '  sky = mix(sky, zenith, smoothstep(0.24, 0.82, max(h, 0.0)));',
+        '  vec3 col = mix(groundTint, sky, smoothstep(-0.12, 0.05, h));',
+        '  // Sunlit Aegean cumulus wisps',
+        '  if (h > 0.04 && h < 0.52) {',
+        '    float w = sin(d.x * 7.5 + d.z * 4.5) * cos(d.z * 6.0 - d.x * 5.0);',
+        '    float cloud = smoothstep(0.32, 0.86, w) * smoothstep(0.04, 0.16, h) * (1.0 - smoothstep(0.30, 0.52, h));',
+        '    col = mix(col, vec3(1.0, 0.98, 0.94), cloud * 0.30);',
+        '  }',
+        '  // High glowing Mediterranean sun disc & radiant golden halo',
+        '  float sunDot = max(dot(d, uSunDir), 0.0);',
+        '  col += vec3(1.0, 0.92, 0.74) * pow(sunDot, 6.0) * (0.28 + uIsEnv * 0.25);',
+        '  col += vec3(1.0, 0.96, 0.84) * pow(sunDot, 36.0) * (0.48 + uIsEnv * 0.32);',
+        '  float disc = smoothstep(0.994, 0.9982, sunDot);',
+        '  col += vec3(2.0, 1.82, 1.38) * disc * (1.0 + uIsEnv * 0.5);',
+        '  // Extra Aegean sky reflection lobe in PMREM IBL for gleaming armor & bronze inlays',
+        '  if (uIsEnv > 0.5) {',
+        '    vec3 coolRim = normalize(vec3(-0.55, 0.45, 0.70));',
+        '    col += vec3(0.40, 0.76, 1.0) * pow(max(dot(d, coolRim), 0.0), 3.0) * 0.45;',
+        '  }',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}',
+      ].join('\n'),
+    });
+  }
+
+  // ===== SHARED GEOMETRIES & MATERIALS =====
+  let GEO = null;
+  let MAT = null;
+
+  function initSharedAssets(maxAniso) {
+    if (GEO) return;
+    texCache.contactAO = createContactAOTexture();
+    texCache.magnetVortex = createMagnetVortexTexture();
+    texCache.fluted = createFlutedMarblePBR(maxAniso);
+
+    GEO = {
+      box: new THREE.BoxGeometry(1, 1, 1),
+      aoPlane: new THREE.PlaneGeometry(1, 1),
+      vortexPlane: new THREE.PlaneGeometry(2, 2),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
+      cyl16: new THREE.CylinderGeometry(1, 1, 1, 16),
+      unitBody: new THREE.CylinderGeometry(0.27, 0.37, 0.74, 8),
+      unitHead: new THREE.SphereGeometry(0.27, 10, 8),
+      unitShield: new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10),
+      cone: new THREE.ConeGeometry(1, 1, 10),
+      cone6: new THREE.ConeGeometry(1, 1, 6),
+      sphere: new THREE.SphereGeometry(1, 12, 10),
+      octa: new THREE.OctahedronGeometry(1, 0),
+      dodeca: new THREE.DodecahedronGeometry(1, 0),
+      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 12),
+      torusThin: new THREE.TorusGeometry(1, 0.042, 8, 36),
+      torusThick: new THREE.TorusGeometry(1, 0.095, 10, 32),
+      ringFlat: new THREE.RingGeometry(0.84, 1.0, 36),
+      columnShaft: new THREE.CylinderGeometry(1.18, 1.38, 17.5, 16),
+    };
+
+    // Align ALL flat XZ shapes into XZ so they spin strictly on rotation.y (NEVER rotation.z!)
+    GEO.aoPlane.rotateX(-Math.PI * 0.5);
+    GEO.vortexPlane.rotateX(-Math.PI * 0.5);
+    GEO.torusThin.rotateX(-Math.PI * 0.5);
+    GEO.torusThick.rotateX(-Math.PI * 0.5);
+    GEO.ringFlat.rotateX(-Math.PI * 0.5);
+    GEO.unitShield.rotateZ(Math.PI * 0.5);
+    GEO.coin.rotateX(Math.PI * 0.5);
+
+    const std = (color, roughness, metalness, extra) => new THREE.MeshStandardMaterial(Object.assign({
+      color,
+      roughness: roughness ?? 0.5,
+      metalness: metalness ?? 0.12,
+      envMapIntensity: 1.12,
+    }, extra || {}));
+
+    MAT = {
+      contactAO: new THREE.MeshBasicMaterial({
+        map: texCache.contactAO,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      }),
+      instAO: new THREE.MeshBasicMaterial({
+        map: texCache.contactAO,
+        transparent: true,
+        opacity: 0.68,
+        depthWrite: false,
+      }),
+      instBody: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.36,
+        metalness: 0.36,
+        envMapIntensity: 1.25,
+      }),
+      instHead: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.28,
+        metalness: 0.44,
+        envMapIntensity: 1.35,
+      }),
+      instCrest: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.25,
+        metalness: 0.48,
+        envMapIntensity: 1.35,
+      }),
+      instWeapon: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.18,
+        metalness: 0.82,
+        envMapIntensity: 1.48,
+      }),
+      instShield: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.26,
+        metalness: 0.56,
+        envMapIntensity: 1.38,
+      }),
+      instGlow: new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.92,
+        toneMapped: false,
+      }),
+      coinInst: new THREE.MeshStandardMaterial({
+        color: '#ffd654',
+        emissive: '#e89b1e',
+        emissiveIntensity: 0.58,
+        roughness: 0.16,
+        metalness: 0.90,
+        envMapIntensity: 1.55,
+      }),
+      sparkInst: new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        toneMapped: false,
+      }),
+      marbleLight: std('#f6f0e4', 0.48, 0.05, { envMapIntensity: 1.0 }),
+      marbleMid: std('#e8decb', 0.58, 0.05, { envMapIntensity: 0.95 }),
+      marbleShadow: std('#d5c7af', 0.66, 0.05, { envMapIntensity: 0.85 }),
+      marbleFluted: new THREE.MeshStandardMaterial({
+        map: texCache.fluted.map,
+        bumpMap: texCache.fluted.bumpMap,
+        bumpScale: 0.12,
+        roughness: 0.42,
+        metalness: 0.06,
+        envMapIntensity: 1.05,
+      }),
+      terracotta: std('#d47f57', 0.72, 0.04, { envMapIntensity: 0.8 }),
+      bronze: std('#c8903a', 0.24, 0.82, { envMapIntensity: 1.48 }),
+      bronzeDark: std('#785322', 0.38, 0.72, { envMapIntensity: 1.25 }),
+      gold: std('#f7c645', 0.16, 0.90, { emissive: '#c98212', emissiveIntensity: 0.36, envMapIntensity: 1.55 }),
+      goldHDR: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.42, 0.45), toneMapped: false }),
+      flameOuter: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.15, 0.64, 0.10), transparent: true, opacity: 0.90, toneMapped: false }),
+      flameCore: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.35, 1.88, 0.62), transparent: true, opacity: 0.96, toneMapped: false }),
+      pennantBlue: std('#2c7de3', 0.62, 0.05, { side: THREE.DoubleSide }),
+      pennantGold: std('#e5ab36', 0.48, 0.25, { side: THREE.DoubleSide }),
+      aegeanSea: std('#3f96e2', 0.18, 0.14, { envMapIntensity: 1.35 }),
+      cypress: std('#2f6c4f', 0.78, 0.03, { envMapIntensity: 0.75 }),
+      hornIvory: std('#fbf4e2', 0.36, 0.08, { envMapIntensity: 1.1 }),
+      bossCrimsonHDR: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.35, 0.24), toneMapped: false }),
+      vortexGold: new THREE.MeshBasicMaterial({
+        map: texCache.magnetVortex,
+        color: new THREE.Color(1.38, 1.08, 0.36),
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      chestBeam: new THREE.MeshBasicMaterial({
+        color: new THREE.Color(1.75, 1.35, 0.48),
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      playerRing: new THREE.MeshBasicMaterial({
+        color: new THREE.Color(1.4, 1.12, 0.46),
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+      bossRing: new THREE.MeshBasicMaterial({
+        color: new THREE.Color(1.85, 0.36, 0.24),
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    };
+  }
+
+  function addPart(parent, geo, mat, sx, sy, sz, px, py, pz, castShadow, rx, ry, rz) {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(px || 0, py || 0, pz || 0);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    if (castShadow) m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+
+  // ===== 3D COLOSSEUM ARCHITECTURE BUILDER =====
+  function buildColosseumWorld(worldGroup, maxAniso) {
+    const floorPBR = createColosseumFloorPBR(maxAniso);
+
+    // 1. Circular Ivory-Marble & Terracotta Colosseum Arena Floor
+    const floorTop = new THREE.Mesh(
+      new THREE.CircleGeometry(FLOOR_RADIUS, 72),
+      new THREE.MeshStandardMaterial({
+        map: floorPBR.map,
+        roughnessMap: floorPBR.roughnessMap,
+        bumpMap: floorPBR.bumpMap,
+        bumpScale: 0.10,
+        roughness: 1.0,
+        metalness: 0.18,
+        envMapIntensity: 1.32,
+      })
+    );
+    floorTop.rotation.x = -Math.PI * 0.5;
+    floorTop.position.y = 0;
+    floorTop.receiveShadow = true;
+    worldGroup.add(floorTop);
+
+    // Physical polished bronze concentric rings inlaid flush on marble
+    const ringScales = [9.3, 21.9, 37.5, 51.9];
+    for (let i = 0; i < ringScales.length; i++) {
+      const ring = new THREE.Mesh(GEO.torusThin, MAT.bronze);
+      ring.scale.set(ringScales[i], 0.22, ringScales[i]);
+      ring.position.y = 0.02;
+      ring.receiveShadow = true;
+      worldGroup.add(ring);
+    }
+
+    // Monumental stepped marble plinth beneath arena + outer Aegean sea horizon plane
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_RADIUS + 0.8, FLOOR_RADIUS + 3.2, 4.2, 64), MAT.marbleMid);
+    plinth.position.y = -2.14;
+    plinth.receiveShadow = true;
+    worldGroup.add(plinth);
+
+    const seaPlane = new THREE.Mesh(new THREE.PlaneGeometry(680, 680), MAT.aegeanSea);
+    seaPlane.rotation.x = -Math.PI * 0.5;
+    seaPlane.position.y = -4.0;
+    worldGroup.add(seaPlane);
+
+    // Low sculpted travertine inner arena coping wall (radius 58.6)
+    const curbWall = new THREE.Mesh(new THREE.TorusGeometry(58.8, 0.95, 10, 72), MAT.marbleLight);
+    curbWall.rotation.x = -Math.PI * 0.5;
+    curbWall.position.y = 0.65;
+    curbWall.castShadow = true;
+    curbWall.receiveShadow = true;
+    worldGroup.add(curbWall);
+
+    // Solid Stepped Colosseum Spectator Amphitheater Terraces (no gaps!)
+    const tiers = [
+      { rIn: 59.2, rOut: 64.5, h: 1.8, mat: MAT.marbleMid },
+      { rIn: 64.2, rOut: 69.5, h: 3.6, mat: MAT.marbleLight },
+      { rIn: 69.2, rOut: 74.8, h: 5.5, mat: MAT.terracotta },
+      { rIn: 74.5, rOut: 80.0, h: 7.4, mat: MAT.marbleShadow },
+    ];
+    for (let t = 0; t < tiers.length; t++) {
+      const td = tiers[t];
+      // Solid inner vertical riser wall facing the arena
+      const riser = new THREE.Mesh(
+        new THREE.CylinderGeometry(td.rIn, td.rIn, td.h, 56, 1, true),
+        td.mat
+      );
+      riser.material = td.mat.clone();
+      riser.material.side = THREE.DoubleSide;
+      riser.position.y = td.h * 0.5;
+      worldGroup.add(riser);
+
+      // Solid outer backing wall
+      const outer = new THREE.Mesh(
+        new THREE.CylinderGeometry(td.rOut, td.rOut + 0.6, td.h, 56, 1, true),
+        td.mat
+      );
+      outer.position.y = td.h * 0.5;
+      worldGroup.add(outer);
+
+      // Horizontal marble/terracotta terrace step
+      const cap = new THREE.Mesh(new THREE.RingGeometry(td.rIn, td.rOut, 56), td.mat);
+      cap.rotation.x = -Math.PI * 0.5;
+      cap.position.y = td.h;
+      cap.receiveShadow = true;
+      worldGroup.add(cap);
+    }
+
+    // 2. 24 Towering 3D Fluted Classical Marble Columns + Grand Entablature Ring
+    const COL_COUNT = 24;
+    const COL_R = 61.5;
+    for (let i = 0; i < COL_COUNT; i++) {
+      const a = (i / COL_COUNT) * Math.PI * 2;
+      const cx = Math.cos(a) * COL_R;
+      const cz = Math.sin(a) * COL_R;
+      const colGrp = new THREE.Group();
+      colGrp.position.set(cx, 1.8, cz);
+      colGrp.rotation.y = -a;
+
+      // Grounded Contact AO
+      const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
+      ao.scale.set(5.2, 1, 5.2);
+      ao.position.y = 0.04;
+      colGrp.add(ao);
+
+      // Stepped Plinth + Attic Base
+      addPart(colGrp, GEO.box, MAT.marbleLight, 3.4, 1.15, 3.4, 0, 0.58, 0, true);
+      addPart(colGrp, GEO.torusThick, MAT.marbleMid, 1.48, 1.6, 1.48, 0, 1.28, 0, false);
+
+      // Towering Fluted Marble Shaft
+      const shaft = new THREE.Mesh(GEO.columnShaft, MAT.marbleFluted);
+      shaft.position.y = 10.1;
+      shaft.castShadow = true;
+      shaft.receiveShadow = true;
+      colGrp.add(shaft);
+
+      // Layered Doric/Ionic Capital + Bronze Accent Collar
+      addPart(colGrp, GEO.torusThick, MAT.bronze, 1.28, 0.95, 1.28, 0, 18.85, 0, false);
+      addPart(colGrp, GEO.cyl, MAT.marbleLight, 1.56, 0.78, 1.56, 0, 19.4, 0, true);
+      addPart(colGrp, GEO.box, MAT.marbleLight, 3.5, 0.88, 3.5, 0, 20.1, 0, true);
+
+      worldGroup.add(colGrp);
+    }
+
+    // Grand Marble Entablature / Architrave Ring atop columns
+    const architrave = new THREE.Mesh(new THREE.TorusGeometry(COL_R, 1.55, 10, 72), MAT.marbleLight);
+    architrave.rotation.x = -Math.PI * 0.5;
+    architrave.position.y = 22.8;
+    architrave.castShadow = true;
+    worldGroup.add(architrave);
+
+    const bronzeFrieze = new THREE.Mesh(new THREE.TorusGeometry(COL_R - 1.15, 0.36, 8, 72), MAT.bronze);
+    bronzeFrieze.rotation.x = -Math.PI * 0.5;
+    bronzeFrieze.position.y = 22.85;
+    worldGroup.add(bronzeFrieze);
+
+    // 3. 12 Fluttering Cerulean & Olympic-Gold Pennants + 12 Glowing Olympic Fire Braziers
+    gfx.pennants = [];
+    gfx.braziers = [];
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.5) / 12) * Math.PI * 2;
+      const bx = Math.cos(a) * 58.2;
+      const bz = Math.sin(a) * 58.2;
+
+      // Glowing Olympic Fire Brazier (HDR Bloom target!)
+      const brazier = new THREE.Group();
+      brazier.position.set(bx, 0.95, bz);
+      addPart(brazier, GEO.cyl, MAT.marbleMid, 1.45, 2.2, 1.45, 0, 1.1, 0, true);
+      addPart(brazier, GEO.cyl, MAT.bronzeDark, 0.82, 1.6, 0.82, 0, 2.85, 0, true);
+      addPart(brazier, GEO.cyl, MAT.bronze, 1.65, 0.68, 1.65, 0, 3.85, 0, true);
+      addPart(brazier, GEO.torusThick, MAT.gold, 1.55, 0.85, 1.55, 0, 4.22, 0, false);
+
+      const flameOut = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
+      flameOut.scale.set(1.25, 3.4, 1.25);
+      flameOut.position.y = 5.75;
+      brazier.add(flameOut);
+
+      const flameSideA = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
+      flameSideA.scale.set(0.72, 2.35, 0.72);
+      flameSideA.position.set(-0.46, 5.25, 0.15);
+      flameSideA.rotation.z = 0.18;
+      brazier.add(flameSideA);
+
+      const flameSideB = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
+      flameSideB.scale.set(0.68, 2.15, 0.68);
+      flameSideB.position.set(0.44, 5.15, -0.18);
+      flameSideB.rotation.z = -0.18;
+      brazier.add(flameSideB);
+
+      const flameIn = new THREE.Mesh(GEO.cone6, MAT.flameCore);
+      flameIn.scale.set(0.68, 2.35, 0.68);
+      flameIn.position.y = 5.35;
+      brazier.add(flameIn);
+
+      worldGroup.add(brazier);
+      gfx.braziers.push({ flameOut, flameIn, phase: i * 0.9 });
+
+      // Grand Hanging Cerulean & Gold Temple Banner between columns
+      const pa = (i / 12) * Math.PI * 2 + Math.PI / 24;
+      const px = Math.cos(pa) * 59.8;
+      const pz = Math.sin(pa) * 59.8;
+      const poleGrp = new THREE.Group();
+      poleGrp.position.set(px, 1.6, pz);
+      poleGrp.rotation.y = -pa + Math.PI * 0.5;
+      addPart(poleGrp, GEO.cyl, MAT.bronze, 0.16, 15.5, 0.16, 0, 7.75, 0, true);
+      addPart(poleGrp, GEO.sphere, MAT.gold, 0.36, 0.36, 0.36, 0, 15.65, 0, false);
+
+      const flagMat = (i % 2 === 0) ? MAT.pennantBlue : MAT.pennantGold;
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.1, 1, 1), flagMat);
+      flag.position.set(2.25, 13.6, 0);
+      poleGrp.add(flag);
+
+      const trim = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.32), i % 2 === 0 ? MAT.pennantGold : MAT.pennantBlue);
+      trim.position.set(2.25, 12.75, 0.04);
+      poleGrp.add(trim);
+
+      worldGroup.add(poleGrp);
+      gfx.pennants.push({ flag, trim, phase: i * 1.15 });
+    }
+
+    // 4. 8 Sculpted Classical Marble Hero Statues on Stepped Plinths
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const sx = Math.cos(a) * 65.8;
+      const sz = Math.sin(a) * 65.8;
+      const st = new THREE.Group();
+      st.position.set(sx, 4.2, sz);
+      st.rotation.y = -a - Math.PI * 0.5;
+
+      // Pedestal + Contact AO
+      const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
+      ao.scale.set(5.4, 1, 5.4);
+      ao.position.y = 0.04;
+      st.add(ao);
+      addPart(st, GEO.box, MAT.marbleMid, 3.8, 2.8, 3.8, 0, 1.4, 0, true);
+      addPart(st, GEO.box, MAT.marbleLight, 3.0, 0.7, 3.0, 0, 3.1, 0, true);
+
+      // Stylized Sculpted Marble Hero Guardian (Monument Valley × Clash Mini silhouette)
+      addPart(st, GEO.cyl, MAT.marbleLight, 1.35, 4.8, 1.2, 0, 5.8, 0, true);
+      addPart(st, GEO.box, MAT.marbleMid, 2.8, 1.2, 1.35, 0, 7.6, 0, true);
+      addPart(st, GEO.sphere, MAT.marbleLight, 1.0, 1.06, 1.0, 0, 9.35, 0, true);
+      addPart(st, GEO.box, MAT.bronze, 0.30, 0.95, 1.45, 0, 10.35, 0, true);
+      addPart(st, GEO.cyl, MAT.bronze, 0.14, 9.5, 0.14, 1.85, 8.2, 0.3, true);
+      addPart(st, GEO.unitShield, MAT.marbleLight, 1.65, 4.5, 4.5, -1.65, 6.7, 0.35, true);
+
+      worldGroup.add(st);
+    }
+
+    // 5. Distant Sunlit Mediterranean Cypress Trees beyond the Colosseum
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.12;
+      const dist = 85 + (i % 3) * 8;
+      const tree = new THREE.Group();
+      tree.position.set(Math.cos(a) * dist, 1.5, Math.sin(a) * dist);
+      addPart(tree, GEO.cyl, MAT.bronzeDark, 0.6, 5.0, 0.6, 0, 2.5, 0, false);
+      addPart(tree, GEO.cone, MAT.cypress, 2.8, 16.5, 2.8, 0, 12.2, 0, false);
+      worldGroup.add(tree);
+    }
+  }
+
+  // ===== ARTICULATED 3D COMMANDER BUILDERS (PLAYER / RIVAL / APEX MINOTAUR TITAN) =====
+  function buildCommanderMesh(spec, isPlayer, isBoss) {
+    const root = new THREE.Group();
+
+    // Grounded Contact AO Decal
+    const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
+    const aoSz = isBoss ? 5.6 : (isPlayer ? 3.2 : 2.8);
+    ao.scale.set(aoSz, 1, aoSz);
+    ao.position.y = 0.04;
+    root.add(ao);
+
+    // Command XZ Ring (spins strictly on rotation.y!)
+    const ringMat = isBoss ? MAT.bossRing : (isPlayer ? MAT.playerRing : new THREE.MeshBasicMaterial({
+      color: spec.dot,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+    const cmdRing = new THREE.Mesh(GEO.ringFlat, ringMat);
+    const ringR = isBoss ? 2.85 : (isPlayer ? 1.85 : 1.55);
+    cmdRing.scale.set(ringR, 1, ringR);
+    cmdRing.position.y = 0.06;
+    root.add(cmdRing);
+
+    // Articulated body rig (hops & leans into march!)
+    const rig = new THREE.Group();
+    root.add(rig);
+
+    const tunicMat = new THREE.MeshStandardMaterial({
+      color: spec.tunic,
+      roughness: 0.44,
+      metalness: 0.18,
+      envMapIntensity: 1.15,
+    });
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: spec.armor,
+      roughness: 0.22,
+      metalness: 0.68,
+      envMapIntensity: 1.45,
+    });
+    const crestMat = new THREE.MeshStandardMaterial({
+      color: spec.crest,
+      roughness: 0.28,
+      metalness: 0.36,
+      envMapIntensity: 1.3,
+    });
+    const weaponMat = new THREE.MeshStandardMaterial({
+      color: isBoss ? '#e0a23b' : '#f2f6fc',
+      roughness: 0.16,
+      metalness: 0.88,
+      emissive: '#000000',
+      emissiveIntensity: 0,
+      envMapIntensity: 1.55,
+    });
+    const shieldMat = new THREE.MeshStandardMaterial({
+      color: spec.shield,
+      roughness: 0.24,
+      metalness: 0.62,
+      envMapIntensity: 1.4,
+    });
+
+    const parts = {
+      root, rig, ao, cmdRing,
+      tunicMat, armorMat, crestMat, weaponMat, shieldMat,
+      weaponPivot: null,
+      cape: null,
+      crest: null,
+      visor: null,
+      halo: null,
+      crown: null,
+      vortexOuter: null,
+      vortexInner: null,
+    };
+
+    if (isBoss) {
+      // Giant Crimson-Horned 3D Minotaur / Colosseum Titan!
+      const s = 1.95;
+      rig.scale.set(s, s, s);
+      addPart(rig, GEO.cyl, tunicMat, 0.68, 1.18, 0.62, 0, 0.72, 0, true); // Massive torso
+      addPart(rig, GEO.box, armorMat, 1.42, 0.56, 0.88, 0, 1.18, 0, true); // Armored chest & pauldrons
+      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, -0.78, 1.24, 0, true);
+      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, 0.78, 1.24, 0, true);
+      // Minotaur horned head
+      addPart(rig, GEO.box, armorMat, 0.72, 0.64, 0.76, 0, 1.72, 0.08, true);
+      addPart(rig, GEO.box, tunicMat, 0.52, 0.34, 0.42, 0, 1.54, 0.44, true); // Snout
+      // Glowing HDR crimson eyes
+      addPart(rig, GEO.sphere, MAT.bossCrimsonHDR, 0.11, 0.09, 0.09, -0.19, 1.76, 0.46, false);
+      addPart(rig, GEO.sphere, MAT.bossCrimsonHDR, 0.11, 0.09, 0.09, 0.19, 1.76, 0.46, false);
+      // Twin massive curved ivory-gold horns
+      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, -0.58, 2.08, 0.05, true, 0.12, 0, 0.72);
+      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, 0.58, 2.08, 0.05, true, 0.12, 0, -0.72);
+      // Flowing crimson war cape
+      parts.cape = addPart(rig, GEO.box, tunicMat, 1.05, 1.15, 0.12, 0, 0.86, -0.54, true, 0.24, 0, 0);
+      // Giant double-headed bronze battle axe
+      const wp = new THREE.Group();
+      wp.position.set(0.88, 1.0, 0.22);
+      addPart(wp, GEO.cyl, MAT.bronzeDark, 0.08, 2.2, 0.08, 0, 0.55, 0.1, true, 0.22, 0, 0);
+      addPart(wp, GEO.box, weaponMat, 0.14, 0.68, 0.96, 0, 1.38, 0.28, true, 0.22, 0, 0);
+      addPart(wp, GEO.box, MAT.bossCrimsonHDR, 0.16, 0.56, 0.14, 0, 1.38, 0.74, false, 0.22, 0, 0);
+      rig.add(wp);
+      parts.weaponPivot = wp;
+    } else {
+      // Chunky Clash-Mini Hero Commander
+      const s = isPlayer ? 1.32 : 1.18;
+      rig.scale.set(s, s, s);
+      // Torso + cuirass + shoulder pauldrons
+      addPart(rig, GEO.cyl, tunicMat, 0.48, 0.92, 0.46, 0, 0.54, 0, true);
+      addPart(rig, GEO.box, armorMat, 0.92, 0.44, 0.62, 0, 0.86, 0, true);
+      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, -0.54, 0.96, 0, true);
+      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, 0.54, 0.96, 0, true);
+
+      // Helmeted head + articulated crest
+      addPart(rig, GEO.sphere, armorMat, 0.44, 0.45, 0.44, 0, 1.44, 0, true);
+      parts.crest = addPart(rig, GEO.box, crestMat, 0.15, 0.42, 0.74, 0, 1.88, -0.04, true);
+
+      // Heraldic cape
+      parts.cape = addPart(rig, GEO.box, tunicMat, 0.78, 0.92, 0.10, 0, 0.68, -0.44, true, 0.22, 0, 0);
+
+      // Left shield
+      addPart(rig, GEO.unitShield, shieldMat, 1.3, 1.45, 1.45, -0.62, 0.78, 0.26, true, 0, 0.35, 0);
+
+      // Right weapon pivot (swings on march & clash!)
+      const wp = new THREE.Group();
+      wp.position.set(0.62, 0.82, 0.16);
+      addPart(wp, GEO.box, weaponMat, 0.11, 1.35, 0.18, 0, 0.56, 0.18, true, 0.35, 0, 0);
+      addPart(wp, GEO.box, MAT.gold, 0.34, 0.10, 0.16, 0, 0.08, 0.08, false, 0.35, 0, 0);
+      rig.add(wp);
+      parts.weaponPivot = wp;
+
+      if (isPlayer) {
+        // LV5 Neon-Cyan Cyber Visor (shown on Tier 5+)
+        parts.visor = new THREE.Mesh(
+          GEO.box,
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.9, 2.2), toneMapped: false })
+        );
+        parts.visor.scale.set(0.68, 0.17, 0.24);
+        parts.visor.position.set(0, 1.46, 0.35);
+        parts.visor.visible = false;
+        rig.add(parts.visor);
+
+        // LV4+ Floating Energy Halo Ring (spins strictly on rotation.y!)
+        parts.halo = new THREE.Mesh(
+          GEO.torusThin,
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.55, 0.52), toneMapped: false })
+        );
+        parts.halo.scale.set(0.95, 1.4, 0.95);
+        parts.halo.position.set(0, 2.15, 0);
+        parts.halo.visible = false;
+        rig.add(parts.halo);
+
+        // LV6 Floating 3D Celestial Crown (shown on Tier 6 Galaxy God!)
+        const crown = new THREE.Group();
+        crown.position.set(0, 2.38, 0);
+        addPart(crown, GEO.torusThick, MAT.goldHDR, 0.42, 0.7, 0.42, 0, 0, 0, false);
+        for (let k = 0; k < 5; k++) {
+          const ang = (k / 5) * Math.PI * 2;
+          addPart(crown, GEO.cone6, MAT.goldHDR, 0.10, 0.34, 0.10, Math.cos(ang) * 0.40, 0.18, Math.sin(ang) * 0.40, false);
+        }
+        crown.visible = false;
+        rig.add(crown);
+        parts.crown = crown;
+
+        // Berserk Magnet Swirling Golden XZ Vortex (spins strictly on rotation.y!)
+        const vOut = new THREE.Mesh(GEO.vortexPlane, MAT.vortexGold);
+        vOut.position.y = 0.12;
+        vOut.visible = false;
+        root.add(vOut);
+        parts.vortexOuter = vOut;
+
+        const vIn = new THREE.Mesh(GEO.torusThin, MAT.goldHDR);
+        vIn.position.y = 0.18;
+        vIn.visible = false;
+        root.add(vIn);
+        parts.vortexInner = vIn;
       }
     }
-    return idx;
+
+    return parts;
   }
 
-  function getSquadRadius(armyCount) {
-    return clamp(40 + Math.sqrt(Math.max(1, armyCount)) * 16.2, 46, 215);
+  function applyTierToPlayerCommander(parts, tierIdx) {
+    const t = TIERS[clamp(tierIdx, 0, TIERS.length - 1)];
+    parts.tunicMat.color.set(t.tunic);
+    parts.armorMat.color.set(t.armor);
+    parts.armorMat.emissive.set(t.emissive);
+    parts.armorMat.emissiveIntensity = t.emissiveInt * 0.45;
+    parts.crestMat.color.set(t.crest);
+    parts.shieldMat.color.set(t.shield);
+    parts.weaponMat.color.set(t.weapon);
+    parts.weaponMat.emissive.set(t.halo || '#000000');
+    parts.weaponMat.emissiveIntensity = t.lv >= 4 ? 1.15 : 0.0;
+
+    const baseS = 1.28 + tierIdx * 0.085;
+    parts.rig.scale.set(baseS, baseS, baseS);
+    parts.crest.scale.set(0.15 + tierIdx * 0.02, 0.36 + tierIdx * 0.07, 0.66 + tierIdx * 0.07);
+    if (parts.visor) parts.visor.visible = tierIdx >= 4;
+    if (parts.halo) {
+      parts.halo.visible = tierIdx >= 3;
+      if (tierIdx === 3) parts.halo.material.color.setRGB(2.0, 1.55, 0.45);
+      else if (tierIdx === 4) parts.halo.material.color.setRGB(0.32, 1.9, 2.2);
+      else if (tierIdx >= 5) parts.halo.material.color.setRGB(1.55, 0.78, 2.35);
+    }
+    if (parts.crown) parts.crown.visible = tierIdx >= 5;
   }
 
-  function getSquadPower(squad) {
-    const era = ERAS[squad.eraIdx] || ERAS[0];
-    const berserkMult = squad.berserkTimer > 0 ? 1.30 : 1.0;
-    return Math.max(1, squad.armyCount) * era.dmg * berserkMult;
+  // ===== 3D GLOWING GOLD TREASURE CHEST BUILDER =====
+  function buildChestMesh() {
+    const root = new THREE.Group();
+    const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
+    ao.scale.set(3.4, 1, 3.4);
+    ao.position.y = 0.04;
+    root.add(ao);
+
+    // XZ pulse ring (spins strictly on rotation.y!)
+    const ring = new THREE.Mesh(GEO.torusThin, MAT.goldHDR);
+    ring.scale.set(1.7, 1, 1.7);
+    ring.position.y = 0.09;
+    root.add(ring);
+
+    // Radiant upward HDR light shaft
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.45, 7.5, 12, 1, true), MAT.chestBeam);
+    beam.position.y = 3.8;
+    root.add(beam);
+
+    const body = new THREE.Group();
+    body.position.y = 0.55;
+    addPart(body, GEO.box, MAT.bronzeDark, 1.9, 1.05, 1.35, 0, 0.52, 0, true);
+    addPart(body, GEO.cyl, MAT.gold, 0.68, 1.92, 0.68, 0, 1.06, 0, true, 0, 0, Math.PI * 0.5);
+    // Gold straps & clasp
+    addPart(body, GEO.box, MAT.gold, 0.22, 1.25, 1.44, -0.62, 0.64, 0, false);
+    addPart(body, GEO.box, MAT.gold, 0.22, 1.25, 1.44, 0.62, 0.64, 0, false);
+    addPart(body, GEO.box, MAT.goldHDR, 0.34, 0.38, 0.24, 0, 0.94, 0.70, false);
+    root.add(body);
+
+    return { root, body, ring, beam };
   }
 
-  function getPlayerMagnetRange() {
-    return 145 + (cloudState.magnetLv - 1) * 40;
+  // ===== 2-PASS CINEMATIC POST-PROCESSING (HALF-FLOAT BLOOM + ACES FILMIC + AEGEAN/LIMESTONE SPLIT-TONE) =====
+  function initPostProcessing(renderer) {
+    try {
+      const gl = renderer.getContext();
+      if (!gl) return null;
+      const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      const hasFloatFBO = !!(isWebGL2 && gl.getExtension('EXT_color_buffer_float'));
+      const hasHalfFloatFBO = !!(hasFloatFBO || gl.getExtension('EXT_color_buffer_half_float'));
+      if (!hasHalfFloatFBO) return null;
+
+      const dpr = renderer.getPixelRatio();
+      const rw = Math.max(2, Math.round(viewW * dpr));
+      const rh = Math.max(2, Math.round(viewH * dpr));
+      const bw = Math.max(2, Math.round(rw * 0.45));
+      const bh = Math.max(2, Math.round(rh * 0.45));
+
+      const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: true,
+        samples: hasFloatFBO ? 4 : 0,
+      });
+
+      const bloomOpts = {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: false,
+      };
+      const bloomA = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+      const bloomB = new THREE.WebGLRenderTarget(bw, bh, bloomOpts);
+
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const quadGeo = new THREE.PlaneGeometry(2, 2);
+      const passVert = [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = vec4(position.xy, 0.0, 1.0);',
+        '}',
+      ].join('\n');
+
+      // Pass 1: Soft-knee HDR bright extract + horizontal Gaussian blur
+      const brightBlurHMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: sceneRT.texture },
+          uTexel: { value: new THREE.Vector2(1.45 / bw, 0.0) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'vec3 softBright(vec3 c) {',
+          '  float br = max(c.r, max(c.g, c.b));',
+          '  float thr = 1.06;',
+          '  float knee = 0.32;',
+          '  float soft = clamp(br - thr + knee, 0.0, 2.0 * knee);',
+          '  soft = (soft * soft) / (4.0 * knee + 0.0001);',
+          '  float contrib = max(soft, br - thr) / max(br, 0.0001);',
+          '  return c * max(contrib, 0.0);',
+          '}',
+          'void main() {',
+          '  vec3 acc = softBright(texture2D(tInput, vUv).rgb) * 0.227027;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 1.3846).rgb) * 0.316216;',
+          '  acc += softBright(texture2D(tInput, vUv + uTexel * 3.2307).rgb) * 0.070270;',
+          '  acc += softBright(texture2D(tInput, vUv - uTexel * 3.2307).rgb) * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      // Pass 2: Vertical separable Gaussian blur
+      const blurVMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tInput: { value: bloomA.texture },
+          uTexel: { value: new THREE.Vector2(0.0, 1.45 / bh) },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tInput;',
+          'uniform vec2 uTexel;',
+          'varying vec2 vUv;',
+          'void main() {',
+          '  vec3 acc = texture2D(tInput, vUv).rgb * 0.227027;',
+          '  acc += texture2D(tInput, vUv + uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv - uTexel * 1.3846).rgb * 0.316216;',
+          '  acc += texture2D(tInput, vUv + uTexel * 3.2307).rgb * 0.070270;',
+          '  acc += texture2D(tInput, vUv - uTexel * 3.2307).rgb * 0.070270;',
+          '  gl_FragColor = vec4(acc, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      // Composite: ACES Filmic (uExposure: 0.86) + HDR Bloom (uBloomStrength: 0.25) + Cool-Aegean Shadow / Warm-Limestone Highlight Split-Tone
+      const compositeMat = new THREE.ShaderMaterial({
+        depthTest: false,
+        depthWrite: false,
+        uniforms: {
+          tScene: { value: sceneRT.texture },
+          tBloom: { value: bloomB.texture },
+          uExposure: { value: 0.86 },
+          uBloomStrength: { value: 0.25 },
+        },
+        vertexShader: passVert,
+        fragmentShader: [
+          'uniform sampler2D tScene;',
+          'uniform sampler2D tBloom;',
+          'uniform float uExposure;',
+          'uniform float uBloomStrength;',
+          'varying vec2 vUv;',
+          'vec3 acesFilm(vec3 x) {',
+          '  const float a = 2.51;',
+          '  const float b = 0.03;',
+          '  const float c = 2.43;',
+          '  const float d = 0.59;',
+          '  const float e = 0.14;',
+          '  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);',
+          '}',
+          'void main() {',
+          '  vec3 hdr = texture2D(tScene, vUv).rgb;',
+          '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
+          '  vec3 col = hdr + bloom * uBloomStrength;',
+          '  col = acesFilm(col * uExposure);',
+          '  // Split-tone: cool Aegean shadows + warm sunlit limestone highlights',
+          '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  vec3 shadowAegean = vec3(0.945, 0.985, 1.055);',
+          '  vec3 highlightLimestone = vec3(1.045, 1.015, 0.945);',
+          '  col *= mix(shadowAegean, highlightLimestone, smoothstep(0.18, 0.80, luma));',
+          '  // Gentle S-curve micro-contrast & Mediterranean vibrancy',
+          '  col = mix(col, col * col * (3.0 - 2.0 * col), 0.11);',
+          '  float satLuma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+          '  col = clamp(mix(vec3(satLuma), col, 1.12), 0.0, 1.0);',
+          '  // Airy sunlit vignette',
+          '  vec2 p = vUv * 2.0 - 1.0;',
+          '  float vig = 1.0 - 0.10 * smoothstep(0.48, 1.48, dot(p, p));',
+          '  col *= vig;',
+          '  // Linear -> sRGB',
+          '  col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}',
+        ].join('\n'),
+      });
+
+      const sceneBright = new THREE.Scene();
+      sceneBright.add(new THREE.Mesh(quadGeo, brightBlurHMat));
+      const sceneBlurV = new THREE.Scene();
+      sceneBlurV.add(new THREE.Mesh(quadGeo, blurVMat));
+      const sceneComp = new THREE.Scene();
+      sceneComp.add(new THREE.Mesh(quadGeo, compositeMat));
+
+      return {
+        enabled: true,
+        sceneRT, bloomA, bloomB, postCam,
+        sceneBright, sceneBlurV, sceneComp,
+        brightBlurHMat, blurVMat, compositeMat,
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
-  function getCoinMultiplier() {
-    return COIN_MULTS[clamp(cloudState.coinValueLv - 1, 0, COIN_MULTS.length - 1)];
+  // ===== THREE.JS SCENE GRAPH =====
+  const gfx = {
+    renderer: null,
+    scene: null,
+    camera: null,
+    skyDome: null,
+    sunLight: null,
+    worldGroup: null,
+    commandersGroup: null,
+    chestsGroup: null,
+    fx3dGroup: null,
+    instAO: null,
+    instBody: null,
+    instHead: null,
+    instCrest: null,
+    instWeapon: null,
+    instShield: null,
+    instGlow: null,
+    instCoins: null,
+    instSparks: null,
+    pennants: [],
+    braziers: [],
+    post: null,
+    dummyMat: new THREE.Matrix4(),
+    dummyPos: new THREE.Vector3(),
+    dummyQuat: new THREE.Quaternion(),
+    dummyScale: new THREE.Vector3(),
+    dummyEuler: new THREE.Euler(),
+    tmpColor: new THREE.Color(),
+    tmpV: new THREE.Vector3(),
+    camPos: new THREE.Vector3(0, 22, 26),
+    camLook: new THREE.Vector3(0, 1, 0),
+    instancedWarriors: 0,
+  };
+
+  function resizeViewport() {
+    viewW = document.body.clientWidth || window.innerWidth || 720;
+    viewH = document.body.clientHeight || window.innerHeight || 1280;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = dpr;
+
+    if (ui && ui.fxCanvas) {
+      ui.fxCanvas.width = Math.max(1, Math.round(viewW * dpr));
+      ui.fxCanvas.height = Math.max(1, Math.round(viewH * dpr));
+    }
+
+    if (gfx.renderer && gfx.camera) {
+      gfx.renderer.setPixelRatio(dpr);
+      gfx.renderer.setSize(viewW, viewH, false);
+      gfx.camera.aspect = viewW / Math.max(1, viewH);
+      gfx.camera.updateProjectionMatrix();
+
+      if (gfx.post && gfx.post.enabled) {
+        const rw = Math.max(2, Math.round(viewW * dpr));
+        const rh = Math.max(2, Math.round(viewH * dpr));
+        const bw = Math.max(2, Math.round(rw * 0.45));
+        const bh = Math.max(2, Math.round(rh * 0.45));
+        gfx.post.sceneRT.setSize(rw, rh);
+        gfx.post.bloomA.setSize(bw, bh);
+        gfx.post.bloomB.setSize(bw, bh);
+        gfx.post.brightBlurHMat.uniforms.uTexel.value.set(1.45 / bw, 0.0);
+        gfx.post.blurVMat.uniforms.uTexel.value.set(0.0, 1.45 / bh);
+      }
+    }
   }
 
-  function getStartSquadSize() {
-    return 6 + (cloudState.startSquadLv - 1) * 3;
+  function initThreeScene() {
+    const renderer = new THREE.WebGLRenderer({
+      canvas: ui.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.88;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    gfx.renderer = renderer;
+
+    const maxAniso = renderer.capabilities && renderer.capabilities.getMaxAnisotropy
+      ? renderer.capabilities.getMaxAnisotropy() : 4;
+    initSharedAssets(maxAniso);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#e9e6dc');
+    scene.fog = new THREE.FogExp2('#e9e6dc', 0.0032);
+    gfx.scene = scene;
+
+    // Procedural Mediterranean Cerulean Sky Dome baked into PMREMGenerator IBL
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.add(new THREE.Mesh(
+        new THREE.SphereGeometry(20, 24, 16),
+        createMediterraneanSkyMaterial(true)
+      ));
+      const envRT = pmrem.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
+      pmrem.dispose();
+    } catch (_) {}
+
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(280, 28, 18),
+      createMediterraneanSkyMaterial(false)
+    );
+    scene.add(skyDome);
+    gfx.skyDome = skyDome;
+
+    const camera = new THREE.PerspectiveCamera(44, viewW / Math.max(1, viewH), 0.5, 380);
+    gfx.camera = camera;
+
+    // 3-Point Sun-Drenched Mediterranean Lighting
+    const hemi = new THREE.HemisphereLight('#fffaf0', '#b89f7d', 1.18);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight('#fff2d6', 1.7);
+    sun.position.set(28, 46, -34);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.near = 6;
+    sun.shadow.camera.far = 160;
+    sun.shadow.camera.left = -38;
+    sun.shadow.camera.right = 38;
+    sun.shadow.camera.top = 38;
+    sun.shadow.camera.bottom = -38;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    scene.add(sun);
+    scene.add(sun.target);
+    gfx.sunLight = sun;
+
+    // Cool Aegean Sky Rim Light
+    const rim = new THREE.DirectionalLight('#5cb3ff', 0.58);
+    rim.position.set(-34, 24, 38);
+    scene.add(rim);
+
+    // Colosseum World Group
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+    gfx.worldGroup = worldGroup;
+    buildColosseumWorld(worldGroup, maxAniso);
+
+    // Dynamic Scene Groups
+    gfx.commandersGroup = new THREE.Group();
+    gfx.chestsGroup = new THREE.Group();
+    gfx.fx3dGroup = new THREE.Group();
+    scene.add(gfx.commandersGroup);
+    scene.add(gfx.chestsGroup);
+    scene.add(gfx.fx3dGroup);
+
+    // 60fps InstancedMesh Pools for Evolving 3D Mini-Army Legions & Recruits
+    const makeInst = (geo, mat, maxCount, castShadow, receiveShadow) => {
+      const m = new THREE.InstancedMesh(geo, mat, maxCount);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.castShadow = !!castShadow;
+      m.receiveShadow = !!receiveShadow;
+      // Pre-initialize instanceColor buffer cleanly
+      const c = new THREE.Color('#ffffff');
+      for (let i = 0; i < maxCount; i++) m.setColorAt(i, c);
+      scene.add(m);
+      return m;
+    };
+
+    gfx.instAO = makeInst(GEO.aoPlane, MAT.instAO, MAX_INST_UNITS, false, false);
+    gfx.instBody = makeInst(GEO.unitBody, MAT.instBody, MAX_INST_UNITS, true, true);
+    gfx.instHead = makeInst(GEO.unitHead, MAT.instHead, MAX_INST_UNITS, true, true);
+    gfx.instCrest = makeInst(GEO.box, MAT.instCrest, MAX_INST_UNITS, false, true);
+    gfx.instWeapon = makeInst(GEO.box, MAT.instWeapon, MAX_INST_UNITS, false, false);
+    gfx.instShield = makeInst(GEO.unitShield, MAT.instShield, MAX_INST_UNITS, false, true);
+    gfx.instGlow = makeInst(GEO.torusThin, MAT.instGlow, MAX_INST_UNITS, false, false);
+    gfx.instCoins = makeInst(GEO.coin, MAT.coinInst, MAX_COINS, true, false);
+    gfx.instSparks = makeInst(GEO.octa, MAT.sparkInst, MAX_SPARKS, false, false);
+
+    resizeViewport();
+    gfx.post = initPostProcessing(renderer);
+    resizeViewport();
   }
 
-  function formatMoney(n) {
-    return '$' + Math.floor(n).toLocaleString();
-  }
-
-  // ===== GAME STATE =====
+  // ===== SIMULATION STATE =====
   const state = {
-    phase: 'PLAYING',
-    time: 0,
+    phase: 'PLAYING', // PLAYING | DYING | RESULT
+    started: false,
     runTime: 0,
+    timeLeft: ROUND_DURATION,
+    wave: 1,
     hitStopTimer: 0,
-    slowMoTimer: 0,
+    shakeMag: 0,
     deathDelayTimer: 0,
-    screenFlash: 0,
-    screenFlashColor: '#ffffff',
-    dangerVignette: 0,
-
-    // Camera
-    camX: WORLD_W * 0.5,
-    camY: WORLD_H * 0.5,
-    camZoom: 1.02,
-    shake: 0,
-    zoomPop: 0,
-
-    // Entities
-    squads: [],
+    cash: 0,
+    displayCash: 0,
+    peakArmy: 6,
+    wipes: 0,
+    chestsCracked: 0,
+    comboCount: 0,
+    comboTimer: 0,
+    maxCombo: 0,
+    magnetTimer: 0,
+    magnetCooldown: 0,
+    revengeTarget: null,
+    pendingRevengeNext: null,
+    killedByName: '',
+    deathCause: '',
+    nearMissText: '',
+    victory: false,
+    bossSpawnTimer: 22.0,
+    chestSpawnTimer: 6.0,
+    goalIdx: 0,
+    goalLoop: 0,
+    goalTimer: GOAL_DURATION,
+    goalObj: null,
+    goalProgress: 0,
+    goalBaseWipes: 0,
+    goalBaseChests: 0,
+    hudAccum: 0,
     player: null,
+    squads: [],
     neutrals: [],
-    gems: [],
     chests: [],
     coins: [],
-    ragdolls: [],
-    particles: [],
-    shockwaves: [],
-    lightningBolts: [],
-    slashArcs: [],
-    floatingTexts: [],
-
-    // Timers & Counters
-    nextSquadUid: 2,
-    nextRivalSpecIdx: 0,
-    chestSpawnTimer: 10.0,
-    respawnQueue: [],
-    runGold: 0,
-    peakArmy: 6,
-    peakEraIdx: 0,
-    crushes: 0,
-    crushStreak: 0,
-    crushStreakTimer: 0,
-    playerXp: 0,
-    deathCause: '',
+    sparks: [],
+    fxRings: [],
+    floatTexts: [],
     globalLeaderboard: [],
-    hasSteered: false,
-
-    // Input
-    keys: Object.create(null),
     pointerActive: false,
-    pointerId: null,
+    pointerId: -1,
     joyOriginX: 0,
     joyOriginY: 0,
     joyCurrX: 0,
     joyCurrY: 0,
-    steerDx: 0,
-    steerDy: 0,
-    steerMag: 0,
-
-    // HUD throttle
-    hudAccum: 0,
-    mmAccum: 0,
-    lastGoldUi: -1,
-    lastArmyUi: -1,
+    keys: Object.create(null),
   };
 
-  // ===== SQUAD & MINION FACTORIES =====
-  function createMinion(ownerX, ownerY, slotIdx, instantPop) {
-    const angle = slotIdx * GOLDEN_ANGLE;
-    const r = 26 + Math.sqrt(slotIdx + 1) * 18.2;
-    return {
-      x: ownerX + Math.cos(angle) * r,
-      y: ownerY + Math.sin(angle) * r,
-      vx: 0,
-      vy: 0,
-      phase: Math.random() * Math.PI * 2,
-      popScale: instantPop ? 0.25 : 1.0,
-      lungeT: 0,
-      hitFlash: 0,
-    };
+  // ===== SQUAD, RECRUIT, CHEST, FX HELPERS =====
+  function getSquadVisualCap(sq) {
+    if (sq.isPlayer) return MAX_PLAYER_BODIES;
+    if (sq.isBoss) return MAX_BOSS_BODIES;
+    return MAX_RIVAL_BODIES;
   }
 
-  function createSquad(opts) {
-    const armyCount = Math.max(1, opts.armyCount || 6);
-    const eraIdx = getEraIndex(armyCount);
-    const maxBodies = opts.isPlayer ? MAX_PLAYER_BODIES : MAX_BOT_BODIES;
-    const bodyCount = Math.min(armyCount, maxBodies);
-    const minions = [];
-    for (let i = 0; i < bodyCount; i++) {
-      minions.push(createMinion(opts.x, opts.y, i, false));
-    }
-    return {
-      id: opts.id,
-      isPlayer: Boolean(opts.isPlayer),
-      name: opts.name || 'YOU',
-      color: opts.color || '#fbbf24',
-      darkColor: opts.darkColor || '#b45309',
-      lightColor: opts.lightColor || '#fef08a',
-      ringColor: opts.ringColor || 'rgba(56, 189, 248, 0.9)',
-      x: opts.x,
-      y: opts.y,
-      vx: 0,
-      vy: 0,
-      knockVx: 0,
-      knockVy: 0,
-      angle: opts.angle !== undefined ? opts.angle : -Math.PI / 2,
-      targetAngle: opts.angle !== undefined ? opts.angle : -Math.PI / 2,
-      moveMag: 0,
-      armyCount,
-      minions,
-      eraIdx,
-      alive: true,
-      hitFlash: 0,
-      berserkTimer: 0,
-      berserkCd: 0,
-      clutchGraceTimer: 0,
-      clutchPulseCd: 0,
-      combatAccum: 0,
-      aiTimer: randRange(0.05, 0.22),
-      aiTargetX: opts.x,
-      aiTargetY: opts.y,
-      aiWanderAngle: randRange(0, Math.PI * 2),
-      aiIsStarterScout: Boolean(opts.isStarterScout),
-      isApex: Boolean(opts.isApex),
-      aiState: 'roam',
-      aiXp: 0,
-      apexRecruitTimer: randRange(1.4, 2.2),
-      trailTimer: 0,
-      afterimages: [],
-    };
+  function getSquadRadius(sq) {
+    const n = Math.max(1, sq.armyCount);
+    const base = sq.isBoss ? 2.5 : 1.75;
+    return base + Math.sqrt(n) * 0.62;
   }
 
-  function addUnitsToSquad(squad, count, fromX, fromY) {
-    if (!squad || !squad.alive || count <= 0) return;
-    const prevEra = squad.eraIdx;
-    squad.armyCount += count;
-    const maxBodies = squad.isPlayer ? MAX_PLAYER_BODIES : MAX_BOT_BODIES;
-    for (let i = 0; i < count; i++) {
-      if (squad.minions.length < maxBodies) {
-        const m = createMinion(
-          fromX !== undefined ? fromX : squad.x + randRange(-30, 30),
-          fromY !== undefined ? fromY : squad.y + randRange(-30, 30),
-          squad.minions.length,
-          true
-        );
-        squad.minions.push(m);
-      }
-    }
-
-    const nextEra = getEraIndex(squad.armyCount);
-    if (nextEra > prevEra) {
-      squad.eraIdx = nextEra;
-      triggerEraEvolution(squad, nextEra);
-    }
-
-    if (squad.isPlayer) {
-      if (squad.armyCount > state.peakArmy) state.peakArmy = squad.armyCount;
-      if (squad.eraIdx > state.peakEraIdx) state.peakEraIdx = squad.eraIdx;
-    }
+  function getSquadPower(sq) {
+    const tier = TIERS[sq.tierIdx] || TIERS[0];
+    const bossMult = sq.isBoss ? 1.18 : 1.0;
+    const magnetMult = (sq.isPlayer && state.magnetTimer > 0) ? 1.14 : 1.0;
+    return sq.armyCount * tier.dmg * bossMult * magnetMult;
   }
 
-  function shedOuterMinion(squad, awayFromX, awayFromY, dropLoot) {
-    if (!squad || !squad.alive || squad.armyCount <= 0) return false;
-    squad.armyCount = Math.max(0, squad.armyCount - 1);
-    squad.eraIdx = getEraIndex(squad.armyCount);
+  function addUnitsToSquad(sq, count) {
+    const prevTier = sq.tierIdx;
+    sq.armyCount = Math.max(0, sq.armyCount + count);
+    const cap = getSquadVisualCap(sq);
+    const desiredBodies = Math.min(sq.armyCount, cap);
 
-    let rx = squad.x;
-    let ry = squad.y;
-    if (squad.minions.length > 0) {
-      // Pick the outermost minion facing/closest to attacker so clashes visibly chew outer rim first
-      let bestIdx = squad.minions.length - 1;
-      let bestScore = -Infinity;
-      for (let i = 0; i < squad.minions.length; i++) {
-        const m = squad.minions[i];
-        const distLeader = Math.hypot(m.x - squad.x, m.y - squad.y);
-        const distAttacker = Math.hypot(m.x - awayFromX, m.y - awayFromY);
-        const score = distLeader * 1.1 - distAttacker * 0.65;
-        if (score > bestScore) {
-          bestScore = score;
-          bestIdx = i;
-        }
-      }
-      if (squad.minions.length > squad.armyCount) {
-        const removed = squad.minions.splice(bestIdx, 1)[0];
-        rx = removed.x;
-        ry = removed.y;
+    while (sq.units.length < desiredBodies) {
+      const idx = sq.units.length;
+      const r = 1.45 + Math.sqrt(idx + 1) * 0.72;
+      const a = idx * GOLDEN_ANGLE;
+      sq.units.push({
+        x: sq.x + Math.cos(a) * r,
+        z: sq.z + Math.sin(a) * r,
+        vx: 0,
+        vz: 0,
+        phase: Math.random() * Math.PI * 2,
+        swing: 0,
+        popScale: 0.25,
+      });
+    }
+    while (sq.units.length > desiredBodies) {
+      sq.units.pop();
+    }
+
+    sq.tierIdx = sq.isBoss ? 5 : getTierIndexForUnits(sq.armyCount);
+
+    if (sq.isPlayer) {
+      if (sq.armyCount > state.peakArmy) state.peakArmy = sq.armyCount;
+      if (sq.tierIdx > prevTier && state.runTime > 0.25) {
+        onPlayerEvolved(sq.tierIdx);
       } else {
-        const outer = squad.minions[bestIdx];
-        rx = outer.x;
-        ry = outer.y;
+        applyTierToPlayerCommander(sq.mesh, sq.tierIdx);
       }
-    }
-
-    // Launch flying ragdoll!
-    const dx = rx - awayFromX;
-    const dy = ry - awayFromY;
-    const d = Math.hypot(dx, dy) || 1;
-    const spd = randRange(340, 560);
-    spawnRagdoll(
-      rx,
-      ry,
-      (dx / d) * spd + randRange(-90, 90),
-      (dy / d) * spd + randRange(-90, 90),
-      randRange(260, 420),
-      squad.isPlayer,
-      squad.color,
-      false
-    );
-
-    if (dropLoot) {
-      spawnCoinsFountain(rx, ry, 2, 12, 180);
-    }
-    spawnBurstParticles(rx, ry, squad.lightColor, 5, 190);
-    return true;
-  }
-
-  // ===== VISUAL JUICE & FX SPAWNERS =====
-  function spawnRagdoll(x, y, vx, vy, vz, isHero, color, isLeader) {
-    if (state.ragdolls.length > 75) state.ragdolls.shift();
-    state.ragdolls.push({
-      x,
-      y,
-      z: isLeader ? 18 : 10,
-      vx,
-      vy,
-      vz,
-      angle: randRange(0, Math.PI * 2),
-      rotSpeed: (Math.random() < 0.5 ? -1 : 1) * randRange(11, 20),
-      isHero,
-      color,
-      isLeader,
-      life: 1.05,
-      maxLife: 1.05,
-    });
-  }
-
-  function spawnCoinsFountain(x, y, count, valueEach, spreadSpeed) {
-    const mult = getCoinMultiplier();
-    const val = Math.max(5, Math.round(valueEach * mult));
-    const cap = 160;
-    for (let i = 0; i < count; i++) {
-      if (state.coins.length >= cap) {
-        // Merge excess coin value directly so big fountains never lose gold
-        const c = state.coins[i % state.coins.length];
-        if (c) c.value += val;
-        continue;
-      }
-      const ang = (i / Math.max(1, count)) * Math.PI * 2 + randRange(-0.35, 0.35);
-      const spd = randRange(spreadSpeed * 0.45, spreadSpeed * 1.15);
-      state.coins.push({
-        x: x + randRange(-12, 12),
-        y: y + randRange(-12, 12),
-        z: randRange(10, 26),
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        vz: randRange(240, 460),
-        value: val,
-        spin: randRange(0, Math.PI * 2),
-        life: 11.0,
-        age: 0,
-        magnetized: false,
-      });
-    }
-  }
-
-  function spawnBurstParticles(x, y, color, count, speed) {
-    for (let i = 0; i < count; i++) {
-      if (state.particles.length > 220) state.particles.shift();
-      const ang = Math.random() * Math.PI * 2;
-      const spd = randRange(speed * 0.3, speed);
-      state.particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        size: randRange(3.5, 8.5),
-        color,
-        life: randRange(0.24, 0.52),
-        maxLife: 0.52,
-        shape: Math.random() < 0.35 ? 'star' : 'circle',
-      });
-    }
-  }
-
-  function spawnShockwave(x, y, maxR, color, width) {
-    state.shockwaves.push({
-      x,
-      y,
-      r: 18,
-      maxR,
-      color,
-      width: width || 7,
-      life: 0.44,
-      maxLife: 0.44,
-    });
-  }
-
-  function spawnLightningStrike(x, y, color) {
-    for (let b = 0; b < 4; b++) {
-      const pts = [];
-      let cx = x + randRange(-95, 95);
-      let cy = y - randRange(260, 360);
-      pts.push({ x: cx, y: cy });
-      const steps = 6;
-      for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        const tx = lerp(cx, x, t) + (s < steps ? randRange(-28, 28) : 0);
-        const ty = lerp(cy, y, t);
-        pts.push({ x: tx, y: ty });
-      }
-      state.lightningBolts.push({
-        pts,
-        color: b === 0 ? '#ffffff' : color,
-        life: 0.36,
-        maxLife: 0.36,
-      });
-    }
-  }
-
-  function spawnSlashArc(x, y, angle, color) {
-    if (state.slashArcs.length > 42) state.slashArcs.shift();
-    state.slashArcs.push({
-      x,
-      y,
-      angle,
-      r: randRange(18, 34),
-      color,
-      life: 0.16,
-      maxLife: 0.16,
-    });
-  }
-
-  function spawnFloatingText(x, y, text, color, scale) {
-    if (state.floatingTexts.length > 36) state.floatingTexts.shift();
-    state.floatingTexts.push({
-      x,
-      y,
-      vy: -78,
-      text,
-      color: color || '#fef08a',
-      scale: scale || 1.0,
-      life: 1.05,
-      maxLife: 1.05,
-    });
-  }
-
-  function showBanner(text, kind) {
-    if (!ui || !ui.bannerStack) return;
-    const el = document.createElement('div');
-    el.className = 'swarm-banner ' + (kind || 'crush');
-    el.textContent = text;
-    ui.bannerStack.appendChild(el);
-    while (ui.bannerStack.children.length > 3) {
-      ui.bannerStack.removeChild(ui.bannerStack.firstChild);
-    }
-    setTimeout(() => {
-      el.classList.add('fade-out');
-      setTimeout(() => {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      }, 280);
-    }, 1550);
-  }
-
-  // ===== ERA EVOLUTION EVENT =====
-  function triggerEraEvolution(squad, eraIdx) {
-    const era = ERAS[eraIdx] || ERAS[0];
-    spawnLightningStrike(squad.x, squad.y, era.aura);
-    spawnShockwave(squad.x, squad.y, 240 + eraIdx * 24, era.aura, 11);
-    spawnShockwave(squad.x, squad.y, 175 + eraIdx * 18, '#ffffff', 6);
-    spawnBurstParticles(squad.x, squad.y, era.aura, 28, 340);
-
-    if (squad.isPlayer) {
-      state.screenFlash = 0.42;
-      state.screenFlashColor = era.aura;
-      state.shake = Math.max(state.shake, 16);
-      state.zoomPop = 0.09;
-      SFX.evolve();
-      hapticSuccess();
-      showBanner(`${era.icon} EVOLVED: ${era.name}!`, 'evo');
-      spawnFloatingText(squad.x, squad.y - 72, `${era.icon} ${era.name}!`, era.aura, 1.45);
-      if (ui && ui.armyPill) {
-        ui.armyPill.classList.add('pop');
-        setTimeout(() => { if (ui && ui.armyPill) ui.armyPill.classList.remove('pop'); }, 220);
+      if (ui && ui.armyCard && count > 0) {
+        ui.armyCard.classList.remove('pop');
+        void ui.armyCard.offsetWidth;
+        ui.armyCard.classList.add('pop');
+        setTimeout(() => ui.armyCard && ui.armyCard.classList.remove('pop'), 150);
       }
     }
   }
 
-  // ===== NEUTRALS, XP GEMS & GOLDEN BOSS CHESTS =====
-  function spawnNeutralRecruit(x, y, converted) {
-    if (state.neutrals.length >= 64) return;
-    state.neutrals.push({
-      x: clamp(x, ARENA_PAD + 30, WORLD_W - ARENA_PAD - 30),
-      y: clamp(y, ARENA_PAD + 30, WORLD_H - ARENA_PAD - 30),
-      vx: converted ? randRange(-140, 140) : 0,
-      vy: converted ? randRange(-140, 140) : 0,
-      phase: Math.random() * Math.PI * 2,
-      wanderAngle: Math.random() * Math.PI * 2,
-      convertedGrace: converted ? 0.12 : 0,
-    });
+  function removeUnitsFromSquad(sq, count) {
+    sq.armyCount = Math.max(0, sq.armyCount - count);
+    const desired = Math.min(sq.armyCount, getSquadVisualCap(sq));
+    while (sq.units.length > desired) sq.units.pop();
+    if (!sq.isBoss) {
+      const nextTier = getTierIndexForUnits(sq.armyCount);
+      if (sq.isPlayer && nextTier !== sq.tierIdx) {
+        sq.tierIdx = nextTier;
+        applyTierToPlayerCommander(sq.mesh, sq.tierIdx);
+      } else {
+        sq.tierIdx = nextTier;
+      }
+    }
   }
 
-  function spawnXpGem(x, y, value) {
-    if (state.gems.length >= 96) return;
-    state.gems.push({
-      x: clamp(x, ARENA_PAD + 24, WORLD_W - ARENA_PAD - 24),
-      y: clamp(y, ARENA_PAD + 24, WORLD_H - ARENA_PAD - 24),
+  function createSquad(spec, x, z, startUnits, isPlayer, isBoss) {
+    const sq = {
+      id: isPlayer ? 1 : nextSquadId++,
+      name: isPlayer ? 'YOU' : spec.name,
+      spec,
+      isPlayer: !!isPlayer,
+      isBoss: !!isBoss,
+      alive: true,
+      x,
+      z,
       vx: 0,
-      vy: 0,
-      value: value || 1,
-      phase: Math.random() * Math.PI * 2,
-      magnetized: false,
-    });
-  }
-
-  function spawnBossChest(nearPlayer) {
-    if (state.chests.length >= 2) return;
-    let cx = randRange(ARENA_PAD + 220, WORLD_W - ARENA_PAD - 220);
-    let cy = randRange(ARENA_PAD + 220, WORLD_H - ARENA_PAD - 220);
-    if (nearPlayer && state.player) {
-      const ang = randRange(-Math.PI * 0.85, -Math.PI * 0.15);
-      const dist = randRange(480, 620);
-      cx = clamp(state.player.x + Math.cos(ang) * dist, ARENA_PAD + 180, WORLD_W - ARENA_PAD - 180);
-      cy = clamp(state.player.y + Math.sin(ang) * dist, ARENA_PAD + 180, WORLD_H - ARENA_PAD - 180);
-    }
-    state.chests.push({
-      x: cx,
-      y: cy,
-      hp: 100,
-      maxHp: 100,
-      hitFlash: 0,
-      pulse: 0,
-      life: 48,
-    });
-    spawnShockwave(cx, cy, 180, '#fde047', 8);
-    showBanner('👑 GOLDEN BOSS CHEST SPAWNED!', 'chest');
-    hapticTap();
-  }
-
-  function crackBossChest(chest, squad) {
-    const idx = state.chests.indexOf(chest);
-    if (idx !== -1) state.chests.splice(idx, 1);
-
-    // Massive coin fountain: 60 physical spinning gold coins!
-    const coinVal = 20;
-    const totalShown = Math.round(60 * coinVal * getCoinMultiplier());
-    spawnCoinsFountain(chest.x, chest.y, 60, coinVal, 340);
-    spawnShockwave(chest.x, chest.y, 260, '#fde047', 12);
-    spawnShockwave(chest.x, chest.y, 170, '#ffffff', 6);
-    spawnBurstParticles(chest.x, chest.y, '#fef08a', 32, 360);
-
-    // +8 Instant Recruits!
-    if (squad && squad.alive) {
-      addUnitsToSquad(squad, 8, chest.x, chest.y);
-      if (squad.isPlayer) {
-        state.hitStopTimer = 0.06;
-        state.shake = Math.max(state.shake, 18);
-        state.screenFlash = 0.34;
-        state.screenFlashColor = '#fef08a';
-        SFX.jackpot();
-        hapticSuccess();
-        showBanner(`👑 BOSS CHEST! +8 UNITS +${formatMoney(totalShown)}`, 'chest');
-        spawnFloatingText(chest.x, chest.y - 40, `+8 UNITS!`, '#67e8f9', 1.4);
-        spawnFloatingText(chest.x, chest.y - 82, `+${formatMoney(totalShown)}`, '#fde047', 1.5);
-      }
-    }
-  }
-
-  function maintainWorldPickups() {
-    // Keep neutral recruit clusters plentiful across the arena
-    while (state.neutrals.length < 32) {
-      const cx = randRange(ARENA_PAD + 120, WORLD_W - ARENA_PAD - 120);
-      const cy = randRange(ARENA_PAD + 120, WORLD_H - ARENA_PAD - 120);
-      const clusterSize = Math.floor(randRange(2, 5));
-      for (let i = 0; i < clusterSize && state.neutrals.length < 36; i++) {
-        spawnNeutralRecruit(cx + randRange(-58, 58), cy + randRange(-58, 58), false);
-      }
-    }
-
-    // Keep glowing Golden XP Gems plentiful
-    while (state.gems.length < 64) {
-      const gx = randRange(ARENA_PAD + 90, WORLD_W - ARENA_PAD - 90);
-      const gy = randRange(ARENA_PAD + 90, WORLD_H - ARENA_PAD - 90);
-      const cluster = Math.floor(randRange(2, 5));
-      for (let i = 0; i < cluster && state.gems.length < 70; i++) {
-        spawnXpGem(gx + randRange(-70, 70), gy + randRange(-70, 70), 1);
-      }
-    }
-  }
-
-  // ===== SPAWN RIVAL SQUAD & APEX MANAGEMENT =====
-  function getDesiredApexCount(totalRivals) {
-    return totalRivals >= 5 ? 2 : 1;
-  }
-
-  function spawnRivalSquad(opts) {
-    const spec = RIVAL_SPECS[opts.specIdx % RIVAL_SPECS.length];
-    const id = state.nextSquadUid++;
-    const sq = createSquad({
-      id,
-      isPlayer: false,
-      name: opts.name || spec.name,
-      color: spec.color,
-      darkColor: spec.dark,
-      lightColor: spec.light,
-      ringColor: spec.ring,
-      x: opts.x,
-      y: opts.y,
-      angle: opts.angle !== undefined ? opts.angle : randRange(0, Math.PI * 2),
-      armyCount: opts.armyCount,
-      isStarterScout: opts.isStarterScout,
-      isApex: opts.isApex,
-    });
-    state.squads.push(sq);
+      vz: 0,
+      angle: Math.random() * Math.PI * 2,
+      targetAngle: 0,
+      speed: isBoss ? 8.8 : (isPlayer ? 12.6 : 9.4 + Math.random() * 1.4),
+      armyCount: 0,
+      tierIdx: 0,
+      units: [],
+      clashCooldown: 0,
+      clashAnim: 0,
+      aiTimer: 0,
+      aiGoalX: x,
+      aiGoalZ: z,
+      marchPhase: Math.random() * Math.PI * 2,
+      respawnTimer: 0,
+      mesh: buildCommanderMesh(spec, isPlayer, isBoss),
+    };
+    sq.mesh.root.position.set(x, 0, z);
+    gfx.commandersGroup.add(sq.mesh.root);
+    addUnitsToSquad(sq, startUnits);
+    if (isPlayer) applyTierToPlayerCommander(sq.mesh, sq.tierIdx);
     return sq;
   }
 
-  function maintainApexRivals(dt) {
-    const p = state.player;
-    if (!p || !p.alive) return;
-    const cfg = getCfg();
-    const targetRivals = clamp(Math.round(cfg.rivalSquads), 4, 10);
-    const desiredApex = getDesiredApexCount(targetRivals);
-
-    const liveApex = [];
-    for (let i = 0; i < state.squads.length; i++) {
-      const sq = state.squads[i];
-      if (!sq.isPlayer && sq.alive && sq.isApex) liveApex.push(sq);
-    }
-
-    let queuedApex = 0;
-    for (let i = 0; i < state.respawnQueue.length; i++) {
-      if (state.respawnQueue[i].wasApex) queuedApex++;
-    }
-
-    // Ensure at least 1-2 live Apex Rivals remain active in the arena
-    while (liveApex.length === 0 || liveApex.length + queuedApex < desiredApex) {
-      let bestCandidate = null;
-      let bestScore = -Infinity;
-      for (let i = 0; i < state.squads.length; i++) {
-        const sq = state.squads[i];
-        if (sq.isPlayer || !sq.alive || sq.isApex || sq.aiIsStarterScout) continue;
-        const d = Math.hypot(sq.x - p.x, sq.y - p.y);
-        const score = sq.armyCount * 10 + Math.min(d, 900) * 0.15;
-        if (score > bestScore) {
-          bestScore = score;
-          bestCandidate = sq;
-        }
-      }
-      if (!bestCandidate) break;
-      bestCandidate.isApex = true;
-      bestCandidate.apexRecruitTimer = randRange(0.9, 1.6);
-      liveApex.push(bestCandidate);
-    }
-
-    const pPow = getSquadPower(p);
-    const anyStrongerApex = liveApex.some(sq => getSquadPower(sq) > pPow);
-    const targetLo = clamp(Math.round(p.armyCount * 0.95), 14, MAX_APEX_ARMY);
-    const targetHi = clamp(Math.round(p.armyCount * 1.35), 18, MAX_APEX_ARMY);
-
-    for (let i = 0; i < liveApex.length; i++) {
-      const sq = liveApex[i];
-      sq.apexRecruitTimer -= dt;
-      if (sq.apexRecruitTimer > 0) continue;
-      sq.apexRecruitTimer = randRange(1.4, 2.2);
-
-      if (state.runTime < 4.5 || sq.armyCount >= targetHi) continue;
-
-      // Never add off-screen recruits while actively clashing with the player
-      const distToPlayer = Math.hypot(sq.x - p.x, sq.y - p.y);
-      const clashSafeDist = getSquadRadius(sq.armyCount) + getSquadRadius(p.armyCount) + 150;
-      if (distToPlayer < clashSafeDist) continue;
-
-      if (sq.armyCount < targetLo) {
-        const gap = targetLo - sq.armyCount;
-        const gain = Math.min(targetHi - sq.armyCount, clamp(Math.ceil(gap * 0.38), 1, 4));
-        if (gain > 0) addUnitsToSquad(sq, gain);
-      } else if ((!anyStrongerApex && sq.armyCount <= p.armyCount + 2) || (distToPlayer > 720 && Math.random() < 0.5)) {
-        const gain = Math.min(targetHi - sq.armyCount, !anyStrongerApex ? 2 : 1);
-        if (gain > 0) addUnitsToSquad(sq, gain);
-      }
+  function removeSquadMesh(sq) {
+    if (sq && sq.mesh && sq.mesh.root && sq.mesh.root.parent) {
+      sq.mesh.root.parent.remove(sq.mesh.root);
     }
   }
 
-  function findSafeRespawnPoint(minDistFromPlayer) {
-    const px = state.player ? state.player.x : WORLD_W * 0.5;
-    const py = state.player ? state.player.y : WORLD_H * 0.5;
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const x = randRange(ARENA_PAD + 160, WORLD_W - ARENA_PAD - 160);
-      const y = randRange(ARENA_PAD + 160, WORLD_H - ARENA_PAD - 160);
-      if (Math.hypot(x - px, y - py) >= minDistFromPlayer) {
-        return { x, y };
+  function spawnNeutralCluster(cx, cz, count) {
+    for (let i = 0; i < count; i++) {
+      if (state.neutrals.length >= 78) return;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 3.8;
+      let nx = cx + Math.cos(a) * r;
+      let nz = cz + Math.sin(a) * r;
+      const d = Math.hypot(nx, nz);
+      if (d > ARENA_RADIUS - 3.5) {
+        const s = (ARENA_RADIUS - 3.5) / d;
+        nx *= s;
+        nz *= s;
       }
-    }
-    return {
-      x: clamp(px + (px < WORLD_W * 0.5 ? 760 : -760), ARENA_PAD + 160, WORLD_W - ARENA_PAD - 160),
-      y: clamp(py + (py < WORLD_H * 0.5 ? 760 : -760), ARENA_PAD + 160, WORLD_H - ARENA_PAD - 160),
-    };
-  }
-
-  // ===== RUN INITIALIZATION (0.5s INSTANT PLAY CHOREOGRAPHY!) =====
-  function startNewRun() {
-    const cfg = getCfg();
-    state.phase = 'PLAYING';
-    state.runTime = 0;
-    state.hitStopTimer = 0;
-    state.slowMoTimer = 0;
-    state.deathDelayTimer = 0;
-    state.screenFlash = 0;
-    state.dangerVignette = 0;
-    state.shake = 0;
-    state.zoomPop = 0;
-    state.squads = [];
-    state.neutrals = [];
-    state.gems = [];
-    state.chests = [];
-    state.coins = [];
-    state.ragdolls = [];
-    state.particles = [];
-    state.shockwaves = [];
-    state.lightningBolts = [];
-    state.slashArcs = [];
-    state.floatingTexts = [];
-    state.respawnQueue = [];
-    state.nextSquadUid = 2;
-    state.nextRivalSpecIdx = 1;
-    state.runGold = 0;
-    state.crushes = 0;
-    state.crushStreak = 0;
-    state.crushStreakTimer = 0;
-    state.playerXp = 0;
-    state.deathCause = '';
-    state.hasSteered = false;
-    state.pointerActive = false;
-    state.pointerId = null;
-    state.steerDx = 0;
-    state.steerDy = 0;
-    state.steerMag = 0;
-    state.lastGoldUi = -1;
-    state.lastArmyUi = -1;
-
-    const chestCadence = cfg.chestFrequency === 'insane' ? 8.0 : (cfg.chestFrequency === 'normal' ? 16.0 : 10.5);
-    state.chestSpawnTimer = chestCadence;
-
-    // 1. Spawn Player Golden Cyber-Knight + starter squad at center
-    const startX = WORLD_W * 0.5;
-    const startY = WORLD_H * 0.5 + 80;
-    const startUnits = getStartSquadSize();
-    state.player = createSquad({
-      id: PLAYER_ID,
-      isPlayer: true,
-      name: 'YOU',
-      color: '#fbbf24',
-      darkColor: '#b45309',
-      lightColor: '#fef08a',
-      ringColor: 'rgba(56, 189, 248, 0.92)',
-      x: startX,
-      y: startY,
-      angle: -Math.PI / 2,
-      armyCount: startUnits,
-    });
-    state.squads.push(state.player);
-    state.peakArmy = startUnits;
-    state.peakEraIdx = state.player.eraIdx;
-
-    state.camX = startX;
-    state.camY = startY - 90;
-    state.camZoom = 1.04;
-
-    // 2. SCRIPTED 2-SECOND OPENING: Glowing Golden XP Gems + 7 Neutral Recruits straight ahead!
-    for (let i = 0; i < 10; i++) {
-      const t = i / 9;
-      const gx = startX + Math.sin(t * Math.PI * 1.5) * 42;
-      const gy = startY - 125 - t * 205;
-      spawnXpGem(gx, gy, 1);
-    }
-    const recruitOffsets = [
-      [0, -255], [-46, -280], [46, -280],
-      [-26, -322], [26, -322], [-66, -315], [66, -315],
-    ];
-    for (let i = 0; i < recruitOffsets.length; i++) {
-      spawnNeutralRecruit(startX + recruitOffsets[i][0], startY + recruitOffsets[i][1], false);
-    }
-
-    // 3. SCRIPTED 3-UNIT RED RIVAL SQUAD right behind the recruit cluster -> instant dopamine crush!
-    spawnRivalSquad({
-      specIdx: 0,
-      name: 'Red Scout',
-      x: startX + 14,
-      y: startY - 475,
-      angle: Math.PI * 0.15,
-      armyCount: 3,
-      isStarterScout: true,
-    });
-
-    // 4. Spawn remaining colorful rival squads around the arena (keep direct north opening lane safe from apex bosses!)
-    const totalRivals = clamp(Math.round(cfg.rivalSquads), 4, 10);
-    const desiredApex = getDesiredApexCount(totalRivals);
-    const preySizes = [5, 7, 10, 13, 8, 11, 14, 9, 12];
-    const apexSlotA = totalRivals - 1;
-    const apexSlotB = desiredApex >= 2 ? Math.max(2, Math.floor(totalRivals * 0.55)) : -1;
-    let preyIdx = 0;
-    for (let i = 1; i < totalRivals; i++) {
-      const isApex = i === apexSlotA || i === apexSlotB;
-      // Spread rivals across an arc avoiding the immediate straight-north opening lane (-PI/2)
-      const frac = (i - 0.5) / Math.max(1, totalRivals - 1);
-      const ringAng = -Math.PI * 0.18 + frac * (Math.PI * 1.52) + randRange(-0.12, 0.12);
-      let desiredSize;
-      if (isApex) {
-        const apexBase = i === apexSlotA
-          ? Math.max(20, Math.round(startUnits * randRange(1.15, 1.35)))
-          : Math.max(15, Math.round(startUnits * randRange(0.98, 1.22)));
-        desiredSize = clamp(apexBase, 15, MAX_APEX_ARMY);
-      } else {
-        desiredSize = preySizes[preyIdx++ % preySizes.length];
-      }
-      const dist = isApex ? randRange(1020, 1220) : randRange(700, 1040);
-      const rx = clamp(startX + Math.cos(ringAng) * dist, ARENA_PAD + 160, WORLD_W - ARENA_PAD - 160);
-      const ry = clamp(startY + Math.sin(ringAng) * dist, ARENA_PAD + 160, WORLD_H - ARENA_PAD - 160);
-      spawnRivalSquad({
-        specIdx: state.nextRivalSpecIdx++,
-        x: rx,
-        y: ry,
-        armyCount: desiredSize,
-        isApex,
+      state.neutrals.push({
+        x: nx,
+        z: nz,
+        phase: Math.random() * Math.PI * 2,
+        pulling: false,
       });
     }
+  }
 
-    // Populate the rest of the colosseum with gems and neutral recruit squads
-    maintainWorldPickups();
+  function randomArenaPoint(minR, maxR) {
+    const a = Math.random() * Math.PI * 2;
+    const r = lerp(minR || 4, maxR || ARENA_RADIUS - 5.5, Math.sqrt(Math.random()));
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  }
+
+  function spawnBossChest(preferredX, preferredZ) {
+    if (state.chests.length >= 5) return;
+    let x = preferredX;
+    let z = preferredZ;
+    if (typeof x !== 'number' || typeof z !== 'number') {
+      const pt = randomArenaPoint(10, ARENA_RADIUS - 8);
+      x = pt.x;
+      z = pt.z;
+    }
+    const mesh = buildChestMesh();
+    mesh.root.position.set(x, 0, z);
+    gfx.chestsGroup.add(mesh.root);
+    state.chests.push({
+      x, z,
+      bonusUnits: 6 + Math.floor(Math.random() * 5),
+      bonusGold: 220 + Math.floor(Math.random() * 140),
+      phase: Math.random() * Math.PI * 2,
+      mesh,
+    });
+  }
+
+  function spawnShockwave(x, z, maxR, colorHex, dur, withPillar) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colorHex).multiplyScalar(1.65),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(GEO.torusThin, mat);
+    ring.position.set(x, 0.22, z);
+    ring.scale.set(0.5, 1.4, 0.5);
+    gfx.fx3dGroup.add(ring);
+
+    let pillar = null;
+    if (withPillar) {
+      const pMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(colorHex).multiplyScalar(1.18),
+        transparent: true,
+        opacity: 0.20,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.75, 14, 14, 1, true), pMat);
+      pillar.position.set(x, 7.0, z);
+      gfx.fx3dGroup.add(pillar);
+    }
+
+    state.fxRings.push({
+      ring,
+      pillar,
+      t: 0,
+      dur: dur || 0.55,
+      maxR: maxR || 8.0,
+    });
+  }
+
+  function spawnCoinFountain(x, z, count, goldPerCoin) {
+    for (let i = 0; i < count; i++) {
+      if (state.coins.length >= MAX_COINS) state.coins.shift();
+      const a = Math.random() * Math.PI * 2;
+      const spd = 4.5 + Math.random() * 7.5;
+      state.coins.push({
+        x, y: 1.0, z,
+        vx: Math.cos(a) * spd,
+        vy: 8.5 + Math.random() * 6.5,
+        vz: Math.sin(a) * spd,
+        rotY: Math.random() * Math.PI * 2,
+        age: 0,
+        value: goldPerCoin || 20,
+      });
+    }
+  }
+
+  function spawnSparks(x, y, z, count, colorHex) {
+    for (let i = 0; i < count; i++) {
+      if (state.sparks.length >= MAX_SPARKS) state.sparks.shift();
+      const a = Math.random() * Math.PI * 2;
+      const spd = 4.0 + Math.random() * 9.0;
+      state.sparks.push({
+        x, y: y || 0.9, z,
+        vx: Math.cos(a) * spd,
+        vy: 3.5 + Math.random() * 7.5,
+        vz: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.32,
+        maxLife: 0.65,
+        scale: 0.14 + Math.random() * 0.16,
+        color: colorHex || '#ffd85e',
+      });
+    }
+  }
+
+  function addFloatText(x, y, z, text, color, scale) {
+    if (state.floatTexts.length > 26) state.floatTexts.shift();
+    state.floatTexts.push({
+      x, y, z,
+      text,
+      color: color || '#2c241b',
+      scale: scale || 1.0,
+      age: 0,
+      dur: 0.95,
+    });
+  }
+
+  function showToast(text, kind) {
+    if (!ui || !ui.toastSlot) return;
+    while (ui.toastSlot.children.length >= 2) {
+      ui.toastSlot.removeChild(ui.toastSlot.firstChild);
+    }
+    const el = document.createElement('div');
+    el.className = 'toast-pill' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+    ui.toastSlot.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 1550);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1850);
+  }
+
+  function awardCash(amount, popHud) {
+    const val = Math.max(0, Math.round(amount));
+    if (val <= 0) return;
+    state.cash += val;
+    if (popHud && ui && ui.cashFloat) {
+      ui.cashFloat.classList.remove('pop');
+      void ui.cashFloat.offsetWidth;
+      ui.cashFloat.classList.add('pop');
+      setTimeout(() => ui.cashFloat && ui.cashFloat.classList.remove('pop'), 155);
+    }
+  }
+
+  function incrementCombo(sourceLabel) {
+    state.comboCount = Math.min(10, state.comboCount + 1);
+    state.comboTimer = COMBO_DECAY;
+    if (state.comboCount > state.maxCombo) state.maxCombo = state.comboCount;
+    if (state.comboCount >= 2) {
+      const f = PENTATONIC[Math.min(PENTATONIC.length - 1, state.comboCount - 1)];
+      if (state.comboCount >= 5) {
+        showToast(`×${state.comboCount} SWARM RAMPAGE!`, 'evo');
+      } else if (sourceLabel) {
+        showToast(`${sourceLabel} · ×${state.comboCount}`, 'wipe');
+      }
+      // Subtle pentatonic flourish
+      void f;
+    }
+  }
+
+  function onPlayerEvolved(tierIdx) {
+    const t = TIERS[tierIdx];
+    const p = state.player;
+    applyTierToPlayerCommander(p.mesh, tierIdx);
+    state.hitStopTimer = Math.max(state.hitStopTimer, 0.055);
+    state.shakeMag = Math.max(state.shakeMag, 0.55);
+    spawnShockwave(p.x, p.z, 12.5, t.halo || t.armor, 0.72, true);
+    spawnSparks(p.x, 1.4, p.z, 26, t.halo || '#ffd654');
+    SFX.evolve();
+    hapticHeavy();
+    showToast(`EVOLVED · ${t.name}`, 'evo');
+    addFloatText(p.x, 3.2, p.z, t.name, '#9a5b08', 1.25);
+  }
+
+  // ===== MICRO-GOALS (CYCLING EVERY 20s OR ON COMPLETION) =====
+  function setupNextGoal() {
+    const tmpl = MICRO_GOAL_TEMPLATES[state.goalIdx % MICRO_GOAL_TEMPLATES.length];
+    const curUnits = state.player ? state.player.armyCount : 6;
+    const curTier = state.player ? state.player.tierIdx : 0;
+    state.goalObj = tmpl.build(state.goalLoop, curUnits, curTier);
+    state.goalTimer = GOAL_DURATION;
+    state.goalBaseWipes = state.wipes;
+    state.goalBaseChests = state.chestsCracked;
+    state.goalProgress = 0;
+    updateGoalUI();
+  }
+
+  function checkMicroGoal(dt) {
+    if (!state.goalObj || !state.player || state.phase !== 'PLAYING') return;
+    state.goalTimer -= dt;
+    const g = state.goalObj;
+    let cur = 0;
+    let done = false;
+
+    if (g.kind === 'units') {
+      cur = state.player.armyCount;
+      done = cur >= g.target;
+    } else if (g.kind === 'wipe') {
+      cur = state.wipes - state.goalBaseWipes;
+      done = cur >= g.target;
+    } else if (g.kind === 'chest') {
+      cur = state.chestsCracked - state.goalBaseChests;
+      done = cur >= g.target;
+    } else if (g.kind === 'evolve') {
+      cur = state.player.tierIdx;
+      done = cur >= g.target;
+    } else if (g.kind === 'combo') {
+      cur = state.comboCount;
+      done = cur >= g.target;
+    }
+
+    state.goalProgress = clamp(g.target > 0 ? cur / g.target : 0, 0, 1);
+
+    if (done) {
+      awardCash(g.reward, true);
+      spawnCoinFountain(state.player.x, state.player.z, 10, Math.max(12, Math.round(g.reward / 10)));
+      SFX.goalDone();
+      hapticMedium();
+      showToast(`GOAL COMPLETE · +$${g.reward}`, 'wipe');
+      state.goalIdx++;
+      if (state.goalIdx % MICRO_GOAL_TEMPLATES.length === 0) state.goalLoop++;
+      setupNextGoal();
+    } else if (state.goalTimer <= 0) {
+      state.goalIdx++;
+      if (state.goalIdx % MICRO_GOAL_TEMPLATES.length === 0) state.goalLoop++;
+      setupNextGoal();
+    }
+  }
+
+  // ===== BERSERK MAGNET OVERDRIVE =====
+  function activateBerserkMagnet(forceDemo) {
+    if (state.phase !== 'PLAYING' || !state.player || !state.player.alive) return false;
+    if (!forceDemo && (state.magnetTimer > 0 || state.magnetCooldown > 0)) return false;
+    dismissEntryHint();
+    state.magnetTimer = MAGNET_DURATION;
+    state.magnetCooldown = getBaseMagnetCd();
+    state.shakeMag = Math.max(state.shakeMag, 0.42);
+    spawnShockwave(state.player.x, state.player.z, 13.5, '#ffd85e', 0.65, false);
+    spawnSparks(state.player.x, 1.2, state.player.z, 22, '#ffe078');
+    SFX.magnet();
+    hapticMedium();
+    showToast('BERSERK MAGNET ACTIVE!', 'evo');
+    updateMagnetButtonUI();
+    return true;
+  }
+
+  // ===== APEX BOSS SPAWNER =====
+  function spawnApexBoss(nearPlayer) {
+    const existing = state.squads.find(s => s.isBoss && s.alive);
+    if (existing) return existing;
+    const p = state.player;
+    let bx = 0;
+    let bz = -28;
+    if (nearPlayer && p) {
+      bx = clamp(p.x + 7.5, -ARENA_RADIUS + 8, ARENA_RADIUS - 8);
+      bz = clamp(p.z - 12.5, -ARENA_RADIUS + 8, ARENA_RADIUS - 8);
+    } else {
+      const ang = p ? Math.atan2(p.z, p.x) + Math.PI * 0.85 : 0;
+      bx = Math.cos(ang) * (ARENA_RADIUS - 12);
+      bz = Math.sin(ang) * (ARENA_RADIUS - 12);
+    }
+    const baseSize = p ? clamp(Math.round(p.armyCount * 1.18 + 8), 22, 68) : 28;
+    const boss = createSquad(BOSS_SPEC, bx, bz, baseSize, false, true);
+    state.squads.push(boss);
+    spawnShockwave(bx, bz, 12.0, '#ff4b36', 0.8, true);
+    SFX.bossHorn();
+    hapticHeavy();
+    showToast('APEX BOSS · MINOTAUR REX ENTERS!', 'boss');
+    return boss;
+  }
+
+  // ===== START / RESET RUN =====
+  function clearDynamicWorld() {
+    for (let i = 0; i < state.squads.length; i++) removeSquadMesh(state.squads[i]);
+    for (let i = 0; i < state.chests.length; i++) {
+      if (state.chests[i].mesh.root.parent) state.chests[i].mesh.root.parent.remove(state.chests[i].mesh.root);
+    }
+    for (let i = 0; i < state.fxRings.length; i++) {
+      const f = state.fxRings[i];
+      if (f.ring.parent) f.ring.parent.remove(f.ring);
+      if (f.pillar && f.pillar.parent) f.pillar.parent.remove(f.pillar);
+    }
+    state.squads = [];
+    state.neutrals = [];
+    state.chests = [];
+    state.coins = [];
+    state.sparks = [];
+    state.fxRings = [];
+    state.floatTexts = [];
+  }
+
+  function startNewRun(immediatePlay) {
+    clearDynamicWorld();
+    const cfg = getCfg();
+
+    state.phase = 'PLAYING';
+    state.started = !!immediatePlay;
+    state.runTime = 0;
+    state.timeLeft = ROUND_DURATION;
+    state.wave = 1;
+    state.hitStopTimer = 0;
+    state.shakeMag = 0;
+    state.deathDelayTimer = 0;
+    state.cash = 0;
+    state.displayCash = 0;
+    state.wipes = 0;
+    state.chestsCracked = 0;
+    state.comboCount = 0;
+    state.comboTimer = 0;
+    state.maxCombo = 0;
+    state.magnetTimer = 0;
+    state.magnetCooldown = 0;
+    state.revengeTarget = state.pendingRevengeNext;
+    state.pendingRevengeNext = null;
+    state.killedByName = '';
+    state.deathCause = '';
+    state.nearMissText = '';
+    state.victory = false;
+    state.bossSpawnTimer = 22.0;
+    state.chestSpawnTimer = 5.5;
+    state.goalIdx = 0;
+    state.goalLoop = 0;
+    nextSquadId = 2;
+
+    // Spawn Player at mid-arena southern approach with sweeping view of Colosseum colonnade, braziers & Aegean sky!
+    const startUnits = getStartSquadForLv(cloudState.startSquadLv);
+    const playerSpec = {
+      name: 'YOU',
+      tunic: TIERS[0].tunic,
+      armor: TIERS[0].armor,
+      crest: TIERS[0].crest,
+      shield: TIERS[0].shield,
+      dot: '#d89b32',
+    };
+    const player = createSquad(playerSpec, 0, -4, startUnits, true, false);
+    player.angle = -Math.PI * 0.5;
+    player.targetAngle = -Math.PI * 0.5;
+    state.player = player;
+    state.peakArmy = startUnits;
+    state.squads.push(player);
+
+    // Spawn Juicy Neutral Clusters (including 2 enticing clusters right ahead of player!)
+    spawnNeutralCluster(-6, -13, 5);
+    spawnNeutralCluster(6.5, -14, 5);
+    spawnNeutralCluster(0, -23, 5);
+    for (let c = 0; c < 11; c++) {
+      const pt = randomArenaPoint(10, ARENA_RADIUS - 6);
+      spawnNeutralCluster(pt.x, pt.z, 4 + (c % 2));
+    }
+
+    // Spawn 6 Named Rival Squads around Colosseum sectors (varied sizes so some are instant targets & 1–2 are threats!)
+    const rivalCount = clamp(Math.round(cfg.rivalSquads || 6), 4, 10);
+    for (let i = 0; i < rivalCount; i++) {
+      const spec = RIVAL_SPECS[i % RIVAL_SPECS.length];
+      let rx = 0;
+      let rz = 0;
+      if (i === 0) {
+        // Place one clearly absorbable rival in visible upper-left Colosseum quadrant!
+        rx = -13;
+        rz = -27;
+      } else if (i === 1) {
+        // Place one menacing larger rival in visible upper-right quadrant!
+        rx = 15;
+        rz = -29;
+      } else {
+        const ang = (i / rivalCount) * Math.PI * 2 + 0.45;
+        const rad = 28 + (i % 3) * 8;
+        rx = Math.cos(ang) * rad;
+        rz = Math.sin(ang) * rad;
+        if (Math.hypot(rx - player.x, rz - player.z) < 18) {
+          rx = -rx;
+          rz = Math.abs(rz) + 12;
+        }
+      }
+      const sz = i === 0
+        ? Math.max(3, startUnits - 2)
+        : (i === 1 ? startUnits + 8 : (i < 4 ? startUnits + 2 + i * 2 : startUnits + 6 + i * 2));
+      const rSq = createSquad(spec, rx, rz, sz, false, false);
+      state.squads.push(rSq);
+    }
+
+    // Spawn 3 Glowing 3D Gold Treasure Chests (including one gleaming right ahead in the sunlit Colosseum!)
+    spawnBossChest(9.5, -19.5);
+    spawnBossChest(-22, -14);
+    spawnBossChest(18, 16);
+
+    // Snap camera immediately behind player framing the towering Colosseum columns & cerulean sky!
+    gfx.camPos.set(player.x, 14.5, player.z + 25.5);
+    gfx.camLook.set(player.x, 3.2, player.z - 12);
+    gfx.camera.position.copy(gfx.camPos);
+    gfx.camera.lookAt(gfx.camLook);
 
     if (ui) {
       ui.resultOverlay.classList.add('hidden');
       ui.shareOverlay.classList.add('hidden');
-      ui.shareStatus.textContent = '';
-      ui.steerHint.classList.remove('hide');
-      ui.bannerStack.innerHTML = '';
-      updateHudUI();
-      updateBerserkButtonUI();
-      updateStatusStripUI();
+      ui.lbModal.classList.add('hidden');
+      ui.entryHint.classList.toggle('hide', state.started);
+      ui.revengeHudPill.classList.toggle('hidden', !state.revengeTarget);
     }
+
+    setupNextGoal();
+    updateHudUI();
+    updateMagnetButtonUI();
   }
 
-  // ===== BERSERK MAGNET ABILITY (GIANT 132x132px BUTTON) =====
-  function activateBerserkMagnet() {
-    if (state.phase !== 'PLAYING' || !state.player || !state.player.alive) return;
+  function dismissEntryHint() {
+    if (state.started) return;
+    state.started = true;
+    if (ui && ui.entryHint) ui.entryHint.classList.add('hide');
+  }
+
+  // ===== SIMULATION STEP =====
+  function updatePlayerInput() {
     const p = state.player;
-    if (p.berserkTimer > 0 || p.berserkCd > 0) return;
+    if (!p || !p.alive) return;
 
-    SFX.unlock();
-    const cfg = getCfg();
-    p.berserkTimer = BERSERK_DURATION;
-    p.berserkCd = Math.max(2.5, cfg.berserkCooldown);
+    let kx = 0;
+    let kz = 0;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA']) kx -= 1;
+    if (state.keys['ArrowRight'] || state.keys['KeyD']) kx += 1;
+    if (state.keys['ArrowUp'] || state.keys['KeyW']) kz -= 1;
+    if (state.keys['ArrowDown'] || state.keys['KeyS']) kz += 1;
 
-    // Massive golden knockback shockwave blasting bigger enemies away!
-    const blastRadius = getSquadRadius(p.armyCount) + 270;
-    for (let i = 0; i < state.squads.length; i++) {
-      const sq = state.squads[i];
-      if (!sq.alive || sq.isPlayer) continue;
-      const dx = sq.x - p.x;
-      const dy = sq.y - p.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      if (dist < blastRadius + getSquadRadius(sq.armyCount)) {
-        const push = 760 * (1 - clamp(dist / (blastRadius + 160), 0, 0.7));
-        sq.knockVx += (dx / dist) * push;
-        sq.knockVy += (dy / dist) * push;
-        sq.hitFlash = 0.25;
-        spawnBurstParticles(sq.x, sq.y, '#fde047', 10, 260);
+    if (kx !== 0 || kz !== 0) {
+      dismissEntryHint();
+      p.targetAngle = Math.atan2(kz, kx);
+      return;
+    }
+
+    if (state.pointerActive) {
+      const dx = state.joyCurrX - state.joyOriginX;
+      const dy = state.joyCurrY - state.joyOriginY;
+      if (dx * dx + dy * dy > 36) {
+        dismissEntryHint();
+        p.targetAngle = Math.atan2(dy, dx);
       }
-    }
-
-    spawnShockwave(p.x, p.y, blastRadius, '#fde047', 12);
-    spawnShockwave(p.x, p.y, blastRadius * 0.65, '#38bdf8', 7);
-    spawnBurstParticles(p.x, p.y, '#fef08a', 26, 320);
-    state.shake = Math.max(state.shake, 11);
-    state.zoomPop = 0.06;
-
-    SFX.berserk();
-    hapticThud();
-    showBanner('🧲⚡ BERSERK MAGNET!', 'berserk');
-    spawnFloatingText(p.x, p.y - 68, 'BERSERK MAGNET!', '#38bdf8', 1.3);
-    updateBerserkButtonUI();
-  }
-
-  // ===== MOVEMENT & FLOCKING =====
-  function updateSquadMovement(sq, dt) {
-    if (!sq.alive) return;
-    const cfg = getCfg();
-    const speedScale = cfg.gameSpeed;
-
-    // Timers
-    if (sq.hitFlash > 0) sq.hitFlash = Math.max(0, sq.hitFlash - dt);
-    if (sq.clutchGraceTimer > 0) sq.clutchGraceTimer = Math.max(0, sq.clutchGraceTimer - dt);
-    if (sq.clutchPulseCd > 0) sq.clutchPulseCd = Math.max(0, sq.clutchPulseCd - dt);
-    if (sq.berserkTimer > 0) {
-      sq.berserkTimer = Math.max(0, sq.berserkTimer - dt);
-      sq.trailTimer -= dt;
-      if (sq.trailTimer <= 0) {
-        sq.trailTimer = 0.055;
-        sq.afterimages.push({ x: sq.x, y: sq.y, life: 0.28, maxLife: 0.28 });
-        if (sq.afterimages.length > 8) sq.afterimages.shift();
-      }
-    } else if (sq.berserkCd > 0) {
-      sq.berserkCd = Math.max(0, sq.berserkCd - dt);
-    }
-
-    for (let i = sq.afterimages.length - 1; i >= 0; i--) {
-      sq.afterimages[i].life -= dt;
-      if (sq.afterimages[i].life <= 0) sq.afterimages.splice(i, 1);
-    }
-
-    // Leader base speed scales gracefully with army size so small squads stay nimble
-    const sizePenalty = clamp(1 - Math.sqrt(sq.armyCount) * 0.018, 0.78, 1.0);
-    const berserkBoost = sq.berserkTimer > 0 ? 1.42 : 1.0;
-    let rawBaseSpeed = 338;
-    if (!sq.isPlayer) {
-      if (sq.aiIsStarterScout) rawBaseSpeed = 128;
-      else if (sq.aiState === 'chase') rawBaseSpeed = 318; // ~94% of player base speed
-      else if (sq.aiState === 'flee') rawBaseSpeed = 268;
-      else rawBaseSpeed = sq.isApex ? 300 : 282;
-    }
-    const baseSpeed = rawBaseSpeed * sizePenalty * berserkBoost * speedScale;
-
-    let desiredVx = 0;
-    let desiredVy = 0;
-    if (sq.isPlayer) {
-      if (state.steerMag > 0.05) {
-        desiredVx = state.steerDx * baseSpeed * state.steerMag;
-        desiredVy = state.steerDy * baseSpeed * state.steerMag;
-        sq.angle = Math.atan2(state.steerDy, state.steerDx);
-      } else if (!state.hasSteered && state.runTime < 2.2) {
-        // Gentle inviting opening glide toward the starter XP gems & recruits ahead
-        desiredVx = 0;
-        desiredVy = -baseSpeed * 0.36;
-        sq.angle = -Math.PI / 2;
-      }
-    } else {
-      desiredVx = Math.cos(sq.targetAngle) * baseSpeed * sq.moveMag;
-      desiredVy = Math.sin(sq.targetAngle) * baseSpeed * sq.moveMag;
-      if (sq.moveMag > 0.1) {
-        let diff = sq.targetAngle - sq.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        sq.angle += diff * Math.min(1, dt * 8.5);
-      }
-    }
-
-    const accel = sq.isPlayer ? 14 : (sq.isApex ? 10.5 : 9.2);
-    sq.vx = lerp(sq.vx, desiredVx, Math.min(1, dt * accel));
-    sq.vy = lerp(sq.vy, desiredVy, Math.min(1, dt * accel));
-
-    // Apply knockback decay
-    sq.x += (sq.vx + sq.knockVx) * dt;
-    sq.y += (sq.vy + sq.knockVy) * dt;
-    const knockDecay = Math.pow(0.008, dt);
-    sq.knockVx *= knockDecay;
-    sq.knockVy *= knockDecay;
-
-    // Clamp to colosseum arena walls smoothly
-    const margin = ARENA_PAD + 28;
-    if (sq.x < margin) { sq.x = margin; sq.vx = Math.max(0, sq.vx); sq.knockVx = Math.max(0, sq.knockVx); }
-    if (sq.x > WORLD_W - margin) { sq.x = WORLD_W - margin; sq.vx = Math.min(0, sq.vx); sq.knockVx = Math.min(0, sq.knockVx); }
-    if (sq.y < margin) { sq.y = margin; sq.vy = Math.max(0, sq.vy); sq.knockVy = Math.max(0, sq.knockVy); }
-    if (sq.y > WORLD_H - margin) { sq.y = WORLD_H - margin; sq.vy = Math.min(0, sq.vy); sq.knockVy = Math.min(0, sq.knockVy); }
-
-    // Update bouncy Fibonacci formation minions
-    const moveSpd = Math.hypot(sq.vx, sq.vy);
-    const orbitSpin = state.time * 0.38;
-    const spacing = sq.armyCount > 45 ? 16.5 : 18.2;
-    for (let i = 0; i < sq.minions.length; i++) {
-      const m = sq.minions[i];
-      if (m.popScale < 1) m.popScale = Math.min(1, m.popScale + dt * 5.2);
-      if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
-      if (m.lungeT > 0) m.lungeT = Math.max(0, m.lungeT - dt * 4.5);
-
-      const ang = i * GOLDEN_ANGLE + orbitSpin * (i % 2 === 0 ? 1 : -0.6);
-      const rad = 30 + Math.sqrt(i + 1) * spacing;
-      const slotX = sq.x + Math.cos(ang) * rad;
-      const slotY = sq.y + Math.sin(ang) * rad;
-
-      const dx = slotX - m.x;
-      const dy = slotY - m.y;
-      m.vx = lerp(m.vx, dx * 9.5, Math.min(1, dt * 11));
-      m.vy = lerp(m.vy, dy * 9.5, Math.min(1, dt * 11));
-      m.x += m.vx * dt;
-      m.y += m.vy * dt;
-
-      // Keep inside arena
-      m.x = clamp(m.x, ARENA_PAD + 14, WORLD_W - ARENA_PAD - 14);
-      m.y = clamp(m.y, ARENA_PAD + 14, WORLD_H - ARENA_PAD - 14);
-
-      m.phase += dt * (7.5 + moveSpd * 0.025);
     }
   }
 
-  // ===== RIVAL AI =====
-  function updateRivalAI(sq, dt) {
-    if (!sq.alive || sq.isPlayer) return;
+  function updateBotAI(sq, dt) {
     sq.aiTimer -= dt;
-    if (sq.aiTimer > 0) return;
-    sq.aiTimer = randRange(0.18, 0.30);
+    const myPow = getSquadPower(sq);
 
-    // Starter Red Scout drifts calmly near the opening lane for a crisp 2-second crush!
-    if (sq.aiIsStarterScout && state.runTime < 8.5) {
-      sq.aiState = 'roam';
-      sq.targetAngle = Math.sin(state.runTime * 0.9) * 0.45;
-      sq.moveMag = 0.55;
-      return;
-    }
-    sq.aiIsStarterScout = false;
+    if (sq.aiTimer <= 0) {
+      sq.aiTimer = sq.isBoss ? 0.25 : 0.35 + Math.random() * 0.35;
 
-    const myPower = getSquadPower(sq);
-    let fleeX = 0;
-    let fleeY = 0;
-    let fleeing = false;
-    let bestPrey = null;
-    let bestPreyScore = -Infinity;
-
-    for (let i = 0; i < state.squads.length; i++) {
-      const other = state.squads[i];
-      if (!other.alive || other.id === sq.id) continue;
-      const dx = other.x - sq.x;
-      const dy = other.y - sq.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const otherPower = getSquadPower(other);
-
-      // Flee bigger threats or berserk player pushing back
-      const berserkDanger = other.isPlayer && other.berserkTimer > 0 && dist < 390 && (!sq.isApex || otherPower >= myPower * 0.9);
-      const danger = otherPower > myPower * 1.16 || berserkDanger;
-      if (danger && dist < 460) {
-        const weight = (460 - dist) / 460;
-        fleeX -= (dx / dist) * weight;
-        fleeY -= (dy / dist) * weight;
-        fleeing = true;
-      } else if (sq.isApex && other.isPlayer && myPower > otherPower) {
-        // Apex Rivals actively hunt the player whenever stronger (after brief opening lane grace)
-        const huntRange = state.runTime < 7.5 ? 520 : 1420;
-        if (dist < huntRange) {
-          const score = 1900 - dist + (myPower - otherPower) * 8;
-          if (score > bestPreyScore) {
-            bestPreyScore = score;
-            bestPrey = other;
+      // Apex Boss relentlessly hunts the largest living non-boss squad (or player)
+      if (sq.isBoss) {
+        let target = state.player && state.player.alive ? state.player : null;
+        let topCount = target ? target.armyCount : 0;
+        for (let i = 0; i < state.squads.length; i++) {
+          const o = state.squads[i];
+          if (o && o.alive && !o.isBoss && o.armyCount > topCount + 6) {
+            topCount = o.armyCount;
+            target = o;
           }
         }
-      } else if (otherPower < myPower * (sq.isApex ? 0.92 : 0.85) && dist < (sq.isApex ? 760 : 580)) {
-        const score = (sq.isApex ? 760 : 580) - dist + (myPower - otherPower) * 4;
-        if (score > bestPreyScore) {
-          bestPreyScore = score;
-          bestPrey = other;
+        if (target) {
+          sq.aiGoalX = target.x;
+          sq.aiGoalZ = target.z;
+        }
+      } else {
+        // Check nearby danger first (flee larger squad)
+        let threat = null;
+        let threatDist = 18.0;
+        let prey = null;
+        let preyDist = 24.0;
+
+        for (let i = 0; i < state.squads.length; i++) {
+          const o = state.squads[i];
+          if (!o || !o.alive || o.id === sq.id) continue;
+          const d = Math.hypot(o.x - sq.x, o.z - sq.z);
+          const oPow = getSquadPower(o);
+          if (oPow > myPow * 1.12 && d < threatDist) {
+            threatDist = d;
+            threat = o;
+          } else if (myPow > oPow * 1.15 && d < preyDist) {
+            // Avoid unfair instant spawn-camping of player in first 4 seconds
+            if (o.isPlayer && state.runTime < 4.5) continue;
+            preyDist = d;
+            prey = o;
+          }
+        }
+
+        if (threat) {
+          const awayA = Math.atan2(sq.z - threat.z, sq.x - threat.x);
+          sq.aiGoalX = sq.x + Math.cos(awayA) * 16;
+          sq.aiGoalZ = sq.z + Math.sin(awayA) * 16;
+        } else if (prey) {
+          sq.aiGoalX = prey.x;
+          sq.aiGoalZ = prey.z;
+        } else {
+          // Seek closest treasure chest or neutral recruit cluster
+          let bestDist = 999;
+          let gx = sq.aiGoalX;
+          let gz = sq.aiGoalZ;
+          for (let c = 0; c < state.chests.length; c++) {
+            const ch = state.chests[c];
+            const d = Math.hypot(ch.x - sq.x, ch.z - sq.z) * 0.72;
+            if (d < bestDist) { bestDist = d; gx = ch.x; gz = ch.z; }
+          }
+          for (let n = 0; n < state.neutrals.length; n++) {
+            const nu = state.neutrals[n];
+            const d = Math.hypot(nu.x - sq.x, nu.z - sq.z);
+            if (d < bestDist) { bestDist = d; gx = nu.x; gz = nu.z; }
+          }
+          if (bestDist < 900) {
+            sq.aiGoalX = gx;
+            sq.aiGoalZ = gz;
+          } else {
+            const pt = randomArenaPoint(8, ARENA_RADIUS - 10);
+            sq.aiGoalX = pt.x;
+            sq.aiGoalZ = pt.z;
+          }
         }
       }
     }
 
-    if (fleeing) {
-      // Steer away from walls while fleeing
-      if (sq.x < 340) fleeX += 0.9;
-      if (sq.x > WORLD_W - 340) fleeX -= 0.9;
-      if (sq.y < 340) fleeY += 0.9;
-      if (sq.y > WORLD_H - 340) fleeY -= 0.9;
-      sq.aiState = 'flee';
-      sq.targetAngle = Math.atan2(fleeY, fleeX);
-      sq.moveMag = 1.0;
-      return;
-    }
-
-    if (bestPrey) {
-      const leadT = sq.isApex && bestPrey.isPlayer ? 0.26 : 0.12;
-      const aimX = clamp(bestPrey.x + bestPrey.vx * leadT, ARENA_PAD + 40, WORLD_W - ARENA_PAD - 40);
-      const aimY = clamp(bestPrey.y + bestPrey.vy * leadT, ARENA_PAD + 40, WORLD_H - ARENA_PAD - 40);
-      sq.aiState = 'chase';
-      sq.targetAngle = Math.atan2(aimY - sq.y, aimX - sq.x);
-      sq.moveMag = 1.0;
-      return;
-    }
-
-    // Seek nearby Boss Chest if strong enough
-    if (sq.armyCount >= 11 && state.chests.length > 0) {
-      let nearestChest = null;
-      let nearestD = sq.isApex ? 940 : 540;
-      for (let i = 0; i < state.chests.length; i++) {
-        const d = Math.hypot(state.chests[i].x - sq.x, state.chests[i].y - sq.y);
-        if (d < nearestD) {
-          nearestD = d;
-          nearestChest = state.chests[i];
-        }
-      }
-      if (nearestChest) {
-        sq.aiState = 'chest';
-        sq.targetAngle = Math.atan2(nearestChest.y - sq.y, nearestChest.x - sq.x);
-        sq.moveMag = 0.95;
-        return;
-      }
-    }
-
-    // Seek nearest neutral recruit
-    let bestTarget = null;
-    let bestDist = sq.isApex ? 840 : 480;
-    for (let i = 0; i < state.neutrals.length; i++) {
-      const n = state.neutrals[i];
-      const d = Math.hypot(n.x - sq.x, n.y - sq.y);
-      if (d < bestDist) {
-        bestDist = d;
-        bestTarget = n;
-      }
-    }
-
-    if (!bestTarget) {
-      bestDist = sq.isApex ? 680 : 480;
-      for (let i = 0; i < state.gems.length; i++) {
-        const g = state.gems[i];
-        const d = Math.hypot(g.x - sq.x, g.y - sq.y);
-        if (d < bestDist) {
-          bestDist = d;
-          bestTarget = g;
-        }
-      }
-    }
-
-    if (bestTarget) {
-      sq.aiState = 'recruit';
-      sq.targetAngle = Math.atan2(bestTarget.y - sq.y, bestTarget.x - sq.x);
-      sq.moveMag = sq.isApex ? 0.96 : 0.88;
-    } else if (sq.isApex && state.runTime >= 7.5 && state.player && state.player.alive && myPower > getSquadPower(state.player)) {
-      // Stalk toward player from across the colosseum when stronger
-      sq.aiState = 'chase';
-      sq.targetAngle = Math.atan2(state.player.y - sq.y, state.player.x - sq.x);
-      sq.moveMag = 0.96;
+    // Keep AI comfortably inside circular Colosseum
+    const distFromCenter = Math.hypot(sq.x, sq.z);
+    if (distFromCenter > ARENA_RADIUS - 6.5) {
+      sq.targetAngle = Math.atan2(-sq.z, -sq.x);
     } else {
-      // Patrol gently inward from borders
-      sq.aiState = 'roam';
-      sq.aiWanderAngle += randRange(-0.55, 0.55);
-      if (sq.x < 340 || sq.x > WORLD_W - 340 || sq.y < 340 || sq.y > WORLD_H - 340) {
-        sq.aiWanderAngle = Math.atan2(WORLD_H * 0.5 - sq.y, WORLD_W * 0.5 - sq.x) + randRange(-0.4, 0.4);
-      }
-      sq.targetAngle = sq.aiWanderAngle;
-      sq.moveMag = 0.78;
+      sq.targetAngle = Math.atan2(sq.aiGoalZ - sq.z, sq.aiGoalX - sq.x);
     }
   }
 
-  // ===== PICKUPS, MAGNETISM & BOSS CHESTS =====
-  function updatePickupsAndChests(dt) {
+  function updateSquadMotion(sq, dt) {
+    const cfgSpd = clamp(Number(getCfg().gameSpeed) || 1.0, 0.7, 1.5);
+    const turnRate = sq.isPlayer ? 11.5 : (sq.isBoss ? 5.2 : 6.8);
+    sq.angle = moveAngleTowards(sq.angle, sq.targetAngle, turnRate * dt);
+
+    let spd = sq.speed * cfgSpd;
+    if (sq.isPlayer) {
+      spd *= getSpeedMultForLv(cloudState.moveSpeedLv);
+      if (state.magnetTimer > 0) spd *= 1.30; // +30% speed during BERSERK MAGNET!
+      // Gentle idle patrol only after player begins moving (keeps opening frame poised!)
+      if (!state.started) spd = 0;
+    } else {
+      // Slight army weight scaling so giant squads aren't unfairly fast
+      spd *= clamp(1.04 - sq.armyCount * 0.0022, 0.80, 1.04);
+      if (!state.started) spd *= 0.42;
+    }
+
+    sq.vx = Math.cos(sq.angle) * spd;
+    sq.vz = Math.sin(sq.angle) * spd;
+    sq.x += sq.vx * dt;
+    sq.z += sq.vz * dt;
+
+    // Circular Colosseum wall clamp
+    const lim = ARENA_RADIUS - 1.4;
+    const d = Math.hypot(sq.x, sq.z);
+    if (d > lim) {
+      const s = lim / d;
+      sq.x *= s;
+      sq.z *= s;
+    }
+
+    sq.marchPhase += dt * (spd > 0.5 ? 11.5 : 3.2);
+    if (sq.clashCooldown > 0) sq.clashCooldown = Math.max(0, sq.clashCooldown - dt);
+    if (sq.clashAnim > 0) sq.clashAnim = Math.max(0, sq.clashAnim - dt * 3.5);
+
+    // Update orbiting 3D mini-warriors in golden-angle legion formation
+    const count = sq.units.length;
+    const formationSpread = sq.isBoss ? 0.92 : 0.74;
+    const baseRing = sq.isBoss ? 2.15 : 1.55;
+    for (let i = 0; i < count; i++) {
+      const u = sq.units[i];
+      const r = baseRing + Math.sqrt(i + 1) * formationSpread;
+      const a = i * GOLDEN_ANGLE + state.runTime * (sq.isPlayer && state.magnetTimer > 0 ? 1.15 : 0.28);
+      const tx = sq.x + Math.cos(a) * r;
+      const tz = sq.z + Math.sin(a) * r;
+      const pull = clamp(8.5 * dt, 0, 0.65);
+      u.x = lerp(u.x, tx, pull);
+      u.z = lerp(u.z, tz, pull);
+
+      // Keep unit inside arena
+      const ud = Math.hypot(u.x, u.z);
+      if (ud > ARENA_RADIUS - 0.6) {
+        const s = (ARENA_RADIUS - 0.6) / ud;
+        u.x *= s;
+        u.z *= s;
+      }
+      u.phase += dt * (spd > 0.5 ? 12.2 : 3.4);
+      u.popScale = Math.min(1, u.popScale + dt * 5.2);
+      if (u.swing > 0) u.swing = Math.max(0, u.swing - dt * 4.5);
+    }
+
+    // Sync Commander 3D mesh
+    const m = sq.mesh;
+    m.root.position.set(sq.x, 0, sq.z);
+    // Face heading cleanly (commander local +Z is forward)
+    m.rig.rotation.y = Math.atan2(Math.cos(sq.angle), Math.sin(sq.angle));
+    const hop = spd > 0.5 ? Math.abs(Math.sin(sq.marchPhase)) * 0.24 : Math.sin(sq.marchPhase) * 0.04;
+    m.rig.position.y = hop;
+    m.rig.rotation.x = spd > 0.5 ? 0.09 : 0;
+
+    // Spin command XZ ring strictly on rotation.y!
+    m.cmdRing.rotation.y += dt * (sq.isBoss ? -1.4 : 0.9);
+    const ringR = getSquadRadius(sq) * 0.95;
+    m.cmdRing.scale.set(ringR, 1, ringR);
+
+    // Weapon swing & cape flutter
+    if (m.weaponPivot) {
+      const swing = Math.sin(sq.marchPhase) * 0.22 + sq.clashAnim * 1.15;
+      m.weaponPivot.rotation.x = swing;
+    }
+    if (m.cape) {
+      m.cape.rotation.x = 0.22 + (spd > 0.5 ? 0.28 : 0.05) + Math.sin(sq.marchPhase * 1.5) * 0.08;
+    }
+
+    if (sq.isPlayer) {
+      if (m.halo && m.halo.visible) {
+        m.halo.rotation.y += dt * 2.2;
+      }
+      if (m.crown && m.crown.visible) {
+        m.crown.rotation.y += dt * 1.8;
+        m.crown.position.y = 2.38 + Math.sin(state.runTime * 4.0) * 0.12;
+      }
+      // Berserk Magnet swirling golden XZ vortex (spins strictly on rotation.y!)
+      const magOn = state.magnetTimer > 0;
+      if (m.vortexOuter) {
+        m.vortexOuter.visible = magOn;
+        if (magOn) {
+          const mr = getPlayerMagnetRadius();
+          m.vortexOuter.scale.set(mr * 0.95, 1, mr * 0.95);
+          m.vortexOuter.rotation.y += dt * 4.4;
+        }
+      }
+      if (m.vortexInner) {
+        m.vortexInner.visible = magOn;
+        if (magOn) {
+          const mr = getPlayerMagnetRadius() * (0.58 + Math.sin(state.runTime * 14) * 0.06);
+          m.vortexInner.scale.set(mr, 1.4, mr);
+          m.vortexInner.rotation.y -= dt * 5.6;
+        }
+      }
+    }
+  }
+
+  function updateNeutralsAndChests(dt) {
     const p = state.player;
-    const baseMagnet = getPlayerMagnetRange();
-    const playerMagnet = p && p.alive ? (p.berserkTimer > 0 ? baseMagnet * 2.35 : baseMagnet) : 145;
+    const pMagR = p && p.alive ? getPlayerMagnetRadius() : 0;
 
-    // 1. Neutral Recruits (bob + magnetize into nearby squads!)
+    // 1. Neutral Recruits suction & collection
     for (let i = state.neutrals.length - 1; i >= 0; i--) {
-      const n = state.neutrals[i];
-      n.phase += dt * 7.2;
-      if (n.convertedGrace > 0) n.convertedGrace = Math.max(0, n.convertedGrace - dt);
+      const nu = state.neutrals[i];
+      nu.phase += dt * 4.5;
+      nu.pulling = false;
 
-      n.x += n.vx * dt;
-      n.y += n.vy * dt;
-      n.vx *= Math.pow(0.06, dt);
-      n.vy *= Math.pow(0.06, dt);
-      n.x = clamp(n.x, ARENA_PAD + 24, WORLD_W - ARENA_PAD - 24);
-      n.y = clamp(n.y, ARENA_PAD + 24, WORLD_H - ARENA_PAD - 24);
-
-      let bestSq = null;
-      let bestDist = Infinity;
-      for (let s = 0; s < state.squads.length; s++) {
-        const sq = state.squads[s];
-        if (!sq.alive) continue;
-        const dist = Math.hypot(sq.x - n.x, sq.y - n.y);
-        const pullR = sq.isPlayer
-          ? Math.max(playerMagnet, getSquadRadius(sq.armyCount) + 65)
-          : (getSquadRadius(sq.armyCount) + (sq.isApex ? 105 : 46));
-        if (dist < pullR && dist < bestDist) {
-          bestDist = dist;
-          bestSq = sq;
-        }
-      }
-
-      if (bestSq && n.convertedGrace <= 0) {
-        const captureR = Math.max(46, getSquadRadius(bestSq.armyCount) * 0.78);
-        if (bestDist <= captureR) {
+      // Player magnet suction
+      if (p && p.alive) {
+        const dx = p.x - nu.x;
+        const dz = p.z - nu.z;
+        const dist = Math.hypot(dx, dz);
+        const collectR = Math.max(2.6, getSquadRadius(p) * 0.78);
+        if (dist < collectR) {
+          addUnitsToSquad(p, 1);
+          awardCash(12 + state.comboCount * 2, false);
+          spawnSparks(nu.x, 0.8, nu.z, 4, '#ffe078');
+          SFX.recruit(state.runTime);
+          hapticCoinTick(state.runTime);
           state.neutrals.splice(i, 1);
-          if (bestSq.isPlayer || bestSq.armyCount < (bestSq.isApex ? MAX_APEX_ARMY : 72)) {
-            addUnitsToSquad(bestSq, 1, n.x, n.y);
-          }
-          if (bestSq.isPlayer) {
-            SFX.recruit();
-            hapticTap();
-            spawnBurstParticles(n.x, n.y, '#67e8f9', 6, 150);
-            spawnFloatingText(n.x, n.y - 14, '+1', '#67e8f9', 0.92);
-          }
+          continue;
+        } else if (dist < pMagR) {
+          nu.pulling = true;
+          const pullSpd = state.magnetTimer > 0 ? 28.0 : 15.5;
+          nu.x += (dx / dist) * pullSpd * dt;
+          nu.z += (dz / dist) * pullSpd * dt;
           continue;
         }
-        // Smooth magnetic suction toward squad!
-        const dx = bestSq.x - n.x;
-        const dy = bestSq.y - n.y;
-        const pullSpd = bestSq.isPlayer && bestSq.berserkTimer > 0 ? 740 : (bestSq.isApex ? 560 : 410);
-        n.x += (dx / (bestDist || 1)) * pullSpd * dt;
-        n.y += (dy / (bestDist || 1)) * pullSpd * dt;
       }
-    }
 
-    // 2. Golden XP Gems
-    for (let i = state.gems.length - 1; i >= 0; i--) {
-      const g = state.gems[i];
-      g.phase += dt * 5.2;
-
-      let collector = null;
-      let bestDist = Infinity;
+      // Rival squad recruit collection
       for (let s = 0; s < state.squads.length; s++) {
         const sq = state.squads[s];
-        if (!sq.alive) continue;
-        const dist = Math.hypot(sq.x - g.x, sq.y - g.y);
-        const pullR = sq.isPlayer
-          ? Math.max(playerMagnet, getSquadRadius(sq.armyCount) + 75)
-          : (getSquadRadius(sq.armyCount) + (sq.isApex ? 95 : 38));
-        if (dist < pullR && dist < bestDist) {
-          bestDist = dist;
-          collector = sq;
+        if (!sq || !sq.alive || sq.isPlayer || sq.isBoss) continue;
+        const d = Math.hypot(sq.x - nu.x, sq.z - nu.z);
+        if (d < Math.max(2.3, getSquadRadius(sq) * 0.68)) {
+          if (sq.armyCount < 72) addUnitsToSquad(sq, 1);
+          state.neutrals.splice(i, 1);
+          break;
         }
-      }
-
-      if (collector) {
-        const grabR = Math.max(38, getSquadRadius(collector.armyCount) * 0.65);
-        if (bestDist <= grabR) {
-          state.gems.splice(i, 1);
-          if (collector.isPlayer) {
-            state.playerXp += g.value;
-            const goldGain = Math.round(15 * getCoinMultiplier());
-            state.runGold += goldGain;
-            SFX.coin(state.time);
-            hapticCoinTap(state.time);
-            spawnBurstParticles(g.x, g.y, '#fde047', 4, 125);
-            if (state.playerXp >= 5) {
-              state.playerXp -= 5;
-              addUnitsToSquad(collector, 1, g.x, g.y);
-              spawnFloatingText(collector.x, collector.y - 44, '+1 XP UNIT!', '#fef08a', 0.96);
-            }
-          } else {
-            collector.aiXp = (collector.aiXp || 0) + g.value;
-            const xpReq = collector.isApex ? 2 : 4;
-            if (collector.aiXp >= xpReq) {
-              collector.aiXp -= xpReq;
-              if (collector.armyCount < (collector.isApex ? MAX_APEX_ARMY : 72)) {
-                addUnitsToSquad(collector, 1, g.x, g.y);
-              }
-            }
-          }
-          continue;
-        }
-        const dx = collector.x - g.x;
-        const dy = collector.y - g.y;
-        const pullSpd = collector.isPlayer && collector.berserkTimer > 0 ? 820 : (collector.isApex ? 600 : 480);
-        g.x += (dx / (bestDist || 1)) * pullSpd * dt;
-        g.y += (dy / (bestDist || 1)) * pullSpd * dt;
       }
     }
 
-    // 3. Timed Golden Boss Chests
-    const cfg = getCfg();
-    state.chestSpawnTimer -= dt;
-    if (state.chestSpawnTimer <= 0) {
-      const interval = cfg.chestFrequency === 'insane' ? 11.5 : (cfg.chestFrequency === 'normal' ? 22.0 : 16.0);
-      state.chestSpawnTimer = interval;
-      spawnBossChest(state.runTime < 15);
+    // Replenish neutral clusters to keep the arena lush & juicy
+    if (state.neutrals.length < 44) {
+      const pt = randomArenaPoint(6, ARENA_RADIUS - 7);
+      spawnNeutralCluster(pt.x, pt.z, 5);
     }
 
+    // 2. Glowing 3D Gold Treasure Chests
     for (let i = state.chests.length - 1; i >= 0; i--) {
       const ch = state.chests[i];
-      ch.pulse += dt * 4.5;
-      ch.life -= dt;
-      if (ch.hitFlash > 0) ch.hitFlash = Math.max(0, ch.hitFlash - dt);
-      if (ch.life <= 0) {
-        state.chests.splice(i, 1);
-        continue;
-      }
+      ch.phase += dt * 3.0;
+      ch.mesh.body.position.y = 0.55 + Math.sin(ch.phase) * 0.14;
+      ch.mesh.body.rotation.y += dt * 0.85;
+      ch.mesh.ring.rotation.y -= dt * 1.8;
+      const pulse = 1.65 + Math.sin(ch.phase * 1.6) * 0.16;
+      ch.mesh.ring.scale.set(pulse, 1, pulse);
 
+      let crackedBy = null;
       for (let s = 0; s < state.squads.length; s++) {
         const sq = state.squads[s];
-        if (!sq.alive) continue;
-        const dist = Math.hypot(sq.x - ch.x, sq.y - ch.y);
-        const reach = getSquadRadius(sq.armyCount) + 46;
-        if (dist < reach) {
-          const dps = 38 + Math.sqrt(sq.armyCount) * 24 * (ERAS[sq.eraIdx]?.dmg || 1) * (sq.berserkTimer > 0 ? 2.4 : 1.0);
-          ch.hp -= dps * dt;
-          ch.hitFlash = 0.12;
-          if (Math.random() < dt * 16) {
-            spawnSlashArc(ch.x + randRange(-26, 26), ch.y + randRange(-26, 26), randRange(0, Math.PI * 2), '#fef08a');
-            spawnBurstParticles(ch.x, ch.y, '#fde047', 2, 170);
-            if (sq.isPlayer) {
-              SFX.clash(state.time);
-              hapticTap();
-            }
-          }
-          if (ch.hp <= 0) {
-            crackBossChest(ch, sq);
-            break;
-          }
+        if (!sq || !sq.alive || sq.isBoss) continue;
+        if (!sq.isPlayer && state.runTime < 3.5) continue;
+        if (Math.hypot(sq.x - ch.x, sq.z - ch.z) < getSquadRadius(sq) + 1.4) {
+          crackedBy = sq;
+          break;
         }
       }
+
+      if (crackedBy) {
+        addUnitsToSquad(crackedBy, ch.bonusUnits);
+        spawnShockwave(ch.x, ch.z, 9.5, '#ffd85e', 0.58, true);
+        spawnSparks(ch.x, 1.2, ch.z, 22, '#ffe078');
+        if (crackedBy.isPlayer) {
+          state.chestsCracked++;
+          state.hitStopTimer = Math.max(state.hitStopTimer, 0.065);
+          state.shakeMag = Math.max(state.shakeMag, 0.45);
+          const cashBonus = Math.round(ch.bonusGold * (1 + state.comboCount * 0.15));
+          spawnCoinFountain(ch.x, ch.z, 14, Math.max(15, Math.round(cashBonus / 14)));
+          awardCash(cashBonus, true);
+          incrementCombo('TREASURE CRACKED');
+          SFX.chest();
+          hapticHeavy();
+          addFloatText(ch.x, 2.8, ch.z, `+${ch.bonusUnits} UNITS · +$${cashBonus}`, '#9e6208', 1.18);
+        }
+        if (ch.mesh.root.parent) ch.mesh.root.parent.remove(ch.mesh.root);
+        state.chests.splice(i, 1);
+      }
     }
 
-    maintainWorldPickups();
-  }
-
-  // ===== SQUAD VS SQUAD COMBAT (MINION-FIRST SHEDDING & SWARM CRUSH!) =====
-  function handleSquadWiped(loser, winner) {
-    if (!loser.alive) return;
-    loser.alive = false;
-
-    // Launch rival leader + any remaining minions flying as ragdolls!
-    spawnRagdoll(
-      loser.x,
-      loser.y,
-      (loser.x - winner.x) * 3.4 + randRange(-140, 140),
-      (loser.y - winner.y) * 3.4 + randRange(-140, 140),
-      440,
-      loser.isPlayer,
-      loser.color,
-      true
-    );
-    for (let i = 0; i < Math.min(loser.minions.length, 8); i++) {
-      const m = loser.minions[i];
-      spawnRagdoll(
-        m.x,
-        m.y,
-        randRange(-440, 440),
-        randRange(-440, 440),
-        randRange(280, 460),
-        loser.isPlayer,
-        loser.color,
-        false
-      );
-    }
-    loser.minions.length = 0;
-
-    if (loser.isPlayer) {
-      // Player fell — smooth dramatic slow-mo into Result & Upgrades screen
-      state.phase = 'DYING';
-      state.deathDelayTimer = 0.85;
-      state.slowMoTimer = 0.65;
-      state.shake = 22;
-      state.screenFlash = 0.45;
-      state.screenFlashColor = '#ef4444';
-      state.deathCause = winner ? `Overwhelmed by ${winner.name} (${winner.armyCount} units)` : 'Fallen in battle';
-      SFX.death();
-      hapticError();
-      return;
-    }
-
-    // Queue rival respawn so the 8-squad arena stays vibrant
-    state.respawnQueue.push({
-      timer: randRange(3.2, 5.2),
-      specIdx: state.nextRivalSpecIdx++,
-      wasApex: Boolean(loser.isApex),
-    });
-
-    if (winner && winner.isPlayer) {
-      // INSTANT DOPAMINE PAYOFF: 60ms hit-stop, 40 spinning gold coins + recruit conversions + tactical Berserk CD refund
-      state.crushes++;
-      state.crushStreak = state.crushStreakTimer > 0 ? state.crushStreak + 1 : 1;
-      state.crushStreakTimer = 6.5;
-
-      state.hitStopTimer = 0.06; // 60ms tactile hit-stop!
-      state.shake = Math.max(state.shake, 19);
-      state.zoomPop = 0.085;
-      state.screenFlash = 0.34;
-      state.screenFlashColor = '#fef08a';
-
-      // Refund -2.5s off BERSERK MAGNET cooldown on squad wipe
-      const prevCd = winner.berserkCd;
-      if (prevCd > 0) {
-        winner.berserkCd = Math.max(0, prevCd - BERSERK_WIPE_REFUND);
-      }
-
-      // 40 physical spinning gold coins guaranteed >= $650 payout (scales with streak, Apex bounty & Coin Value upgrade)
-      const coinCount = 40;
-      const apexBonus = loser.isApex ? 220 : 0;
-      const basePerCoin = Math.ceil((650 + apexBonus + Math.min(4, state.crushStreak - 1) * 140) / coinCount);
-      const totalPayout = Math.round(coinCount * basePerCoin * getCoinMultiplier());
-      spawnCoinsFountain(loser.x, loser.y, coinCount, basePerCoin, 335);
-
-      // Convert 2-5 defeated rivals into instant bouncy recruits!
-      const conversions = (state.crushes === 1 ? 3 : clamp(2 + Math.floor(winner.eraIdx * 0.5), 2, 4)) + (loser.isApex ? 1 : 0);
-      for (let c = 0; c < conversions; c++) {
-        spawnNeutralRecruit(loser.x + randRange(-55, 55), loser.y + randRange(-55, 55), true);
-      }
-
-      spawnShockwave(loser.x, loser.y, 235, '#fde047', 11);
-      spawnShockwave(loser.x, loser.y, 165, loser.color, 7);
-      spawnBurstParticles(loser.x, loser.y, '#fef08a', 28, 360);
-      spawnBurstParticles(loser.x, loser.y, loser.lightColor, 18, 300);
-
-      SFX.jackpot();
-      hapticSuccess();
-
-      const streakLabel = loser.isApex
-        ? '👑 APEX CRUSHED!'
-        : (state.crushStreak >= 3 ? `🔥 ${state.crushStreak}x RAMPAGE!` : (state.crushStreak === 2 ? '💥 DOUBLE CRUSH!' : '💥 SWARM CRUSH!'));
-      showBanner(`${streakLabel} +${formatMoney(totalPayout)}`, 'crush');
-      spawnFloatingText(loser.x, loser.y - 44, `${loser.isApex ? 'APEX CRUSH!' : 'SWARM CRUSH!'} +${formatMoney(totalPayout)}`, '#fde047', 1.42);
-      if (prevCd > 0) {
-        const cdText = winner.berserkCd <= 0 ? '⚡ BERSERK READY!' : `⚡ -${BERSERK_WIPE_REFUND.toFixed(1)}s BERSERK`;
-        spawnFloatingText(winner.x, winner.y - 74, cdText, '#67e8f9', 1.05);
-      }
-      updateBerserkButtonUI();
-    } else {
-      // Rival vs Rival wipe drops real coins & gems for player to scavenge!
-      spawnCoinsFountain(loser.x, loser.y, 14, 16, 230);
-      spawnShockwave(loser.x, loser.y, 160, loser.color, 7);
-      spawnBurstParticles(loser.x, loser.y, loser.lightColor, 16, 260);
-      if (winner && winner.alive) {
-        const cap = winner.isApex ? MAX_APEX_ARMY : 72;
-        const gain = Math.min(Math.max(0, cap - winner.armyCount), winner.isApex ? 5 : 2);
-        if (gain > 0) addUnitsToSquad(winner, gain, loser.x, loser.y);
-      }
+    // Chest spawn pacing
+    const freq = getCfg().chestFrequency || 'high';
+    const chestCd = freq === 'insane' ? 4.8 : (freq === 'normal' ? 11.5 : 7.5);
+    state.chestSpawnTimer -= dt;
+    if (state.chestSpawnTimer <= 0) {
+      state.chestSpawnTimer = chestCd;
+      spawnBossChest();
     }
   }
 
-  function resolveSquadCombat(dt) {
+  function resolveSquadClashes(dt) {
     for (let i = 0; i < state.squads.length; i++) {
       const a = state.squads[i];
-      if (!a.alive) continue;
-
+      if (!a || !a.alive) continue;
       for (let j = i + 1; j < state.squads.length; j++) {
         const b = state.squads[j];
-        if (!b.alive) continue;
+        if (!b || !b.alive) continue;
 
         const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const radA = getSquadRadius(a.armyCount);
-        const radB = getSquadRadius(b.armyCount);
-        const engageDist = radA + radB + 14;
+        const dz = b.z - a.z;
+        const dist = Math.hypot(dx, dz);
+        const touchR = (getSquadRadius(a) + getSquadRadius(b)) * 0.72;
+        if (dist > touchR) continue;
 
-        if (dist >= engageDist) continue;
-
-        const nx = dx / dist;
-        const ny = dy / dist;
-
-        // Berserk Magnet Knockback Shield: blast bigger enemies away continuously!
-        if (a.isPlayer && a.berserkTimer > 0 && b.armyCount > a.armyCount * 0.9) {
-          b.knockVx += nx * 460 * dt * 6;
-          b.knockVy += ny * 460 * dt * 6;
-          if (Math.random() < dt * 14) {
-            spawnBurstParticles((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, '#38bdf8', 3, 210);
-          }
-          continue;
-        }
-        if (b.isPlayer && b.berserkTimer > 0 && a.armyCount > b.armyCount * 0.9) {
-          a.knockVx -= nx * 460 * dt * 6;
-          a.knockVy -= ny * 460 * dt * 6;
-          if (Math.random() < dt * 14) {
-            spawnBurstParticles((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, '#38bdf8', 3, 210);
-          }
-          continue;
+        // Soft separation push so armies visibly clash along frontlines
+        if (dist > 0.01) {
+          const push = (touchR - dist) * 0.18;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          a.x -= nx * push;
+          a.z -= nz * push;
+          b.x += nx * push;
+          b.z += nz * push;
         }
 
-        // Soft physical body separation so squads clash crisply at the frontline
-        const overlap = engageDist - dist;
-        if (overlap > 12) {
-          const push = Math.min(overlap * 1.4, 90) * dt;
-          a.x -= nx * push * 0.5;
-          a.y -= ny * push * 0.5;
-          b.x += nx * push * 0.5;
-          b.y += ny * push * 0.5;
-        }
+        if (a.clashCooldown > 0 && b.clashCooldown > 0) continue;
+        a.clashCooldown = 0.085;
+        b.clashCooldown = 0.085;
+        a.clashAnim = 1.0;
+        b.clashAnim = 1.0;
+
+        // Swing front warrior weapons
+        for (let k = 0; k < Math.min(8, a.units.length); k++) a.units[k].swing = 1.0;
+        for (let k = 0; k < Math.min(8, b.units.length); k++) b.units[k].swing = 1.0;
 
         const powA = getSquadPower(a);
         const powB = getSquadPower(b);
-        const ratioAtoB = powA / Math.max(1, powB);
-        const ratioBtoA = powB / Math.max(1, powA);
+        const mx = (a.x + b.x) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        spawnSparks(mx, 0.9, mz, 5, '#ffe89a');
 
-        // Frontline slash FX at midpoint
-        const midX = a.x + nx * (radA * 0.72);
-        const midY = a.y + ny * (radA * 0.72);
-        if (Math.random() < dt * 22) {
-          spawnSlashArc(midX + randRange(-24, 24), midY + randRange(-24, 24), Math.atan2(ny, nx) + randRange(-0.9, 0.9), '#ffffff');
-          if (a.isPlayer || b.isPlayer) {
-            SFX.clash(state.time);
-          }
+        if (a.isPlayer || b.isPlayer) {
+          SFX.clash(state.runTime);
+          hapticLight();
         }
 
-        // Calculate damage rates (units shed per second)
-        // Overwhelming advantage (>2.1x) deals fast crushing blows with ZERO self-losses!
-        let dmgToB = (3.4 + Math.sqrt(powA) * 1.75) * clamp(ratioAtoB, 0.45, 3.2);
-        let dmgToA = (3.4 + Math.sqrt(powB) * 1.75) * clamp(ratioBtoA, 0.45, 3.2);
+        const winner = powA >= powB ? a : b;
+        const loser = powA >= powB ? b : a;
+        const ratio = Math.max(powA, powB) / Math.max(1, Math.min(powA, powB));
+        const lossAmt = ratio > 1.65 ? 3 : (ratio > 1.25 ? 2 : 1);
 
-        if (ratioAtoB >= 2.1 || (a.isPlayer && a.berserkTimer > 0)) dmgToA = 0;
-        if (ratioBtoA >= 2.1 || (b.isPlayer && b.berserkTimer > 0)) dmgToB = 0;
+        removeUnitsFromSquad(loser, lossAmt);
 
-        // Starter Red Scout melts ultra-fast when player slams into it!
-        if (a.isPlayer && b.aiIsStarterScout && b.armyCount <= 6 && a.armyCount >= 6) {
-          dmgToB *= 2.8;
-          dmgToA = 0;
-        } else if (b.isPlayer && a.aiIsStarterScout && a.armyCount <= 6 && b.armyCount >= 6) {
-          dmgToA *= 2.8;
-          dmgToB = 0;
+        // Winner absorbs converted warriors from smaller rival!
+        if (winner.isPlayer && ratio >= 1.05) {
+          addUnitsToSquad(winner, Math.min(lossAmt, 2));
+        } else if (!winner.isBoss && ratio >= 1.1 && winner.armyCount < 78) {
+          addUnitsToSquad(winner, 1);
         }
 
-        // Cap player minion-shedding rate so giant bosses visibly peel outer minions (zero cheap 1-frame wipes!)
-        if (a.isPlayer) dmgToA = Math.min(dmgToA, 14);
-        if (b.isPlayer) dmgToB = Math.min(dmgToB, 14);
-
-        // Player clutch grace frames prevent cheap 1-frame wipes!
-        if (a.isPlayer && a.clutchGraceTimer > 0) dmgToA = 0;
-        if (b.isPlayer && b.clutchGraceTimer > 0) dmgToB = 0;
-
-        b.combatAccum += dmgToB * dt;
-        a.combatAccum += dmgToA * dt;
-
-        // Shed B's outer minions first
-        while (b.combatAccum >= 1 && b.alive) {
-          b.combatAccum -= 1;
-          b.hitFlash = 0.14;
-          if (b.isPlayer) {
-            handlePlayerHit(b, a);
-            b.combatAccum = Math.min(b.combatAccum, 0.5);
-            break;
-          } else {
-            shedOuterMinion(b, a.x, a.y, a.isPlayer);
-            if (a.isPlayer) {
-              hapticTap();
-              state.shake = Math.max(state.shake, 5.5);
-            }
-            if (b.armyCount <= 0) {
-              handleSquadWiped(b, a);
-              break;
-            }
-          }
+        // Occasional trade damage if nearly equal
+        if (ratio < 1.18 && Math.random() < 0.42 && winner.armyCount > 2) {
+          removeUnitsFromSquad(winner, 1);
         }
 
-        // Shed A's outer minions first
-        while (a.combatAccum >= 1 && a.alive && b.alive) {
-          a.combatAccum -= 1;
-          a.hitFlash = 0.14;
-          if (a.isPlayer) {
-            handlePlayerHit(a, b);
-            a.combatAccum = Math.min(a.combatAccum, 0.5);
-            break;
-          } else {
-            shedOuterMinion(a, b.x, b.y, b.isPlayer);
-            if (b.isPlayer) {
-              hapticTap();
-              state.shake = Math.max(state.shake, 5.5);
-            }
-            if (a.armyCount <= 0) {
-              handleSquadWiped(a, b);
-              break;
-            }
-          }
+        // Check wipe / absorption!
+        if (loser.armyCount <= 0) {
+          handleSquadWiped(winner, loser);
         }
       }
     }
+  }
 
-    // Prune wiped rivals
+  function handleSquadWiped(winner, loser) {
+    loser.alive = false;
+    spawnShockwave(loser.x, loser.z, loser.isBoss ? 15.0 : 10.0, winner.isPlayer ? '#ffd654' : loser.spec.dot, 0.65, loser.isBoss);
+    spawnSparks(loser.x, 1.2, loser.z, loser.isBoss ? 34 : 20, loser.spec.crest);
+
+    if (loser.isPlayer) {
+      // Player Defeated!
+      state.phase = 'DYING';
+      state.deathDelayTimer = 0.72;
+      state.hitStopTimer = 0.075;
+      state.shakeMag = 0.85;
+      state.killedByName = winner.name;
+      state.pendingRevengeNext = winner.name;
+      state.deathCause = `Overwhelmed by ${winner.name}`;
+      state.victory = false;
+      loser.mesh.root.visible = false;
+      SFX.defeat();
+      hapticHeavy();
+      return;
+    }
+
+    // Rival or Boss Wiped!
+    removeSquadMesh(loser);
+
+    if (winner.isPlayer) {
+      state.wipes++;
+      state.hitStopTimer = 0.065; // Crisp 65ms hit-stop!
+      state.shakeMag = Math.max(state.shakeMag, loser.isBoss ? 0.75 : 0.48);
+
+      // -2.5s Berserk Magnet Cooldown Refund!
+      if (state.magnetCooldown > 0) {
+        state.magnetCooldown = Math.max(0, state.magnetCooldown - MAGNET_WIPE_REFUND);
+      }
+
+      const isRevenge = state.revengeTarget && loser.name.toLowerCase() === state.revengeTarget.toLowerCase();
+      const baseGold = loser.isBoss ? 680 : 185;
+      const comboMult = 1 + state.comboCount * 0.22;
+      const totalGold = Math.round(baseGold * comboMult * (isRevenge ? 2.0 : 1.0));
+      const bonusUnits = loser.isBoss ? 12 : 3;
+
+      addUnitsToSquad(winner, bonusUnits);
+      awardCash(totalGold, true);
+      spawnCoinFountain(loser.x, loser.z, loser.isBoss ? 24 : 14, Math.max(15, Math.round(totalGold / 14)));
+      incrementCombo(isRevenge ? `2× REVENGE ON ${loser.name.toUpperCase()}` : (loser.isBoss ? 'MINOTAUR REX SLAIN!' : `ABSORBED ${loser.name.toUpperCase()}`));
+
+      if (isRevenge) {
+        state.revengeTarget = null;
+        if (ui && ui.revengeHudPill) ui.revengeHudPill.classList.add('hidden');
+        showToast(`2× REVENGE CLAIMED · +$${totalGold}`, 'evo');
+      }
+
+      SFX.absorb(state.comboCount);
+      hapticHeavy();
+      addFloatText(loser.x, 3.0, loser.z, `ABSORBED! +$${totalGold}`, '#157a44', 1.22);
+      updateMagnetButtonUI();
+    }
+
+    // Respawn defeated non-boss rival after brief delay in a fresh sector
+    if (!loser.isBoss) {
+      loser.respawnTimer = 4.2;
+    }
+  }
+
+  function updateRespawnsAndWaves(dt) {
+    if (state.phase !== 'PLAYING') return;
+
+    // Respawn defeated named rivals scaled nicely to wave progression
     for (let i = state.squads.length - 1; i >= 0; i--) {
-      if (!state.squads[i].alive && !state.squads[i].isPlayer) {
+      const sq = state.squads[i];
+      if (!sq || sq.alive || sq.isPlayer) continue;
+      if (sq.isBoss) {
         state.squads.splice(i, 1);
+        continue;
+      }
+      sq.respawnTimer -= dt;
+      if (sq.respawnTimer <= 0) {
+        const pt = randomArenaPoint(18, ARENA_RADIUS - 8);
+        const pSize = state.player ? state.player.armyCount : 12;
+        const freshUnits = clamp(Math.round(pSize * (0.48 + Math.random() * 0.58)), 6, 48);
+        const fresh = createSquad(sq.spec, pt.x, pt.z, freshUnits, false, false);
+        state.squads[i] = fresh;
+      }
+    }
+
+    // Round countdown & Wave escalation
+    if (state.started) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      const nextWave = Math.min(4, 1 + Math.floor((ROUND_DURATION - state.timeLeft) / 30));
+      if (nextWave > state.wave) {
+        state.wave = nextWave;
+        showToast(`OLYMPIC WAVE ${state.wave}`, 'evo');
+        spawnBossChest();
+      }
+
+      // Apex Minotaur Boss cadence
+      state.bossSpawnTimer -= dt;
+      if (state.bossSpawnTimer <= 0) {
+        state.bossSpawnTimer = 36.0;
+        spawnApexBoss(false);
+      }
+
+      // Victory at 0:00!
+      if (state.timeLeft <= 0 && state.player && state.player.alive) {
+        state.victory = true;
+        state.deathCause = 'Crowned Champion of the Olympic Colosseum!';
+        showResultScreen();
       }
     }
   }
 
-  // Anti-rage-quit minion-first player hit handler
-  function handlePlayerHit(player, attacker) {
-    if (!player.alive) return;
-    if (player.armyCount > 0) {
-      shedOuterMinion(player, attacker.x, attacker.y, false);
-      state.shake = Math.max(state.shake, 7);
-      state.dangerVignette = Math.min(1, state.dangerVignette + 0.32);
-      hapticWarning();
-
-      // When dropping to 2 units under pressure, trigger a clutch knockback warning window!
-      if (player.armyCount <= 2 && player.armyCount > 0 && player.clutchPulseCd <= 0) {
-        player.clutchGraceTimer = 0.55;
-        player.clutchPulseCd = 4.5;
-        const dx = attacker.x - player.x;
-        const dy = attacker.y - player.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        attacker.knockVx += (dx / dist) * 520;
-        attacker.knockVy += (dy / dist) * 520;
-        spawnShockwave(player.x, player.y, 175, '#38bdf8', 9);
-        SFX.clutch();
-        showBanner('⚠️ LOW SWARM! HIT BERSERK!', 'warn');
-        spawnFloatingText(player.x, player.y - 54, 'CLUTCH PUSH!', '#38bdf8', 1.2);
-      }
-    } else {
-      // Only dies when ALL minions are shed and leader takes the final blow
-      handleSquadWiped(player, attacker);
-    }
-  }
-
-  // ===== COINS, RAGDOLLS, PARTICLES & RESPAWNS =====
-  function updateFXAndRespawns(dt) {
-    // Respawn queue for lively 8-squad arena with 1-2 dynamic Apex Rivals
-    const cfg = getCfg();
-    const targetRivals = clamp(Math.round(cfg.rivalSquads), 4, 10);
-    const desiredApex = getDesiredApexCount(targetRivals);
-    for (let i = state.respawnQueue.length - 1; i >= 0; i--) {
-      state.respawnQueue[i].timer -= dt;
-      if (state.respawnQueue[i].timer <= 0) {
-        const entry = state.respawnQueue.splice(i, 1)[0];
-        const liveRivals = state.squads.filter(s => !s.isPlayer && s.alive).length;
-        if (liveRivals < targetRivals) {
-          const liveApex = state.squads.filter(s => !s.isPlayer && s.alive && s.isApex).length;
-          const spawnAsApex = liveApex < desiredApex;
-          const pt = findSafeRespawnPoint(spawnAsApex ? 840 : 680);
-          const pCount = state.player ? state.player.armyCount : 10;
-          let count;
-          if (spawnAsApex) {
-            const hasBiggerApex = state.squads.some(s => !s.isPlayer && s.alive && s.isApex && s.armyCount > pCount);
-            const mult = hasBiggerApex ? randRange(0.95, 1.26) : randRange(1.08, 1.35);
-            count = clamp(Math.round(pCount * mult), 14, MAX_APEX_ARMY);
-          } else {
-            // Mix of crushable prey and skirmishers so player always has juicy targets
-            const roll = Math.random();
-            if (roll < 0.62) count = clamp(Math.round(pCount * randRange(0.35, 0.70)), 4, 58);
-            else count = clamp(Math.round(pCount * randRange(0.72, 0.96)), 6, 72);
-          }
-          spawnRivalSquad({
-            specIdx: entry.specIdx,
-            x: pt.x,
-            y: pt.y,
-            armyCount: count,
-            isApex: spawnAsApex,
-          });
-        }
-      }
-    }
-
-    if (state.crushStreakTimer > 0) {
-      state.crushStreakTimer = Math.max(0, state.crushStreakTimer - dt);
-      if (state.crushStreakTimer === 0) state.crushStreak = 0;
-    }
-
-    // Physical spinning gold coins with magnetic suction!
+  function updateCoinsAndFX(dt) {
     const p = state.player;
-    const coinMagR = p && p.alive ? (p.berserkTimer > 0 ? getPlayerMagnetRange() * 2.8 : getPlayerMagnetRange() * 1.65) : 180;
+    const pMagR = p && p.alive ? getPlayerMagnetRadius() * 1.15 : 0;
+
+    // 3D Gold Coins arcing + magnetizing into player commander
     for (let i = state.coins.length - 1; i >= 0; i--) {
       const c = state.coins[i];
       c.age += dt;
-      c.life -= dt;
-      c.spin += dt * 13.5;
-      if (c.life <= 0) {
-        state.coins.splice(i, 1);
-        continue;
-      }
+      c.rotY += dt * 7.5;
 
-      // Parabolic bounce physics
-      if (c.z > 0 || c.vz > 0) {
-        c.vz -= 1280 * dt;
-        c.z += c.vz * dt;
-        if (c.z <= 0) {
-          c.z = 0;
-          if (Math.abs(c.vz) > 95) {
-            c.vz = -c.vz * 0.44;
-          } else {
-            c.vz = 0;
-          }
-        }
-      }
-
-      if (p && p.alive && c.age > 0.22) {
+      if (c.age > 0.25 && p && p.alive) {
         const dx = p.x - c.x;
-        const dy = p.y - c.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        if (dist < coinMagR || c.magnetized) {
-          c.magnetized = true;
-          const pull = p.berserkTimer > 0 ? 1150 : 880;
-          c.vx = lerp(c.vx, (dx / dist) * pull, Math.min(1, dt * 14));
-          c.vy = lerp(c.vy, (dy / dist) * pull, Math.min(1, dt * 14));
-        }
-        if (dist < 42) {
+        const dz = p.z - c.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 2.2) {
+          SFX.coin(state.runTime);
+          hapticCoinTick(state.runTime);
           state.coins.splice(i, 1);
-          state.runGold += c.value;
-          SFX.coin(state.time);
-          hapticCoinTap(state.time);
-          if (ui && ui.goldPill && state.coins.length % 4 === 0) {
-            ui.goldPill.classList.add('bump');
-            setTimeout(() => { if (ui && ui.goldPill) ui.goldPill.classList.remove('bump'); }, 110);
-          }
+          continue;
+        } else if (d < pMagR + 7.5) {
+          const pull = 28.0 + c.age * 16.0;
+          c.x += (dx / d) * pull * dt;
+          c.z += (dz / d) * pull * dt;
+          c.y = lerp(c.y, 1.2, clamp(dt * 8, 0, 1));
           continue;
         }
       }
 
+      c.vy -= 26.0 * dt;
       c.x += c.vx * dt;
       c.y += c.vy * dt;
-      if (!c.magnetized) {
-        const drag = Math.pow(0.08, dt);
-        c.vx *= drag;
-        c.vy *= drag;
+      c.z += c.vz * dt;
+      if (c.y < 0.36) {
+        c.y = 0.36;
+        c.vy = Math.abs(c.vy) * 0.42;
+        c.vx *= 0.78;
+        c.vz *= 0.78;
       }
-      c.x = clamp(c.x, ARENA_PAD + 16, WORLD_W - ARENA_PAD - 16);
-      c.y = clamp(c.y, ARENA_PAD + 16, WORLD_H - ARENA_PAD - 16);
+      if (c.age > 4.5) state.coins.splice(i, 1);
     }
 
-    // Ragdoll flying units
-    for (let i = state.ragdolls.length - 1; i >= 0; i--) {
-      const r = state.ragdolls[i];
-      r.life -= dt;
-      if (r.life <= 0) {
-        state.ragdolls.splice(i, 1);
+    // 3D Sparks
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        state.sparks.splice(i, 1);
         continue;
       }
-      r.x += r.vx * dt;
-      r.y += r.vy * dt;
-      r.vz -= 1100 * dt;
-      r.z += r.vz * dt;
-      if (r.z < 0) {
-        r.z = 0;
-        r.vz = -r.vz * 0.42;
-        r.vx *= 0.72;
-        r.vy *= 0.72;
-        spawnBurstParticles(r.x, r.y, '#ffffff', 2, 95);
-      }
-      r.angle += r.rotSpeed * dt;
+      s.vy -= 22.0 * dt;
+      s.x += s.vx * dt;
+      s.y = Math.max(0.1, s.y + s.vy * dt);
+      s.z += s.vz * dt;
     }
 
-    // Particles
-    for (let i = state.particles.length - 1; i >= 0; i--) {
-      const pt = state.particles[i];
-      pt.life -= dt;
-      if (pt.life <= 0) {
-        state.particles.splice(i, 1);
+    // 3D XZ Shockwaves & Evolution Light Pillars (spin strictly on rotation.y!)
+    for (let i = state.fxRings.length - 1; i >= 0; i--) {
+      const f = state.fxRings[i];
+      f.t += dt;
+      const p01 = f.t / f.dur;
+      if (p01 >= 1) {
+        if (f.ring.parent) f.ring.parent.remove(f.ring);
+        if (f.pillar && f.pillar.parent) f.pillar.parent.remove(f.pillar);
+        state.fxRings.splice(i, 1);
         continue;
       }
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vx *= Math.pow(0.12, dt);
-      pt.vy *= Math.pow(0.12, dt);
-    }
-
-    // Shockwaves
-    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
-      const sw = state.shockwaves[i];
-      sw.life -= dt;
-      if (sw.life <= 0) {
-        state.shockwaves.splice(i, 1);
-        continue;
+      const ease = 1 - Math.pow(1 - p01, 3);
+      const r = lerp(0.8, f.maxR, ease);
+      f.ring.scale.set(r, 1.2, r);
+      f.ring.rotation.y += dt * 3.5;
+      f.ring.material.opacity = (1 - p01) * 0.92;
+      if (f.pillar) {
+        f.pillar.scale.set(1 + p01 * 0.9, 1, 1 + p01 * 0.9);
+        f.pillar.rotation.y += dt * 2.2;
+        f.pillar.material.opacity = (1 - p01) * 0.45;
       }
-      const prog = 1 - sw.life / sw.maxLife;
-      sw.r = lerp(18, sw.maxR, 1 - Math.pow(1 - prog, 3));
     }
 
-    // Lightning bolts
-    for (let i = state.lightningBolts.length - 1; i >= 0; i--) {
-      state.lightningBolts[i].life -= dt;
-      if (state.lightningBolts[i].life <= 0) state.lightningBolts.splice(i, 1);
+    // Floating 2D pop texts
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatTexts[i];
+      ft.age += dt;
+      ft.y += dt * 2.6;
+      if (ft.age >= ft.dur) state.floatTexts.splice(i, 1);
     }
 
-    // Slash arcs
-    for (let i = state.slashArcs.length - 1; i >= 0; i--) {
-      state.slashArcs[i].life -= dt;
-      if (state.slashArcs[i].life <= 0) state.slashArcs.splice(i, 1);
+    // Animate fluttering Colosseum pennants & Olympic fire braziers
+    for (let i = 0; i < gfx.pennants.length; i++) {
+      const pn = gfx.pennants[i];
+      const sway = Math.sin(state.runTime * 3.4 + pn.phase) * 0.16;
+      pn.flag.rotation.y = sway;
+      pn.trim.rotation.y = sway;
+    }
+    for (let i = 0; i < gfx.braziers.length; i++) {
+      const br = gfx.braziers[i];
+      const f = 0.88 + Math.sin(state.runTime * 10.5 + br.phase) * 0.16 + Math.cos(state.runTime * 17.0 + br.phase) * 0.08;
+      br.flameOut.scale.set(1.22, 3.35 * f, 1.22);
+      br.flameOut.rotation.y += dt * 2.4;
+      br.flameIn.scale.set(0.66, 2.30 * (0.95 + (f - 0.88) * 0.7), 0.66);
     }
 
-    // Floating texts
-    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
-      const ft = state.floatingTexts[i];
-      ft.life -= dt;
-      if (ft.life <= 0) {
-        state.floatingTexts.splice(i, 1);
-        continue;
-      }
-      ft.y += ft.vy * dt;
-      ft.vy *= Math.pow(0.35, dt);
+    // Smooth cash counter roll-up
+    if (state.displayCash < state.cash) {
+      const step = Math.max(1, Math.ceil((state.cash - state.displayCash) * clamp(dt * 14, 0.12, 1)));
+      state.displayCash = Math.min(state.cash, state.displayCash + step);
     }
-
-    // Camera smooth tracking & dynamic zoom out as swarm grows huge
-    if (p) {
-      const lookAheadX = p.vx * 0.22;
-      const lookAheadY = p.vy * 0.22;
-      state.camX = lerp(state.camX, p.x + lookAheadX, Math.min(1, dt * 6.5));
-      state.camY = lerp(state.camY, p.y + lookAheadY, Math.min(1, dt * 6.5));
-
-      const targetZoom = clamp(1.06 - Math.sqrt(Math.max(1, p.armyCount)) * 0.036, 0.72, 1.04);
-      state.camZoom = lerp(state.camZoom, targetZoom, Math.min(1, dt * 2.6));
-    }
-
-    state.shake *= Math.pow(0.002, dt);
-    if (state.shake < 0.2) state.shake = 0;
-    state.zoomPop *= Math.pow(0.004, dt);
-    if (state.screenFlash > 0) state.screenFlash = Math.max(0, state.screenFlash - dt * 1.8);
-    if (state.dangerVignette > 0) state.dangerVignette = Math.max(0, state.dangerVignette - dt * 0.9);
   }
 
-  // ===== HUD, UPGRADES, CLOUD SAVE & GLOBAL LEADERBOARD =====
-  function computeRunScore() {
-    return Math.floor(state.peakArmy * 120 + state.crushes * 850 + state.runGold * 0.45);
+  function updateCamera(dt) {
+    const p = state.player;
+    if (!p) return;
+
+    const armyFactor = clamp(Math.sqrt(Math.max(6, p.armyCount)) - 2.4, 0, 7.2);
+    const camHeight = 14.5 + armyFactor * 1.45;
+    const camBack = 25.5 + armyFactor * 2.1;
+
+    const leadX = Math.cos(p.angle) * (state.started ? 2.8 : 0);
+    const leadZ = Math.sin(p.angle) * (state.started ? 2.8 : -2.5);
+
+    const desiredPosX = p.x + leadX * 0.35;
+    const desiredPosY = camHeight;
+    const desiredPosZ = p.z + camBack;
+
+    const smooth = clamp(dt * 5.8, 0, 1);
+    gfx.camPos.x = lerp(gfx.camPos.x, desiredPosX, smooth);
+    gfx.camPos.y = lerp(gfx.camPos.y, desiredPosY, smooth);
+    gfx.camPos.z = lerp(gfx.camPos.z, desiredPosZ, smooth);
+
+    gfx.camLook.x = lerp(gfx.camLook.x, p.x + leadX * 0.55, smooth);
+    gfx.camLook.y = 3.2;
+    gfx.camLook.z = lerp(gfx.camLook.z, p.z - 10.5 + leadZ * 0.45, smooth);
+
+    // Subtle micro screen-shake on hit-stop impacts
+    let sx = 0;
+    let sy = 0;
+    if (state.shakeMag > 0.005) {
+      sx = (Math.random() * 2 - 1) * state.shakeMag;
+      sy = (Math.random() * 2 - 1) * state.shakeMag;
+      state.shakeMag = Math.max(0, state.shakeMag - dt * 2.8);
+    }
+
+    gfx.camera.position.set(gfx.camPos.x + sx, gfx.camPos.y + sy, gfx.camPos.z);
+    gfx.camera.lookAt(gfx.camLook);
+
+    // Keep dynamic shadow frustum centered on player commander
+    if (gfx.sunLight) {
+      gfx.sunLight.position.set(p.x + 28, 46, p.z - 34);
+      gfx.sunLight.target.position.set(p.x, 0, p.z);
+      gfx.sunLight.target.updateMatrixWorld();
+    }
+    if (gfx.skyDome) {
+      gfx.skyDome.position.set(gfx.camPos.x, 0, gfx.camPos.z);
+    }
+  }
+
+  function stepSimulation(rawDt) {
+    const dt = Math.min(rawDt, 0.05);
+    state.runTime += dt;
+
+    // 65ms Hit-Stop Freeze-Frame (visual impact punch!)
+    let simDt = dt;
+    if (state.hitStopTimer > 0) {
+      state.hitStopTimer = Math.max(0, state.hitStopTimer - dt);
+      simDt = dt * 0.06;
+    }
+
+    if (state.phase === 'PLAYING') {
+      if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - simDt);
+      if (state.magnetCooldown > 0 && state.magnetTimer <= 0) {
+        state.magnetCooldown = Math.max(0, state.magnetCooldown - simDt);
+      }
+      if (state.comboTimer > 0) {
+        state.comboTimer -= simDt;
+        if (state.comboTimer <= 0) state.comboCount = 0;
+      }
+
+      updatePlayerInput();
+      for (let i = 0; i < state.squads.length; i++) {
+        const sq = state.squads[i];
+        if (!sq || !sq.alive) continue;
+        if (!sq.isPlayer) updateBotAI(sq, simDt);
+        updateSquadMotion(sq, simDt);
+      }
+
+      updateNeutralsAndChests(simDt);
+      resolveSquadClashes(simDt);
+      updateRespawnsAndWaves(simDt);
+      checkMicroGoal(simDt);
+    } else if (state.phase === 'DYING') {
+      state.deathDelayTimer -= dt;
+      if (state.deathDelayTimer <= 0) showResultScreen();
+    }
+
+    updateCoinsAndFX(simDt);
+    updateCamera(dt);
+
+    state.hudAccum += dt;
+    if (state.hudAccum >= 0.075) {
+      state.hudAccum = 0;
+      updateHudUI();
+      updateMagnetButtonUI();
+    }
+  }
+
+  // ===== 60FPS INSTANCED MESH SYNC (TRUE LIVE 3D EVOLVING LEGIONS!) =====
+  function syncInstancedMeshes() {
+    const M = gfx.dummyMat;
+    const P = gfx.dummyPos;
+    const Q = gfx.dummyQuat;
+    const S = gfx.dummyScale;
+    const E = gfx.dummyEuler;
+    const C = gfx.tmpColor;
+
+    let uIdx = 0;
+    let glowIdx = 0;
+
+    // 1. All Active Squad Mini-Warriors
+    for (let s = 0; s < state.squads.length; s++) {
+      const sq = state.squads[s];
+      if (!sq || !sq.alive) continue;
+      const tier = sq.isPlayer ? TIERS[sq.tierIdx] : null;
+      const scBase = sq.isBoss ? 1.15 : (tier ? tier.scale : 1.0);
+      const facingY = Math.atan2(Math.cos(sq.angle), Math.sin(sq.angle));
+
+      const bodyHex = sq.isPlayer ? tier.tunic : sq.spec.tunic;
+      const headHex = sq.isPlayer ? tier.helm : sq.spec.armor;
+      const crestHex = sq.isPlayer ? tier.crest : sq.spec.crest;
+      const weapHex = sq.isPlayer ? tier.weapon : '#e8eef5';
+      const shldHex = sq.isPlayer ? tier.shield : sq.spec.shield;
+      const hasHalo = sq.isPlayer && tier.lv >= 4;
+
+      const units = sq.units;
+      for (let i = 0; i < units.length && uIdx < MAX_INST_UNITS; i++) {
+        const u = units[i];
+        const sc = scBase * u.popScale;
+        const hop = Math.abs(Math.sin(u.phase)) * 0.22 * sc;
+        const sinF = Math.sin(facingY);
+        const cosF = Math.cos(facingY);
+
+        // Contact AO
+        P.set(u.x, 0.03, u.z);
+        E.set(0, 0, 0);
+        Q.setFromEuler(E);
+        S.set(1.15 * sc, 1, 1.15 * sc);
+        M.compose(P, Q, S);
+        gfx.instAO.setMatrixAt(uIdx, M);
+        gfx.instAO.setColorAt(uIdx, C.set('#ffffff'));
+
+        // Armored Body
+        P.set(u.x, 0.37 * sc + hop, u.z);
+        E.set(0.08, facingY, Math.sin(u.phase) * 0.09);
+        Q.setFromEuler(E);
+        S.set(sc, sc, sc);
+        M.compose(P, Q, S);
+        gfx.instBody.setMatrixAt(uIdx, M);
+        gfx.instBody.setColorAt(uIdx, C.set(bodyHex));
+
+        // Helmeted Head
+        P.set(u.x, 0.88 * sc + hop, u.z);
+        E.set(0, facingY, 0);
+        Q.setFromEuler(E);
+        S.set(sc, sc, sc);
+        M.compose(P, Q, S);
+        gfx.instHead.setMatrixAt(uIdx, M);
+        gfx.instHead.setColorAt(uIdx, C.set(headHex));
+
+        // Articulated Crest / Plume / Cyber Visor / Celestial Crown (evolves across tiers!)
+        const crestH = sq.isPlayer ? (0.14 + sq.tierIdx * 0.055) : 0.22;
+        const crestW = (sq.isPlayer && sq.tierIdx === 4) ? 0.44 : 0.11;
+        const crestD = (sq.isPlayer && sq.tierIdx === 4) ? 0.18 : (0.32 + (sq.isPlayer ? sq.tierIdx * 0.04 : 0));
+        const crestZOff = (sq.isPlayer && sq.tierIdx === 4) ? 0.20 * sc : 0;
+        const crestYOff = (sq.isPlayer && sq.tierIdx === 4) ? 0.90 * sc : (1.16 * sc);
+        P.set(u.x + sinF * crestZOff, crestYOff + hop, u.z + cosF * crestZOff);
+        E.set(0, facingY, 0);
+        Q.setFromEuler(E);
+        S.set(crestW * sc, crestH * sc, crestD * sc);
+        M.compose(P, Q, S);
+        gfx.instCrest.setMatrixAt(uIdx, M);
+        gfx.instCrest.setColorAt(uIdx, C.set(crestHex));
+
+        // Right-hand Evolving Weapon (swings in march & battle!)
+        const rx = cosF * 0.38 * sc + sinF * 0.16 * sc;
+        const rz = -sinF * 0.38 * sc + cosF * 0.16 * sc;
+        const weapLen = sq.isPlayer ? (0.62 + sq.tierIdx * 0.13) : 0.72;
+        P.set(u.x + rx, 0.68 * sc + hop, u.z + rz);
+        E.set(0.32 + Math.sin(u.phase) * 0.25 + u.swing * 1.15, facingY, -0.14);
+        Q.setFromEuler(E);
+        S.set(0.085 * sc, weapLen * sc, 0.13 * sc);
+        M.compose(P, Q, S);
+        gfx.instWeapon.setMatrixAt(uIdx, M);
+        gfx.instWeapon.setColorAt(uIdx, C.set(weapHex));
+
+        // Left-side Round Shield / Knight Shield
+        const lx = -cosF * 0.36 * sc + sinF * 0.15 * sc;
+        const lz = sinF * 0.36 * sc + cosF * 0.15 * sc;
+        const shSc = sq.isPlayer ? (0.85 + sq.tierIdx * 0.08) : 0.92;
+        P.set(u.x + lx, 0.56 * sc + hop, u.z + lz);
+        E.set(0, facingY + 0.35, 0);
+        Q.setFromEuler(E);
+        S.set(shSc * sc, shSc * sc, shSc * sc);
+        M.compose(P, Q, S);
+        gfx.instShield.setMatrixAt(uIdx, M);
+        gfx.instShield.setColorAt(uIdx, C.set(shldHex));
+
+        // HDR Emissive Halo / Celestial Crown Ring for LV4+ Player Warriors (spins strictly on rotation.y!)
+        if (hasHalo && glowIdx < MAX_INST_UNITS) {
+          P.set(u.x, (tier.lv >= 6 ? 1.32 : 1.24) * sc + hop, u.z);
+          E.set(0, state.runTime * 2.5 + u.phase, 0);
+          Q.setFromEuler(E);
+          S.set(0.36 * sc, 0.85, 0.36 * sc);
+          M.compose(P, Q, S);
+          gfx.instGlow.setMatrixAt(glowIdx, M);
+          if (tier.lv === 4) C.setRGB(1.9, 1.45, 0.45);
+          else if (tier.lv === 5) C.setRGB(0.28, 1.85, 2.2);
+          else C.setRGB(1.55, 0.80, 2.3);
+          gfx.instGlow.setColorAt(glowIdx, C);
+          glowIdx++;
+        }
+
+        uIdx++;
+      }
+    }
+
+    // 2. Neutral Recruits (Warm Aegean-Trimmed Ivory Tunics popping cleanly off sunlit marble!)
+    for (let i = 0; i < state.neutrals.length && uIdx < MAX_INST_UNITS; i++) {
+      const nu = state.neutrals[i];
+      const bob = Math.abs(Math.sin(nu.phase)) * 0.14;
+      const sc = nu.pulling ? 1.08 : 0.96;
+
+      P.set(nu.x, 0.03, nu.z);
+      E.set(0, 0, 0);
+      Q.setFromEuler(E);
+      S.set(1.15, 1, 1.15);
+      M.compose(P, Q, S);
+      gfx.instAO.setMatrixAt(uIdx, M);
+      gfx.instAO.setColorAt(uIdx, C.set('#ffffff'));
+
+      P.set(nu.x, 0.35 * sc + bob, nu.z);
+      E.set(0, nu.phase * 0.5, 0);
+      Q.setFromEuler(E);
+      S.set(sc, sc, sc);
+      M.compose(P, Q, S);
+      gfx.instBody.setMatrixAt(uIdx, M);
+      gfx.instBody.setColorAt(uIdx, C.set('#2c88c9'));
+
+      P.set(nu.x, 0.84 * sc + bob, nu.z);
+      S.set(sc, sc, sc);
+      M.compose(P, Q, S);
+      gfx.instHead.setMatrixAt(uIdx, M);
+      gfx.instHead.setColorAt(uIdx, C.set('#f5d5b0'));
+
+      // Crisp golden laurel headband
+      P.set(nu.x, 1.05 * sc + bob, nu.z);
+      S.set(0.24 * sc, 0.10 * sc, 0.24 * sc);
+      M.compose(P, Q, S);
+      gfx.instCrest.setMatrixAt(uIdx, M);
+      gfx.instCrest.setColorAt(uIdx, C.set('#f2bd3f'));
+
+      // Recruit spear & bronze buckler
+      P.set(nu.x + 0.28, 0.58 * sc + bob, nu.z);
+      S.set(0.065, 0.56, 0.065);
+      M.compose(P, Q, S);
+      gfx.instWeapon.setMatrixAt(uIdx, M);
+      gfx.instWeapon.setColorAt(uIdx, C.set('#d4a254'));
+
+      P.set(nu.x - 0.25, 0.50 * sc + bob, nu.z);
+      S.set(0.55, 0.55, 0.55);
+      M.compose(P, Q, S);
+      gfx.instShield.setMatrixAt(uIdx, M);
+      gfx.instShield.setColorAt(uIdx, C.set('#c8903a'));
+
+      // Glowing recruit ring on floor (spins on rotation.y!)
+      if (glowIdx < MAX_INST_UNITS) {
+        P.set(nu.x, 0.08, nu.z);
+        E.set(0, state.runTime * 1.6 + nu.phase, 0);
+        Q.setFromEuler(E);
+        const r = nu.pulling ? 0.78 : 0.58;
+        S.set(r, 0.7, r);
+        M.compose(P, Q, S);
+        gfx.instGlow.setMatrixAt(glowIdx, M);
+        C.setRGB(nu.pulling ? 2.0 : 1.5, nu.pulling ? 1.55 : 1.15, 0.36);
+        gfx.instGlow.setColorAt(glowIdx, C);
+        glowIdx++;
+      }
+
+      uIdx++;
+    }
+
+    gfx.instancedWarriors = uIdx;
+    gfx.instAO.count = uIdx;
+    gfx.instBody.count = uIdx;
+    gfx.instHead.count = uIdx;
+    gfx.instCrest.count = uIdx;
+    gfx.instWeapon.count = uIdx;
+    gfx.instShield.count = uIdx;
+    gfx.instGlow.count = glowIdx;
+
+    if (uIdx > 0) {
+      gfx.instAO.instanceMatrix.needsUpdate = true;
+      gfx.instBody.instanceMatrix.needsUpdate = true;
+      gfx.instHead.instanceMatrix.needsUpdate = true;
+      gfx.instCrest.instanceMatrix.needsUpdate = true;
+      gfx.instWeapon.instanceMatrix.needsUpdate = true;
+      gfx.instShield.instanceMatrix.needsUpdate = true;
+      gfx.instBody.instanceColor.needsUpdate = true;
+      gfx.instHead.instanceColor.needsUpdate = true;
+      gfx.instCrest.instanceColor.needsUpdate = true;
+      gfx.instWeapon.instanceColor.needsUpdate = true;
+      gfx.instShield.instanceColor.needsUpdate = true;
+    }
+    if (glowIdx > 0) {
+      gfx.instGlow.instanceMatrix.needsUpdate = true;
+      gfx.instGlow.instanceColor.needsUpdate = true;
+    }
+
+    // 3. Tumbling 3D Gold Coins
+    const cCount = Math.min(state.coins.length, MAX_COINS);
+    for (let i = 0; i < cCount; i++) {
+      const c = state.coins[i];
+      P.set(c.x, c.y, c.z);
+      E.set(0.25, c.rotY, 0);
+      Q.setFromEuler(E);
+      S.set(1.15, 1.15, 1.15);
+      M.compose(P, Q, S);
+      gfx.instCoins.setMatrixAt(i, M);
+    }
+    gfx.instCoins.count = cCount;
+    if (cCount > 0) gfx.instCoins.instanceMatrix.needsUpdate = true;
+
+    // 4. 3D Impact Sparks
+    const sCount = Math.min(state.sparks.length, MAX_SPARKS);
+    for (let i = 0; i < sCount; i++) {
+      const sp = state.sparks[i];
+      const sc = sp.scale * clamp(sp.life / sp.maxLife, 0.1, 1);
+      P.set(sp.x, sp.y, sp.z);
+      E.set(sp.life * 8, sp.life * 6, 0);
+      Q.setFromEuler(E);
+      S.set(sc, sc, sc);
+      M.compose(P, Q, S);
+      gfx.instSparks.setMatrixAt(i, M);
+      gfx.instSparks.setColorAt(i, C.set(sp.color).multiplyScalar(1.4));
+    }
+    gfx.instSparks.count = sCount;
+    if (sCount > 0) {
+      gfx.instSparks.instanceMatrix.needsUpdate = true;
+      gfx.instSparks.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // ===== 2D TACTICAL OVERLAY (CRISP EMERALD ABSORB / CORAL DANGER ARROWS + POPUPS + JOYSTICK) =====
+  function projectToScreen(wx, wy, wz) {
+    gfx.tmpV.set(wx, wy, wz);
+    gfx.tmpV.project(gfx.camera);
+    if (gfx.tmpV.z > 1.0) return null;
+    return {
+      x: (gfx.tmpV.x * 0.5 + 0.5) * viewW,
+      y: (-gfx.tmpV.y * 0.5 + 0.5) * viewH,
+    };
+  }
+
+  function renderFxOverlay() {
+    if (!fxCtx) return;
+    fxCtx.save();
+    fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+    fxCtx.clearRect(0, 0, viewW, viewH);
+
+    const p = state.player;
+    const playerPow = p && p.alive ? getSquadPower(p) : 0;
+
+    // 1. Tactical Squad Badges: Coral DANGER arrow for bigger squads / Emerald ABSORB arrow for smaller squads!
+    if (state.phase === 'PLAYING' && p && p.alive) {
+      for (let i = 0; i < state.squads.length; i++) {
+        const sq = state.squads[i];
+        if (!sq || !sq.alive || sq.isPlayer) continue;
+        const headY = sq.isBoss ? 5.1 : 3.2;
+        const pt = projectToScreen(sq.x, headY, sq.z);
+        const sqPow = getSquadPower(sq);
+        const isDanger = sqPow > playerPow * 1.04;
+        const isAbsorb = sqPow < playerPow * 0.96;
+        const isRevenge = state.revengeTarget && sq.name.toLowerCase() === state.revengeTarget.toLowerCase();
+
+        if (pt && pt.x > 42 && pt.x < viewW - 42 && pt.y > 142 && pt.y < viewH - 105) {
+          const tagLabel = isRevenge ? '2× REVENGE' : (isDanger ? 'DANGER' : (isAbsorb ? 'ABSORB' : 'EVEN'));
+          const accentCol = isDanger ? '#c93822' : (isAbsorb ? '#168049' : '#9a6b1e');
+          const bgCol = isDanger ? 'rgba(255, 244, 241, 0.94)' : (isAbsorb ? 'rgba(241, 253, 246, 0.94)' : 'rgba(255, 252, 245, 0.92)');
+
+          // Pill badge
+          const label = `${sq.name} · ${sq.armyCount}`;
+          fxCtx.font = '800 11px "SF Pro Display", "Avenir Next", system-ui, sans-serif';
+          const tw = Math.max(fxCtx.measureText(label).width, 64) + 22;
+          const bx = pt.x - tw * 0.5;
+          const by = pt.y - 34;
+
+          fxCtx.fillStyle = bgCol;
+          fxCtx.strokeStyle = accentCol;
+          fxCtx.lineWidth = 1.6;
+          roundRectPath(fxCtx, bx, by, tw, 24, 12);
+          fxCtx.fill();
+          fxCtx.stroke();
+
+          // Squad color dot + count
+          fxCtx.fillStyle = sq.spec.dot;
+          fxCtx.beginPath();
+          fxCtx.arc(bx + 11, by + 12, 4, 0, Math.PI * 2);
+          fxCtx.fill();
+
+          fxCtx.fillStyle = '#2c241b';
+          fxCtx.textAlign = 'left';
+          fxCtx.textBaseline = 'middle';
+          fxCtx.fillText(label, bx + 19, by + 12.5);
+
+          // Clean tactical arrow chip right above pill
+          if (isDanger || isAbsorb || isRevenge) {
+            fxCtx.font = '900 9.5px "SF Pro Display", "Avenir Next", system-ui, sans-serif';
+            const aw = fxCtx.measureText(tagLabel).width + 14;
+            const ax = pt.x - aw * 0.5;
+            const ay = by - 17;
+            fxCtx.fillStyle = accentCol;
+            roundRectPath(fxCtx, ax, ay, aw, 15, 7.5);
+            fxCtx.fill();
+            fxCtx.fillStyle = '#fffdf7';
+            fxCtx.textAlign = 'center';
+            fxCtx.fillText(tagLabel, pt.x, ay + 8);
+          }
+
+          // Crisp downward pointer arrow
+          fxCtx.fillStyle = accentCol;
+          fxCtx.beginPath();
+          fxCtx.moveTo(pt.x - 5.5, by + 24);
+          fxCtx.lineTo(pt.x + 5.5, by + 24);
+          fxCtx.lineTo(pt.x, by + 31);
+          fxCtx.closePath();
+          fxCtx.fill();
+        } else if (sq.isBoss) {
+          // Off-screen Apex Boss compass indicator
+          const ang = Math.atan2(sq.z - p.z, sq.x - p.x);
+          const rx = Math.min(viewW * 0.42, 165);
+          const ry = Math.min(viewH * 0.36, 230);
+          const ex = viewW * 0.5 + Math.cos(ang) * rx;
+          const ey = viewH * 0.5 + Math.sin(ang) * ry;
+          fxCtx.fillStyle = 'rgba(201, 56, 34, 0.92)';
+          roundRectPath(fxCtx, ex - 44, ey - 11, 88, 22, 11);
+          fxCtx.fill();
+          fxCtx.fillStyle = '#fffdf7';
+          fxCtx.font = '900 9.5px "SF Pro Display", system-ui, sans-serif';
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          fxCtx.fillText(`BOSS · ${sq.armyCount}`, ex, ey + 0.5);
+        }
+      }
+    }
+
+    // 2. Floating Editorial Action Texts
+    for (let i = 0; i < state.floatTexts.length; i++) {
+      const ft = state.floatTexts[i];
+      const pt = projectToScreen(ft.x, ft.y, ft.z);
+      if (!pt) continue;
+      const alpha = clamp(1 - (ft.age / ft.dur) * (ft.age / ft.dur), 0, 1);
+      fxCtx.save();
+      fxCtx.globalAlpha = alpha;
+      fxCtx.font = `900 ${Math.round(15 * ft.scale)}px "SF Pro Display", "Avenir Next", system-ui, sans-serif`;
+      fxCtx.textAlign = 'center';
+      fxCtx.textBaseline = 'middle';
+      fxCtx.lineWidth = 3.5;
+      fxCtx.strokeStyle = 'rgba(255, 252, 245, 0.92)';
+      fxCtx.strokeText(ft.text, pt.x, pt.y);
+      fxCtx.fillStyle = ft.color;
+      fxCtx.fillText(ft.text, pt.x, pt.y);
+      fxCtx.restore();
+    }
+
+    // 3. Subtle Ivory-Bronze Virtual Joystick Ring when dragging
+    if (state.pointerActive && state.phase === 'PLAYING') {
+      const ox = state.joyOriginX;
+      const oy = state.joyOriginY;
+      const dx = state.joyCurrX - ox;
+      const dy = state.joyCurrY - oy;
+      const d = Math.hypot(dx, dy);
+      const maxR = 44;
+      const kx = ox + (d > maxR ? (dx / d) * maxR : dx);
+      const ky = oy + (d > maxR ? (dy / d) * maxR : dy);
+
+      fxCtx.strokeStyle = 'rgba(184, 132, 44, 0.42)';
+      fxCtx.fillStyle = 'rgba(255, 252, 245, 0.26)';
+      fxCtx.lineWidth = 2;
+      fxCtx.beginPath();
+      fxCtx.arc(ox, oy, maxR, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.stroke();
+
+      fxCtx.fillStyle = 'rgba(201, 142, 43, 0.72)';
+      fxCtx.beginPath();
+      fxCtx.arc(kx, ky, 15, 0, Math.PI * 2);
+      fxCtx.fill();
+    }
+
+    fxCtx.restore();
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  // ===== RENDER FRAME (2-PASS POST + GRACEFUL FALLBACK) =====
+  function renderFrame() {
+    syncInstancedMeshes();
+
+    const r = gfx.renderer;
+    const post = gfx.post;
+    if (post && post.enabled) {
+      try {
+        r.setRenderTarget(post.sceneRT);
+        r.render(gfx.scene, gfx.camera);
+
+        r.setRenderTarget(post.bloomA);
+        r.render(post.sceneBright, post.postCam);
+
+        r.setRenderTarget(post.bloomB);
+        r.render(post.sceneBlurV, post.postCam);
+
+        r.setRenderTarget(null);
+        r.render(post.sceneComp, post.postCam);
+      } catch (_) {
+        post.enabled = false;
+        r.setRenderTarget(null);
+        r.render(gfx.scene, gfx.camera);
+      }
+    } else {
+      r.render(gfx.scene, gfx.camera);
+    }
+
+    renderFxOverlay();
+  }
+
+  // ===== HUD & MODAL UPDATES =====
+  function updateGoalUI() {
+    if (!ui || !state.goalObj) return;
+    ui.goalText.textContent = state.goalObj.label;
+    ui.goalFill.style.width = `${Math.round(state.goalProgress * 100)}%`;
+    ui.goalChip.classList.toggle('done', state.goalProgress >= 1);
   }
 
   function updateHudUI() {
     if (!ui || !state.player) return;
     const p = state.player;
-    const era = ERAS[p.eraIdx] || ERAS[0];
-    const nextEra = ERAS[p.eraIdx + 1] || null;
+    const tier = TIERS[p.tierIdx] || TIERS[0];
+    const nextTier = TIERS[p.tierIdx + 1] || null;
 
-    ui.eraBadge.textContent = `${era.icon} ${era.name}`;
-    ui.eraBadge.style.background = era.badgeBg;
-    ui.eraBadge.style.color = p.eraIdx >= 2 && p.eraIdx <= 4 ? '#ffffff' : '#1c1917';
+    ui.armyVal.textContent = String(p.armyCount);
+    ui.tierName.textContent = tier.name;
+    ui.tierBadge.className = `tier-badge ${tier.cssClass}`;
 
-    if (nextEra) {
-      ui.eraNext.textContent = `NEXT: ${nextEra.minUnits}`;
-      const span = Math.max(1, nextEra.minUnits - era.minUnits);
-      const pct = clamp(((p.armyCount - era.minUnits) / span) * 100, 6, 100);
-      ui.eraBarFill.style.width = `${pct.toFixed(1)}%`;
+    if (nextTier) {
+      ui.tierNext.textContent = `NEXT ${nextTier.minUnits}`;
+      const span = Math.max(1, nextTier.minUnits - tier.minUnits);
+      const pct = clamp(((p.armyCount - tier.minUnits) / span) * 100, 0, 100);
+      ui.tierBarFill.style.width = `${pct.toFixed(1)}%`;
     } else {
-      ui.eraNext.textContent = 'MAX TIER!';
-      ui.eraBarFill.style.width = '100%';
+      ui.tierNext.textContent = 'MAX TIER';
+      ui.tierBarFill.style.width = '100%';
     }
 
-    if (state.lastArmyUi !== p.armyCount) {
-      state.lastArmyUi = p.armyCount;
-      ui.armyVal.textContent = String(p.armyCount);
-    }
+    ui.cashVal.textContent = `$${state.displayCash.toLocaleString()}`;
 
-    const gInt = Math.floor(state.runGold);
-    if (state.lastGoldUi !== gInt) {
-      state.lastGoldUi = gInt;
-      ui.goldVal.textContent = gInt.toLocaleString();
-    }
+    // Top-Center Timer & Wave Progress
+    const secs = Math.ceil(state.timeLeft);
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    ui.waveTimer.textContent = `${mm}:${ss}`;
+    ui.waveLbl.textContent = `WAVE ${state.wave}`;
+    ui.waveFill.style.width = `${clamp(((ROUND_DURATION - state.timeLeft) / ROUND_DURATION) * 100, 0, 100).toFixed(1)}%`;
 
-    if (state.crushStreak >= 2) {
-      ui.streakTag.classList.remove('hidden');
-      ui.streakTag.textContent = `${state.crushStreak}x`;
+    // Combo Rampage Chip
+    if (state.comboCount >= 2 && state.comboTimer > 0 && state.phase === 'PLAYING') {
+      ui.comboChip.classList.remove('hidden');
+      ui.comboChip.classList.toggle('rampage', state.comboCount >= 5);
+      ui.comboText.textContent = `×${state.comboCount} SWARM RAMPAGE`;
+      ui.comboFill.style.width = `${clamp((state.comboTimer / COMBO_DECAY) * 100, 0, 100).toFixed(1)}%`;
     } else {
-      ui.streakTag.classList.add('hidden');
+      ui.comboChip.classList.add('hidden');
     }
 
-    if (state.crushes > 0) {
-      ui.crushesPill.classList.remove('hidden');
-      ui.crushesVal.textContent = String(state.crushes);
-    } else {
-      ui.crushesPill.classList.add('hidden');
-    }
+    updateGoalUI();
 
-    if (state.hasSteered || state.runTime > 4.2) {
-      ui.steerHint.classList.add('hide');
+    // Compact Frosted Ivory Top-4 Squad List
+    const list = [];
+    for (let i = 0; i < state.squads.length; i++) {
+      const sq = state.squads[i];
+      if (sq && sq.alive) {
+        list.push({ name: sq.name, dot: sq.spec.dot, count: sq.armyCount, isPlayer: sq.isPlayer });
+      }
     }
+    list.sort((a, b) => b.count - a.count);
+    const top4 = list.slice(0, 4);
 
-    // Live Top-5 Army Leaderboard
-    const sorted = state.squads
-      .filter(s => s.alive)
-      .sort((a, b) => b.armyCount - a.armyCount)
-      .slice(0, 5);
     let html = '';
-    for (let i = 0; i < sorted.length; i++) {
-      const sq = sorted[i];
-      const crown = i === 0 ? '👑 ' : `${i + 1}. `;
-      html += `<div class="lb-row${sq.isPlayer ? ' is-player' : ''}">` +
-        `<div class="lb-row-left">` +
-        `<span class="lb-dot" style="background:${sq.color}"></span>` +
-        `<span class="lb-name">${crown}${sq.name}</span>` +
-        `</div>` +
-        `<span>${sq.armyCount}</span>` +
-        `</div>`;
+    for (let i = 0; i < top4.length; i++) {
+      const row = top4[i];
+      html += `<div class="lb-row${row.isPlayer ? ' is-player' : ''}">` +
+        `<span class="lb-row-left"><span class="lb-dot" style="background:${row.dot}"></span>` +
+        `<span class="lb-name">${escapeHtml(row.name)}</span></span>` +
+        `<span class="lb-val">${row.count}</span></div>`;
     }
     ui.liveLbRows.innerHTML = html;
   }
 
-  function updateBerserkButtonUI() {
-    if (!ui || !state.player) return;
-    const p = state.player;
-    const cfg = getCfg();
-    const maxCd = Math.max(2.5, cfg.berserkCooldown);
-
-    if (p.berserkTimer > 0) {
-      ui.berserkBtn.className = 'berserk-btn active';
-      ui.berserkLbl.textContent = 'VORTEX';
-      ui.berserkSub.textContent = `${p.berserkTimer.toFixed(1)}s`;
-      const frac = clamp(p.berserkTimer / BERSERK_DURATION, 0, 1);
-      ui.berserkRingFg.style.strokeDashoffset = (RING_CIRC * (1 - frac)).toFixed(1);
-    } else if (p.berserkCd > 0) {
-      ui.berserkBtn.className = 'berserk-btn cooling';
-      ui.berserkLbl.textContent = `${p.berserkCd.toFixed(1)}s`;
-      ui.berserkSub.textContent = `WIPE -${BERSERK_WIPE_REFUND.toFixed(1)}s`;
-      const frac = clamp(1 - p.berserkCd / maxCd, 0, 1);
-      ui.berserkRingFg.style.strokeDashoffset = (RING_CIRC * (1 - frac)).toFixed(1);
+  function updateMagnetButtonUI() {
+    if (!ui || !ui.magnetBtn) return;
+    const baseCd = getBaseMagnetCd();
+    if (state.magnetTimer > 0) {
+      ui.magnetBtn.className = 'magnet-btn active';
+      ui.magnetLbl.textContent = 'ACTIVE';
+      ui.magnetSub.textContent = `${state.magnetTimer.toFixed(1)}s`;
+      const frac = clamp(state.magnetTimer / MAGNET_DURATION, 0, 1);
+      ui.magnetRingFg.style.strokeDashoffset = (MAGNET_RING_CIRC * (1 - frac)).toFixed(1);
+    } else if (state.magnetCooldown > 0) {
+      ui.magnetBtn.className = 'magnet-btn cooling';
+      ui.magnetLbl.textContent = 'MAGNET';
+      ui.magnetSub.textContent = `${state.magnetCooldown.toFixed(1)}s`;
+      const frac = clamp(1 - state.magnetCooldown / baseCd, 0, 1);
+      ui.magnetRingFg.style.strokeDashoffset = (MAGNET_RING_CIRC * (1 - frac)).toFixed(1);
     } else {
-      ui.berserkBtn.className = 'berserk-btn ready';
-      ui.berserkLbl.textContent = 'BERSERK';
-      ui.berserkSub.textContent = 'MAGNET';
-      ui.berserkRingFg.style.strokeDashoffset = '0';
+      ui.magnetBtn.className = 'magnet-btn ready';
+      ui.magnetLbl.textContent = 'MAGNET';
+      ui.magnetSub.textContent = 'READY';
+      ui.magnetRingFg.style.strokeDashoffset = '0';
     }
   }
 
-  function updateStatusStripUI() {
-    if (!ui || !state.player) return;
-    const chips = [];
-    if (state.player.berserkTimer > 0) {
-      chips.push(`<div class="status-chip">🧲 VORTEX ${state.player.berserkTimer.toFixed(1)}s</div>`);
-    }
-    if (state.chests.length > 0) {
-      chips.push(`<div class="status-chip gold">👑 BOSS CHEST LIVE!</div>`);
-    }
-    ui.statusStrip.innerHTML = chips.join('');
+  function updateSoundUI() {
+    if (!ui) return;
+    ui.soundOnSvg.classList.toggle('hidden', !cloudState.soundOn);
+    ui.soundOffSvg.classList.toggle('hidden', cloudState.soundOn);
   }
 
-  function updateMuteButton() {
-    if (!ui || !ui.muteBtn) return;
-    ui.muteBtn.textContent = cloudState.soundOn ? '🔊' : '🔇';
+  // ===== RESULT CARD, NEAR-MISS, 2x REVENGE, CLOUD SAVE & SHARE CARD =====
+  function computeFinalScore() {
+    return Math.round(
+      state.peakArmy * 65 +
+      state.wipes * 320 +
+      state.chestsCracked * 220 +
+      state.cash * 0.6 +
+      state.maxCombo * 120 +
+      (state.victory ? 1500 : 0)
+    );
   }
 
-  async function showResultScreen() {
+  function computeNearMissText() {
+    const sorted = state.squads.filter(s => s && s.alive).sort((a, b) => b.armyCount - a.armyCount);
+    const pPeak = state.peakArmy;
+    if (sorted.length > 0 && !state.victory) {
+      const top = sorted[0];
+      if (top && !top.isPlayer) {
+        const gap = Math.max(1, top.armyCount - pPeak);
+        if (gap <= 18) return `SO CLOSE — ONLY ${gap} WARRIORS BEHIND #1 ${top.name.toUpperCase()}!`;
+      }
+    }
+    const curTier = getTierIndexForUnits(pPeak);
+    if (curTier < TIERS.length - 1) {
+      const nextT = TIERS[curTier + 1];
+      const need = Math.max(1, nextT.minUnits - pPeak);
+      return `ONLY ${need} UNITS AWAY FROM ${nextT.name}!`;
+    }
+    return '';
+  }
+
+  function showResultScreen() {
+    if (state.phase === 'RESULT') return;
     state.phase = 'RESULT';
-    const score = computeRunScore();
-    const earned = Math.floor(state.runGold);
-    cloudState.bankGold += earned;
-    cloudState.totalCrushes += state.crushes;
+
+    const score = computeFinalScore();
+    const peakTier = TIERS[getTierIndexForUnits(state.peakArmy)] || TIERS[0];
+    state.nearMissText = state.nearMissText || computeNearMissText();
+
+    cloudState.bankGold += state.cash;
+    cloudState.totalWipes += state.wipes;
     if (score > cloudState.bestScore) cloudState.bestScore = score;
     if (state.peakArmy > cloudState.bestArmy) cloudState.bestArmy = state.peakArmy;
-
     saveCloudState();
 
-    // Submit score to Astrocade Global Leaderboard
     try {
-      if (score > 0) {
-        await lib.addPlayerScoreToLeaderboard?.(score);
-      }
+      window.lib?.addPlayerScoreToLeaderboard?.(score);
     } catch (_) {}
-    await refreshGlobalLeaderboard();
+    refreshGlobalLeaderboard();
 
-    const era = ERAS[state.peakEraIdx] || ERAS[0];
-    ui.resEraPill.textContent = `${era.icon} ${era.name}`;
-    ui.resTitle.textContent = state.peakArmy >= 60 ? 'SWARM LEGEND!' : (state.crushes >= 3 ? 'CRUSHING RUN!' : 'SWARM FALLEN!');
-    ui.resCause.textContent = state.deathCause || 'Epic battle!';
+    ui.resTierText.textContent = peakTier.name;
+    ui.resTitle.textContent = state.victory ? 'OLYMPIC SWARM KING!' : 'LEGION FALLEN';
+    ui.resCause.textContent = state.deathCause || (state.victory ? 'Colosseum Conquered' : 'Battle Complete');
+
+    if (state.nearMissText) {
+      ui.nearMissStrip.textContent = state.nearMissText;
+      ui.nearMissStrip.classList.remove('hidden');
+    } else {
+      ui.nearMissStrip.classList.add('hidden');
+    }
+
+    if (state.pendingRevengeNext) {
+      ui.revengeText.textContent = `2× REVENGE BOUNTY ON ${state.pendingRevengeNext.toUpperCase()} NEXT RUN`;
+      ui.revengeBanner.classList.remove('hidden');
+      ui.playAgainLbl.textContent = '2× REVENGE MARCH';
+    } else {
+      ui.revengeBanner.classList.add('hidden');
+      ui.playAgainLbl.textContent = 'MARCH AGAIN';
+    }
+
     ui.resPeakArmy.textContent = String(state.peakArmy);
-    ui.resCrushes.textContent = String(state.crushes);
-    ui.resGold.textContent = `+${formatMoney(earned)}`;
+    ui.resWipes.textContent = String(state.wipes);
+    ui.resGold.textContent = `+$${state.cash.toLocaleString()}`;
     ui.resScore.textContent = score.toLocaleString();
-    ui.resBestScore.textContent = `🏆 BEST: ${cloudState.bestScore.toLocaleString()}`;
-    ui.resBankGold.textContent = `🪙 BANK: ${formatMoney(cloudState.bankGold)}`;
+    ui.resBestScore.textContent = `BEST: ${cloudState.bestScore.toLocaleString()} PTS`;
+    ui.resBankGold.textContent = `TREASURY: $${cloudState.bankGold.toLocaleString()}`;
     ui.shareStatus.textContent = '';
 
     renderUpgradeCards();
-    renderGlobalLeaderboard();
     ui.resultOverlay.classList.remove('hidden');
   }
 
-  // ===== CLOUD PERSISTENCE (BARE lib) =====
   async function loadCloudAndLeaderboard() {
     try {
-      const res = await lib.getUserGameState?.();
+      const res = await window.lib?.getUserGameState?.();
       const d = res?.state && typeof res.state === 'object' ? res.state : (res && typeof res === 'object' ? res : null);
       if (d) {
         if (typeof d.bankGold === 'number') cloudState.bankGold = Math.max(0, Math.floor(d.bankGold));
         if (typeof d.bestScore === 'number') cloudState.bestScore = Math.max(0, Math.floor(d.bestScore));
         if (typeof d.bestArmy === 'number') cloudState.bestArmy = Math.max(0, Math.floor(d.bestArmy));
-        if (typeof d.totalCrushes === 'number') cloudState.totalCrushes = Math.max(0, Math.floor(d.totalCrushes));
+        if (typeof d.totalWipes === 'number') cloudState.totalWipes = Math.max(0, Math.floor(d.totalWipes));
         if (typeof d.startSquadLv === 'number') cloudState.startSquadLv = clamp(Math.floor(d.startSquadLv), 1, 5);
+        if (typeof d.moveSpeedLv === 'number') cloudState.moveSpeedLv = clamp(Math.floor(d.moveSpeedLv), 1, 5);
         if (typeof d.magnetLv === 'number') cloudState.magnetLv = clamp(Math.floor(d.magnetLv), 1, 5);
-        if (typeof d.coinValueLv === 'number') cloudState.coinValueLv = clamp(Math.floor(d.coinValueLv), 1, 5);
         if (typeof d.soundOn === 'boolean') cloudState.soundOn = d.soundOn;
       }
     } catch (_) {}
     await refreshGlobalLeaderboard();
-    updateMuteButton();
+    updateSoundUI();
     syncBgmPlayback();
   }
 
   function saveCloudState() {
     try {
-      lib.saveUserGameState?.({
+      window.lib?.saveUserGameState?.({
         bankGold: cloudState.bankGold,
         bestScore: cloudState.bestScore,
         bestArmy: cloudState.bestArmy,
-        totalCrushes: cloudState.totalCrushes,
+        totalWipes: cloudState.totalWipes,
         startSquadLv: cloudState.startSquadLv,
+        moveSpeedLv: cloudState.moveSpeedLv,
         magnetLv: cloudState.magnetLv,
-        coinValueLv: cloudState.coinValueLv,
         soundOn: cloudState.soundOn,
       });
     } catch (_) {}
@@ -2324,15 +3871,40 @@
 
   async function refreshGlobalLeaderboard() {
     try {
-      const res = await lib.getTopNEntriesFromLeaderboard?.(5);
+      const res = await window.lib?.getTopNEntriesFromLeaderboard?.(5);
       const entries = Array.isArray(res) ? res : (Array.isArray(res?.entries) ? res.entries : []);
       state.globalLeaderboard = entries.slice(0, 5);
     } catch (_) {}
+    renderLbModal();
+  }
+
+  function renderLbModal() {
+    if (!ui || !ui.modalLbList) return;
+    ui.modalLbList.innerHTML = '';
+    const entries = state.globalLeaderboard;
+    if (!entries || entries.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'glb-empty';
+      empty.textContent = `PERSONAL BEST: ${cloudState.bestScore.toLocaleString()} PTS (${cloudState.bestArmy} PEAK ARMY)`;
+      ui.modalLbList.appendChild(empty);
+      return;
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const name = e.username || e.playerName || e.name || `Legion #${i + 1}`;
+      const score = Math.round(Number(e.score || 0));
+      const row = document.createElement('div');
+      row.className = 'glb-row' + (e.isCurrentPlayer ? ' me' : '');
+      row.innerHTML = `<span>#${i + 1} ${escapeHtml(String(name).slice(0, 16))}</span><span>${score.toLocaleString()} PTS</span>`;
+      ui.modalLbList.appendChild(row);
+    }
   }
 
   function renderUpgradeCards() {
     if (!ui || !ui.upgradeGrid) return;
     ui.upgradeGrid.innerHTML = '';
+    ui.resBankGold.textContent = `TREASURY: $${cloudState.bankGold.toLocaleString()}`;
+
     for (let i = 0; i < UPGRADE_DEFS.length; i++) {
       const def = UPGRADE_DEFS[i];
       const lv = cloudState[def.key] || 1;
@@ -2344,23 +3916,20 @@
       btn.type = 'button';
       btn.className = 'upg-btn' + (maxed ? ' maxed' : (canBuy ? ' can-buy' : ''));
       btn.disabled = !canBuy;
-      btn.innerHTML =
-        `<span class="upg-ico">${def.icon}</span>` +
+      btn.innerHTML = `${def.svg}` +
         `<span class="upg-name">${def.name}</span>` +
         `<span class="upg-lv">LV ${lv}/${def.maxLv}</span>` +
         `<span class="upg-desc">${def.desc(lv)}</span>` +
-        `<span class="upg-cost">${maxed ? 'MAXED' : formatMoney(cost)}</span>`;
-
+        `<span class="upg-cost">${maxed ? 'MAXED' : '$' + cost.toLocaleString()}</span>`;
       if (canBuy) {
         btn.addEventListener('click', () => {
           if (cloudState.bankGold < cost || cloudState[def.key] >= def.maxLv) return;
           cloudState.bankGold -= cost;
           cloudState[def.key]++;
           SFX.unlock();
-          SFX.upgrade();
-          hapticSuccess();
+          SFX.buy();
+          hapticLight();
           saveCloudState();
-          ui.resBankGold.textContent = `🪙 BANK: ${formatMoney(cloudState.bankGold)}`;
           renderUpgradeCards();
         });
       }
@@ -2368,1370 +3937,256 @@
     }
   }
 
-  function renderGlobalLeaderboard() {
-    if (!ui || !ui.globalLbList) return;
-    if (!state.globalLeaderboard || state.globalLeaderboard.length === 0) {
-      ui.globalLbList.innerHTML = '<div class="glb-empty">PLAY TO CLAIM THE #1 SWARM THRONE!</div>';
-      return;
-    }
-    let html = '';
-    for (let i = 0; i < state.globalLeaderboard.length; i++) {
-      const e = state.globalLeaderboard[i];
-      const name = String(e.username || e.playerName || e.name || `Knight #${i + 1}`).slice(0, 16);
-      const val = Number(e.score ?? e.value ?? 0);
-      const isMe = Boolean(e.isCurrentUser || e.isMe);
-      html += `<div class="glb-row${isMe ? ' me' : ''}">` +
-        `<span>#${i + 1} ${name}</span>` +
-        `<span>${val.toLocaleString()}</span>` +
-        `</div>`;
-    }
-    ui.globalLbList.innerHTML = html;
-  }
-
-  // ===== 720x1080 "SWARM GOD" SHARE CARD GENERATOR =====
+  // Pure-canvas 720x1080 Olympic Ivory-Marble Share Card (zero fetch!)
   function generateShareCardDataUrl() {
-    const c = document.createElement('canvas');
-    c.width = 720;
-    c.height = 1080;
-    const g = c.getContext('2d');
-    const era = ERAS[state.peakEraIdx] || ERAS[0];
-    const score = computeRunScore();
+    const cv = document.createElement('canvas');
+    cv.width = 720;
+    cv.height = 1080;
+    const g = cv.getContext('2d');
 
-    // Royal sunburst background
-    const bg = g.createRadialGradient(360, 360, 40, 360, 480, 760);
-    bg.addColorStop(0, '#1e3a8a');
-    bg.addColorStop(0.55, '#0f172a');
-    bg.addColorStop(1, '#020617');
+    const bg = g.createLinearGradient(0, 0, 0, 1080);
+    bg.addColorStop(0, '#fffcf4');
+    bg.addColorStop(1, '#ede3ce');
     g.fillStyle = bg;
     g.fillRect(0, 0, 720, 1080);
 
-    // Sunburst rays
-    g.save();
-    g.translate(360, 390);
-    for (let i = 0; i < 16; i++) {
-      g.rotate((Math.PI * 2) / 16);
-      g.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.08)' : 'rgba(56, 189, 248, 0.05)';
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(-42, -560);
-      g.lineTo(42, -560);
-      g.closePath();
-      g.fill();
-    }
-    g.restore();
-
-    // Gold outer frame
-    g.strokeStyle = '#fbbf24';
+    // Bronze ornamental border
+    g.strokeStyle = '#c8903a';
     g.lineWidth = 8;
-    g.strokeRect(20, 20, 680, 1040);
+    roundRectPath(g, 26, 26, 668, 1028, 34);
+    g.stroke();
 
     // Header
+    g.fillStyle = '#a86b0d';
+    g.font = '900 22px "SF Pro Display", system-ui, sans-serif';
     g.textAlign = 'center';
-    g.fillStyle = '#fef08a';
-    g.font = '900 58px Inter, system-ui, sans-serif';
-    g.fillText('SWARM KING.io', 360, 108);
+    g.fillText('OLYMPIC COLOSSEUM RECORD', 360, 88);
 
-    g.fillStyle = '#38bdf8';
-    g.font = '900 24px Inter, system-ui, sans-serif';
-    g.fillText('SWARM GOD BATTLE RECORD', 360, 148);
+    g.fillStyle = '#2c241b';
+    g.font = '900 54px "SF Pro Display", system-ui, sans-serif';
+    g.fillText('SWARM KING.io', 360, 148);
 
-    // Era Badge Pill
-    g.fillStyle = era.aura;
-    roundRectPath(g, 165, 174, 390, 56, 28);
+    const tier = TIERS[getTierIndexForUnits(state.peakArmy)] || TIERS[0];
+    g.fillStyle = '#c98e2b';
+    roundRectPath(g, 195, 174, 330, 44, 22);
     g.fill();
-    g.fillStyle = '#0f172a';
-    g.font = '900 28px Inter, system-ui, sans-serif';
-    g.fillText(`${era.icon} ${era.name}`, 360, 212);
+    g.fillStyle = '#fffdf7';
+    g.font = '900 20px "SF Pro Display", system-ui, sans-serif';
+    g.fillText(tier.name, 360, 203);
 
-    // Center Hero Showcase
-    const glow = g.createRadialGradient(360, 415, 20, 360, 415, 195);
-    glow.addColorStop(0, era.glow);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = glow;
-    g.beginPath();
-    g.arc(360, 415, 195, 0, Math.PI * 2);
-    g.fill();
-
-    // Mini orbiting warriors around hero
-    const heroImg = getLoadedSprite('hero_knight');
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      const mx = 360 + Math.cos(a) * 140;
-      const my = 420 + Math.sin(a) * 100;
-      g.fillStyle = 'rgba(56, 189, 248, 0.32)';
-      g.beginPath();
-      g.arc(mx, my, 28, 0, Math.PI * 2);
-      g.fill();
-      if (heroImg) {
-        g.drawImage(heroImg, mx - 24, my - 24, 48, 48);
+    // Live 3D Colosseum Snapshot Frame
+    g.save();
+    roundRectPath(g, 58, 246, 604, 460, 24);
+    g.clip();
+    try {
+      const src = ui.canvas;
+      const arSrc = src.width / Math.max(1, src.height);
+      const arDst = 604 / 460;
+      let sw = src.width, sh = src.height, sx = 0, sy = 0;
+      if (arSrc > arDst) {
+        sw = src.height * arDst;
+        sx = (src.width - sw) * 0.5;
       } else {
-        drawProceduralKnight(g, mx, my, 20, '#fbbf24', '#38bdf8', false);
+        sh = src.width / arDst;
+        sy = (src.height - sh) * 0.5;
       }
+      g.drawImage(src, sx, sy, sw, sh, 58, 246, 604, 460);
+    } catch (_) {
+      g.fillStyle = '#3889e6';
+      g.fillRect(58, 246, 604, 460);
     }
+    g.restore();
 
-    if (heroImg) {
-      g.drawImage(heroImg, 360 - 94, 415 - 94, 188, 188);
-    } else {
-      drawProceduralKnight(g, 360, 415, 76, '#fbbf24', era.aura, true);
-    }
+    g.strokeStyle = 'rgba(184, 132, 44, 0.65)';
+    g.lineWidth = 4;
+    roundRectPath(g, 58, 246, 604, 460, 24);
+    g.stroke();
 
-    // 4 Stat Boxes
+    // 4 Stat Medallions
     const stats = [
-      { lbl: 'PEAK ARMY', val: String(state.peakArmy), col: '#fde047' },
-      { lbl: 'SQUADS CRUSHED', val: String(state.crushes), col: '#fca5a5' },
-      { lbl: 'GOLD LOOTED', val: formatMoney(state.runGold), col: '#fbbf24' },
-      { lbl: 'GLOBAL SCORE', val: score.toLocaleString(), col: '#7dd3fc' },
+      { lbl: 'PEAK ARMY', val: String(state.peakArmy), col: '#a86b0d' },
+      { lbl: 'ABSORBED', val: String(state.wipes), col: '#b93822' },
+      { lbl: 'EARNED', val: `+$${state.cash.toLocaleString()}`, col: '#8c5c19' },
+      { lbl: 'SCORE', val: computeFinalScore().toLocaleString(), col: '#1d64b8' },
     ];
     for (let i = 0; i < stats.length; i++) {
-      const colIdx = i % 2;
-      const rowIdx = Math.floor(i / 2);
-      const bx = 56 + colIdx * 314;
-      const by = 626 + rowIdx * 158;
-      g.fillStyle = 'rgba(15, 23, 42, 0.86)';
-      g.strokeStyle = 'rgba(251, 191, 36, 0.5)';
-      g.lineWidth = 3;
-      roundRectPath(g, bx, by, 294, 136, 22);
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = 58 + col * 312;
+      const y = 738 + row * 124;
+      g.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      g.strokeStyle = 'rgba(184, 132, 44, 0.36)';
+      g.lineWidth = 2.5;
+      roundRectPath(g, x, y, 292, 104, 20);
       g.fill();
       g.stroke();
 
-      g.fillStyle = '#94a3b8';
-      g.font = '800 20px Inter, system-ui, sans-serif';
-      g.fillText(stats[i].lbl, bx + 147, by + 44);
+      g.fillStyle = '#7c6b57';
+      g.font = '800 16px "SF Pro Display", system-ui, sans-serif';
+      g.fillText(stats[i].lbl, x + 146, y + 36);
       g.fillStyle = stats[i].col;
-      g.font = '900 46px Inter, system-ui, sans-serif';
-      g.fillText(stats[i].val, bx + 147, by + 104);
+      g.font = '900 38px "SF Pro Display", system-ui, sans-serif';
+      g.fillText(stats[i].val, x + 146, y + 80);
     }
 
-    // Footer CTA
-    g.fillStyle = 'rgba(251, 191, 36, 0.16)';
-    roundRectPath(g, 56, 956, 608, 72, 20);
-    g.fill();
-    g.fillStyle = '#fef08a';
-    g.font = '900 26px Inter, system-ui, sans-serif';
-    g.fillText('CAN YOU BEAT MY SWARM? · ASTROCADE', 360, 1002);
+    g.fillStyle = '#7c6b57';
+    g.font = '800 18px "SF Pro Display", system-ui, sans-serif';
+    g.fillText('CAN YOUR LEGION TOPPLE THIS COLOSSEUM RECORD?', 360, 1018);
 
-    return c.toDataURL('image/png');
+    return cv.toDataURL('image/png');
   }
 
-  function roundRectPath(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.lineTo(x + w - r, y);
-    g.quadraticCurveTo(x + w, y, x + w, y + r);
-    g.lineTo(x + w, y + h - r);
-    g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    g.lineTo(x + r, y + h);
-    g.quadraticCurveTo(x, y + h, x, y + h - r);
-    g.lineTo(x, y + r);
-    g.quadraticCurveTo(x, y, x + r, y);
-    g.closePath();
-  }
-
-  // ===== RENDERING ENGINE (BRIGHT 60FPS VIBRANT COLOSSEUM!) =====
-  function drawProceduralKnight(g, x, y, r, bodyCol, accentCol, isLeader) {
-    g.save();
-    g.translate(x, y);
-
-    // Body armor sphere
-    const grad = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.12, 0, 0, r);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.28, bodyCol);
-    grad.addColorStop(1, '#78350f');
-    g.fillStyle = grad;
-    g.strokeStyle = '#0f172a';
-    g.lineWidth = Math.max(2, r * 0.12);
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-
-    // Cyber visor
-    g.fillStyle = accentCol;
-    roundRectPath(g, -r * 0.56, -r * 0.34, r * 1.12, r * 0.36, r * 0.18);
-    g.fill();
-    g.strokeStyle = '#0f172a';
-    g.lineWidth = Math.max(1.5, r * 0.08);
-    g.stroke();
-
-    // Leader crown crest
-    if (isLeader) {
-      g.fillStyle = '#fef08a';
-      g.beginPath();
-      g.moveTo(-r * 0.52, -r * 0.72);
-      g.lineTo(-r * 0.35, -r * 1.28);
-      g.lineTo(0, -r * 0.94);
-      g.lineTo(r * 0.35, -r * 1.28);
-      g.lineTo(r * 0.52, -r * 0.72);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    }
-    g.restore();
-  }
-
-  function drawProceduralRival(g, x, y, r, color, darkColor, isLeader) {
-    g.save();
-    g.translate(x, y);
-    const grad = g.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.1, 0, 0, r);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.22, color);
-    grad.addColorStop(1, darkColor);
-    g.fillStyle = grad;
-    g.strokeStyle = '#0f172a';
-    g.lineWidth = Math.max(2, r * 0.12);
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-
-    // Fierce eyes
-    g.fillStyle = '#fef08a';
-    g.beginPath();
-    g.arc(-r * 0.28, -r * 0.12, r * 0.18, 0, Math.PI * 2);
-    g.arc(r * 0.28, -r * 0.12, r * 0.18, 0, Math.PI * 2);
-    g.fill();
-
-    // Horns for leader
-    if (isLeader) {
-      g.fillStyle = '#f8fafc';
-      g.beginPath();
-      g.moveTo(-r * 0.55, -r * 0.6);
-      g.lineTo(-r * 0.92, -r * 1.15);
-      g.lineTo(-r * 0.18, -r * 0.85);
-      g.closePath();
-      g.fill();
-      g.stroke();
-
-      g.beginPath();
-      g.moveTo(r * 0.55, -r * 0.6);
-      g.lineTo(r * 0.92, -r * 1.15);
-      g.lineTo(r * 0.18, -r * 0.85);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    }
-    g.restore();
-  }
-
-  function drawArenaFloor(viewLeft, viewTop, viewRight, viewBottom) {
-    // Rich outer border stone
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(viewLeft - 60, viewTop - 60, viewRight - viewLeft + 120, viewBottom - viewTop + 120);
-
-    // Bright sunlit emerald meadow arena floor
-    const x0 = Math.max(ARENA_PAD, Math.floor(viewLeft / 120) * 120);
-    const y0 = Math.max(ARENA_PAD, Math.floor(viewTop / 120) * 120);
-    const x1 = Math.min(WORLD_W - ARENA_PAD, viewRight + 120);
-    const y1 = Math.min(WORLD_H - ARENA_PAD, viewBottom + 120);
-
-    ctx.fillStyle = '#22c55e';
-    ctx.fillRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-
-    // Crisp checkerboard grass tiles for high-speed motion readability!
-    const tile = 120;
-    for (let tx = Math.floor(x0 / tile) * tile; tx < x1; tx += tile) {
-      for (let ty = Math.floor(y0 / tile) * tile; ty < y1; ty += tile) {
-        if (tx < ARENA_PAD || ty < ARENA_PAD || tx >= WORLD_W - ARENA_PAD || ty >= WORLD_H - ARENA_PAD) continue;
-        const even = ((Math.round(tx / tile) + Math.round(ty / tile)) & 1) === 0;
-        ctx.fillStyle = even ? '#34d374' : '#26c466';
-        const w = Math.min(tile, WORLD_W - ARENA_PAD - tx);
-        const h = Math.min(tile, WORLD_H - ARENA_PAD - ty);
-        ctx.fillRect(tx, ty, w, h);
-      }
-    }
-
-    // Center royal golden-stone colosseum rings & cross pathways
-    const cx = WORLD_W * 0.5;
-    const cy = WORLD_H * 0.5;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(254, 249, 195, 0.34)';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 240, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 560, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(ARENA_PAD, cy);
-    ctx.lineTo(WORLD_W - ARENA_PAD, cy);
-    ctx.moveTo(cx, ARENA_PAD);
-    ctx.lineTo(cx, WORLD_H - ARENA_PAD);
-    ctx.stroke();
-    ctx.restore();
-
-    // 3D beveled fortress boundary walls
-    ctx.save();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 12;
-    ctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(ARENA_PAD - 8, ARENA_PAD - 8, WORLD_W - (ARENA_PAD - 8) * 2, WORLD_H - (ARENA_PAD - 8) * 2);
-    ctx.restore();
-  }
-
-  function drawXpGems(viewLeft, viewTop, viewRight, viewBottom) {
-    for (let i = 0; i < state.gems.length; i++) {
-      const g = state.gems[i];
-      if (g.x < viewLeft - 30 || g.x > viewRight + 30 || g.y < viewTop - 30 || g.y > viewBottom + 30) continue;
-      const bob = Math.sin(g.phase) * 4.5;
-      const pulse = 1 + Math.sin(g.phase * 1.4) * 0.12;
-
-      // Shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(g.x, g.y + 11, 10, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Golden diamond gem
-      ctx.save();
-      ctx.translate(g.x, g.y + bob);
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = '#fde047';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(11, 0);
-      ctx.lineTo(0, 14);
-      ctx.lineTo(-11, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Inner facet highlight
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(0, -8);
-      ctx.lineTo(5, -1);
-      ctx.lineTo(0, 4);
-      ctx.lineTo(-5, -1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  function drawNeutralRecruits(viewLeft, viewTop, viewRight, viewBottom) {
-    const heroImg = getLoadedSprite('hero_knight');
-    for (let i = 0; i < state.neutrals.length; i++) {
-      const n = state.neutrals[i];
-      if (n.x < viewLeft - 45 || n.x > viewRight + 45 || n.y < viewTop - 45 || n.y > viewBottom + 45) continue;
-      const hop = Math.abs(Math.sin(n.phase)) * 7;
-
-      // Glowing recruit ring
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y + 4, 18 + Math.sin(n.phase * 0.7) * 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
-      ctx.beginPath();
-      ctx.ellipse(n.x, n.y + 13, 12, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (heroImg) {
-        ctx.globalAlpha = 0.92;
-        ctx.drawImage(heroImg, n.x - 19, n.y - 21 - hop, 38, 38);
-      } else {
-        drawProceduralKnight(ctx, n.x, n.y - hop, 14, '#e0f2fe', '#38bdf8', false);
-      }
-
-      // Crisp +1 beacon
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3;
-      ctx.font = '900 12px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeText('+1', n.x, n.y - 22 - hop);
-      ctx.fillText('+1', n.x, n.y - 22 - hop);
-      ctx.restore();
-    }
-  }
-
-  function drawBossChests(viewLeft, viewTop, viewRight, viewBottom) {
-    for (let i = 0; i < state.chests.length; i++) {
-      const ch = state.chests[i];
-      if (ch.x < viewLeft - 90 || ch.x > viewRight + 90 || ch.y < viewTop - 90 || ch.y > viewBottom + 90) continue;
-      const pulse = 1 + Math.sin(ch.pulse) * 0.06;
-      const shakeX = ch.hitFlash > 0 ? randRange(-5, 5) : 0;
-
-      ctx.save();
-      ctx.translate(ch.x + shakeX, ch.y);
-
-      // Golden beacon aura
-      const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, 74);
-      aura.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-      aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Drop shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(0, 26, 38, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.scale(pulse, pulse);
-
-      // 3D Golden Chest body
-      ctx.fillStyle = ch.hitFlash > 0 ? '#ffffff' : '#f59e0b';
-      ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 4;
-      roundRectPath(ctx, -34, -22, 68, 46, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      // Lid trim
-      ctx.fillStyle = '#fde047';
-      roundRectPath(ctx, -36, -28, 72, 20, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Gold clasp
-      ctx.fillStyle = '#fef9c3';
-      roundRectPath(ctx, -9, -14, 18, 22, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Crown icon
-      ctx.font = '900 22px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('👑', 0, -34);
-
-      // HP Bar
-      const hpFrac = clamp(ch.hp / ch.maxHp, 0, 1);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      roundRectPath(ctx, -38, 32, 76, 10, 5);
-      ctx.fill();
-      ctx.fillStyle = '#fde047';
-      roundRectPath(ctx, -36, 34, 72 * hpFrac, 6, 3);
-      ctx.fill();
-
-      ctx.restore();
-    }
-  }
-
-  function drawSquad(sq, viewLeft, viewTop, viewRight, viewBottom) {
-    if (!sq.alive) return;
-    const rad = getSquadRadius(sq.armyCount);
-    if (sq.x + rad + 80 < viewLeft || sq.x - rad - 80 > viewRight || sq.y + rad + 80 < viewTop || sq.y - rad - 80 > viewBottom) {
-      return;
-    }
-
-    const era = ERAS[sq.eraIdx] || ERAS[0];
-    const heroImg = getLoadedSprite('hero_knight');
-    const enemyImg = getLoadedSprite('enemy_red');
-
-    // 1. Berserk Magnet Golden Vortex Rings!
-    if (sq.berserkTimer > 0) {
-      const vortexR = getPlayerMagnetRange() * 2.1;
-      ctx.save();
-      ctx.translate(sq.x, sq.y);
-      const vGrad = ctx.createRadialGradient(0, 0, 20, 0, 0, vortexR);
-      vGrad.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
-      vGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.16)');
-      vGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = vGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, vortexR, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.rotate(state.time * 5.2);
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([28, 22]);
-      ctx.beginPath();
-      ctx.arc(0, 0, vortexR * 0.65, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.rotate(-state.time * 8.5);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(0, 0, rad + 26, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 2. Soft team territory ring + pulsing crimson DANGER ring when rival power > player power
-    const p = state.player;
-    const isDangerThreat = !sq.isPlayer && p && p.alive && getSquadPower(sq) > getSquadPower(p);
-    const dangerPulse = isDangerThreat ? (0.5 + 0.5 * Math.sin(state.time * 8.0 + sq.id)) : 0;
-
-    ctx.save();
-    if (isDangerThreat) {
-      ctx.fillStyle = `rgba(220, 38, 38, ${(0.12 + dangerPulse * 0.10).toFixed(3)})`;
-      ctx.strokeStyle = `rgba(239, 68, 68, ${(0.72 + dangerPulse * 0.28).toFixed(3)})`;
-      ctx.lineWidth = 3.8 + dangerPulse * 2.2;
-      ctx.beginPath();
-      ctx.arc(sq.x, sq.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Pulsing outer crimson danger halo
-      ctx.strokeStyle = `rgba(244, 63, 94, ${(0.42 + dangerPulse * 0.52).toFixed(3)})`;
-      ctx.lineWidth = 4.2 + dangerPulse * 3.0;
-      ctx.beginPath();
-      ctx.arc(sq.x, sq.y, rad + 8 + dangerPulse * 11, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Rotating dashed predator warning ring
-      ctx.translate(sq.x, sq.y);
-      ctx.rotate(state.time * 1.45 * (sq.id % 2 === 0 ? 1 : -1));
-      ctx.strokeStyle = '#fca5a5';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([18, 14]);
-      ctx.beginPath();
-      ctx.arc(0, 0, rad + 18 + dangerPulse * 6, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = sq.isPlayer ? era.aura : sq.ringColor;
-      ctx.fillStyle = sq.isPlayer ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.10)';
-      ctx.lineWidth = sq.isPlayer ? 3.5 : (sq.isApex ? 3.2 : 2.5);
-      ctx.beginPath();
-      ctx.arc(sq.x, sq.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3. Speed afterimages during Berserk
-    for (let i = 0; i < sq.afterimages.length; i++) {
-      const af = sq.afterimages[i];
-      ctx.save();
-      ctx.globalAlpha = (af.life / af.maxLife) * 0.32;
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(af.x, af.y, 30 * era.scale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 4. Draw bouncy mini-warriors
-    const miniSize = sq.isPlayer ? 42 : 38;
-    for (let i = 0; i < sq.minions.length; i++) {
-      const m = sq.minions[i];
-      const hop = Math.abs(Math.sin(m.phase)) * 6.5;
-      const sx = m.popScale * (1 + Math.cos(m.phase * 2) * 0.06);
-      const sy = m.popScale * (1 - Math.cos(m.phase * 2) * 0.06);
-
-      // Drop shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y + 13, 12 * m.popScale, 5.5 * m.popScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Team-colored aura ring beneath minion (bright cyan for player mini-warriors, team ring for rivals)
-      ctx.fillStyle = sq.isPlayer ? 'rgba(56, 189, 248, 0.34)' : sq.ringColor;
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y + 10, 14 * m.popScale, 7 * m.popScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.translate(m.x, m.y - hop);
-      ctx.scale(sx, sy);
-      if (sq.isPlayer) {
-        if (heroImg) {
-          ctx.drawImage(heroImg, -miniSize * 0.5, -miniSize * 0.56, miniSize, miniSize);
-        } else {
-          drawProceduralKnight(ctx, 0, 0, 15, '#fbbf24', '#38bdf8', false);
-        }
-      } else {
-        if (enemyImg) {
-          ctx.drawImage(enemyImg, -miniSize * 0.5, -miniSize * 0.56, miniSize, miniSize);
-        } else {
-          drawProceduralRival(ctx, 0, 0, 14, sq.color, sq.darkColor, false);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 5. Draw Squad Leader (scaled by Era with glowing crown aura!)
-    const leaderHop = Math.abs(Math.sin(state.time * 8.5 + sq.id)) * 5.5;
-    const leaderScale = era.scale * (sq.isPlayer ? 1.08 : 0.96);
-    const leaderSpriteSize = 72 * leaderScale;
-
-    // Era glow halo
-    ctx.save();
-    const lGlow = ctx.createRadialGradient(sq.x, sq.y, 10, sq.x, sq.y, 44 * leaderScale);
-    lGlow.addColorStop(0, sq.isPlayer ? era.glow : sq.ringColor);
-    lGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = lGlow;
-    ctx.beginPath();
-    ctx.arc(sq.x, sq.y, 44 * leaderScale, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Leader shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(sq.x, sq.y + 24 * leaderScale, 24 * leaderScale, 10 * leaderScale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Leader base team ring
-    ctx.strokeStyle = sq.isPlayer ? era.aura : sq.color;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(sq.x, sq.y + 18 * leaderScale, 26 * leaderScale, 12 * leaderScale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Orbiting stars for Laser Emperor & Galaxy God!
-    if (sq.eraIdx >= 4) {
-      const orbCount = sq.eraIdx === 5 ? 5 : 3;
-      for (let k = 0; k < orbCount; k++) {
-        const oa = state.time * 3.4 + (k / orbCount) * Math.PI * 2;
-        const ox = sq.x + Math.cos(oa) * (38 * leaderScale);
-        const oy = sq.y + Math.sin(oa) * (20 * leaderScale) - leaderHop;
-        ctx.fillStyle = sq.eraIdx === 5 ? `hsl(${(state.time * 180 + k * 72) % 360}, 95%, 68%)` : '#e879f9';
-        ctx.beginPath();
-        ctx.arc(ox, oy, 5.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.translate(sq.x, sq.y - leaderHop);
-    if (sq.hitFlash > 0) ctx.filter = 'brightness(1.8)';
-    if (sq.isPlayer) {
-      if (heroImg) {
-        ctx.drawImage(heroImg, -leaderSpriteSize * 0.5, -leaderSpriteSize * 0.58, leaderSpriteSize, leaderSpriteSize);
-      } else {
-        drawProceduralKnight(ctx, 0, 0, 28 * leaderScale, '#fbbf24', era.aura, true);
-      }
-    } else {
-      if (enemyImg) {
-        ctx.drawImage(enemyImg, -leaderSpriteSize * 0.5, -leaderSpriteSize * 0.58, leaderSpriteSize, leaderSpriteSize);
-      } else {
-        drawProceduralRival(ctx, 0, 0, 26 * leaderScale, sq.color, sq.darkColor, true);
-      }
-    }
-    ctx.filter = 'none';
-
-    // Golden Crown above evolved player or Apex Predator leader
-    if ((sq.isPlayer && sq.eraIdx >= 1) || (!sq.isPlayer && sq.isApex)) {
-      ctx.font = `900 ${Math.round(24 * Math.min(1.35, leaderScale))}px Inter, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText('👑', 0, -leaderSpriteSize * 0.54);
-    }
-    ctx.restore();
-
-    // 6. Floating Army Count & Tactical Readability Badge
-    drawSquadBadge(sq, leaderSpriteSize, era);
-  }
-
-  function drawSquadBadge(sq, leaderSpriteSize, era) {
-    const p = state.player;
-    const hasCrown = (sq.isPlayer && sq.eraIdx >= 1) || (!sq.isPlayer && sq.isApex);
-    const bx = sq.x;
-    const by = sq.y - leaderSpriteSize * 0.65 - (hasCrown ? 26 : 12);
-
-    let dangerTag = '';
-    let isDanger = false;
-    let borderCol = sq.isPlayer ? '#fef08a' : sq.color;
-    if (!sq.isPlayer && p && p.alive) {
-      const pPow = getSquadPower(p);
-      const rPow = getSquadPower(sq);
-      if (rPow > pPow) {
-        isDanger = true;
-        dangerTag = '☠️ ';
-        borderCol = '#ef4444';
-      } else if (rPow < pPow * 0.85) {
-        dangerTag = '⚔️ ';
-        borderCol = '#4ade80';
-      }
-    }
-
-    const label = sq.isPlayer ? `${era.icon} ${sq.armyCount}` : `${dangerTag}${sq.name} · ${sq.armyCount}`;
-    ctx.save();
-    ctx.font = '900 15px Inter, system-ui, sans-serif';
-    const textW = ctx.measureText(label).width;
-    const pillW = Math.max(66, textW + 22);
-    const pillH = 26;
-
-    ctx.fillStyle = isDanger ? 'rgba(69, 10, 10, 0.92)' : (sq.isPlayer ? 'rgba(15, 23, 42, 0.90)' : 'rgba(15, 23, 42, 0.84)');
-    ctx.strokeStyle = borderCol;
-    ctx.lineWidth = isDanger ? 3 : 2.5;
-    roundRectPath(ctx, bx - pillW * 0.5, by - pillH * 0.5, pillW, pillH, 13);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = sq.isPlayer ? '#fef08a' : (isDanger ? '#fecaca' : '#f8fafc');
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, bx, by + 1);
-
-    // Pulsing crimson DANGER banner above stronger rivals
-    if (isDanger) {
-      const pulse = 0.5 + 0.5 * Math.sin(state.time * 8.5 + sq.id);
-      const dScale = 1 + pulse * 0.08;
-      const dText = '☠️ DANGER';
-      ctx.translate(bx, by - 27);
-      ctx.scale(dScale, dScale);
-      ctx.font = '900 13px Inter, system-ui, sans-serif';
-      const dw = Math.max(92, ctx.measureText(dText).width + 18);
-      const dh = 22;
-      ctx.fillStyle = `rgba(220, 38, 38, ${(0.84 + pulse * 0.16).toFixed(3)})`;
-      ctx.strokeStyle = '#fecaca';
-      ctx.lineWidth = 2;
-      roundRectPath(ctx, -dw * 0.5, -dh * 0.5, dw, dh, 11);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(dText, 0, 1);
-    }
-    ctx.restore();
-  }
-
-  function drawCoins(viewLeft, viewTop, viewRight, viewBottom) {
-    for (let i = 0; i < state.coins.length; i++) {
-      const c = state.coins[i];
-      if (c.x < viewLeft - 24 || c.x > viewRight + 24 || c.y < viewTop - 24 || c.y > viewBottom + 24) continue;
-      const flip = Math.max(0.22, Math.abs(Math.cos(c.spin)));
-
-      // Ground shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y + 8, 9, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Spinning 3D gold coin
-      ctx.save();
-      ctx.translate(c.x, c.y - c.z);
-      ctx.scale(flip, 1);
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#fef9c3';
-      ctx.beginPath();
-      ctx.arc(-2, -2, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  function drawRagdolls() {
-    const heroImg = getLoadedSprite('hero_knight');
-    const enemyImg = getLoadedSprite('enemy_red');
-    for (let i = 0; i < state.ragdolls.length; i++) {
-      const r = state.ragdolls[i];
-      const alpha = clamp(r.life / r.maxLife, 0, 1);
-      const sz = r.isLeader ? 58 : 34;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      // Ground shadow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(r.x, r.y + 10, sz * 0.32, sz * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.translate(r.x, r.y - r.z);
-      ctx.rotate(r.angle);
-      if (r.isHero && heroImg) {
-        ctx.drawImage(heroImg, -sz * 0.5, -sz * 0.5, sz, sz);
-      } else if (!r.isHero && enemyImg) {
-        ctx.drawImage(enemyImg, -sz * 0.5, -sz * 0.5, sz, sz);
-      } else {
-        ctx.fillStyle = r.color;
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, sz * 0.36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
-
-  function drawFXOverlaysWorld() {
-    // Shockwaves
-    for (let i = 0; i < state.shockwaves.length; i++) {
-      const sw = state.shockwaves[i];
-      const alpha = clamp(sw.life / sw.maxLife, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.88;
-      ctx.strokeStyle = sw.color;
-      ctx.lineWidth = sw.width * alpha;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Slash arcs
-    for (let i = 0; i < state.slashArcs.length; i++) {
-      const s = state.slashArcs[i];
-      const alpha = clamp(s.life / s.maxLife, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(s.x, s.y);
-      ctx.rotate(s.angle);
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 4.5 * alpha;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, s.r, -0.85, 0.85);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Particles
-    for (let i = 0; i < state.particles.length; i++) {
-      const pt = state.particles[i];
-      const alpha = clamp(pt.life / pt.maxLife, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size * alpha, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Evolution Lightning Bolts!
-    for (let i = 0; i < state.lightningBolts.length; i++) {
-      const b = state.lightningBolts[i];
-      const alpha = clamp(b.life / b.maxLife, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 6 * alpha;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      for (let k = 0; k < b.pts.length; k++) {
-        if (k === 0) ctx.moveTo(b.pts[k].x, b.pts[k].y);
-        else ctx.lineTo(b.pts[k].x, b.pts[k].y);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Floating combat & jackpot texts
-    for (let i = 0; i < state.floatingTexts.length; i++) {
-      const ft = state.floatingTexts[i];
-      const alpha = clamp(ft.life / ft.maxLife, 0, 1);
-      const pop = ft.life > ft.maxLife * 0.82 ? 1.2 : 1.0;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(ft.x, ft.y);
-      ctx.scale(ft.scale * pop, ft.scale * pop);
-      ctx.font = '900 24px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#0f172a';
-      ctx.strokeText(ft.text, 0, 0);
-      ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, 0, 0);
-      ctx.restore();
-    }
-  }
-
-  // ===== SCREEN-SPACE DIRECTIONAL ARROWS (BOSS CHESTS + OFF-SCREEN APEX WARNINGS) =====
-  function drawEdgeIndicators() {
-    if (!state.player || !state.player.alive) return;
-    const p = state.player;
-    const halfW = (CANVAS_W * 0.5) / state.camZoom;
-    const halfH = (CANVAS_H * 0.5) / state.camZoom;
-
-    const targets = [];
-    for (let i = 0; i < state.chests.length; i++) {
-      targets.push({ x: state.chests[i].x, y: state.chests[i].y, kind: 'chest', icon: '👑', color: '#fde047' });
-    }
-    // Also warn about any stronger rival approaching just off-screen (NO cheap off-screen death!)
-    const pPow = getSquadPower(p);
-    for (let i = 0; i < state.squads.length; i++) {
-      const sq = state.squads[i];
-      if (!sq.alive || sq.isPlayer) continue;
-      if (getSquadPower(sq) > pPow) {
-        const d = Math.hypot(sq.x - p.x, sq.y - p.y);
-        if (d < (sq.isApex ? 1200 : 880)) {
-          targets.push({ x: sq.x, y: sq.y, kind: 'danger', icon: '☠️', color: '#ef4444' });
-        }
-      }
-    }
-
-    for (let i = 0; i < targets.length; i++) {
-      const t = targets[i];
-      const dx = t.x - state.camX;
-      const dy = t.y - state.camY;
-      if (Math.abs(dx) < halfW - 36 && Math.abs(dy) < halfH - 46) continue;
-
-      const ang = Math.atan2(dy, dx);
-      const padX = 52;
-      const padTop = 185;
-      const padBot = 205;
-      const maxX = CANVAS_W * 0.5 - padX;
-      const maxY = CANVAS_H * 0.5 - (dy < 0 ? padTop : padBot);
-      const scale = Math.min(maxX / (Math.abs(Math.cos(ang)) || 0.001), maxY / (Math.abs(Math.sin(ang)) || 0.001));
-      const px = clamp(CANVAS_W * 0.5 + Math.cos(ang) * scale, padX, CANVAS_W - padX);
-      const py = clamp(CANVAS_H * 0.5 + Math.sin(ang) * scale, padTop, CANVAS_H - padBot);
-      const pulse = 1 + Math.sin(state.time * 8 + i) * 0.1;
-
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.scale(pulse, pulse);
-
-      ctx.save();
-      ctx.rotate(ang);
-      ctx.fillStyle = t.color;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(29, 0);
-      ctx.lineTo(12, -11);
-      ctx.lineTo(12, 11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
-      ctx.strokeStyle = t.color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.font = '900 18px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.icon, 0, 1);
-      ctx.restore();
-    }
-  }
-
-  function drawFloatingJoystick() {
-    if (!state.pointerActive || state.phase !== 'PLAYING') return;
-    const dx = state.joyCurrX - state.joyOriginX;
-    const dy = state.joyCurrY - state.joyOriginY;
-    const dist = Math.hypot(dx, dy);
-    const maxR = 66;
-    const knobX = state.joyOriginX + (dist > maxR ? (dx / dist) * maxR : dx);
-    const knobY = state.joyOriginY + (dist > maxR ? (dy / dist) * maxR : dy);
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.52)';
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(state.joyOriginX, state.joyOriginY, maxR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(knobX, knobY, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawMinimap() {
-    if (!mmCtx) return;
-    const mw = 116;
-    const mh = 116;
-    mmCtx.clearRect(0, 0, mw, mh);
-    mmCtx.fillStyle = '#0f291e';
-    mmCtx.fillRect(0, 0, mw, mh);
-
-    mmCtx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-    mmCtx.lineWidth = 2;
-    mmCtx.strokeRect(2, 2, mw - 4, mh - 4);
-
-    // Boss chests
-    for (let i = 0; i < state.chests.length; i++) {
-      const ch = state.chests[i];
-      const mx = (ch.x / WORLD_W) * mw;
-      const my = (ch.y / WORLD_H) * mh;
-      mmCtx.fillStyle = '#fde047';
-      mmCtx.beginPath();
-      mmCtx.arc(mx, my, 4.5, 0, Math.PI * 2);
-      mmCtx.fill();
-    }
-
-    // Squads
-    const pPow = state.player ? getSquadPower(state.player) : 1;
-    for (let i = 0; i < state.squads.length; i++) {
-      const sq = state.squads[i];
-      if (!sq.alive) continue;
-      const mx = (sq.x / WORLD_W) * mw;
-      const my = (sq.y / WORLD_H) * mh;
-      const r = clamp(2.8 + Math.sqrt(sq.armyCount) * 0.52, 3, 7.5);
-      if (sq.isPlayer) {
-        mmCtx.fillStyle = '#fef08a';
-        mmCtx.strokeStyle = '#0f172a';
-        mmCtx.lineWidth = 1.5;
-        mmCtx.beginPath();
-        mmCtx.arc(mx, my, Math.max(4.5, r), 0, Math.PI * 2);
-        mmCtx.fill();
-        mmCtx.stroke();
-      } else {
-        const isThreat = getSquadPower(sq) > pPow;
-        if (isThreat) {
-          const pRing = 1.6 + Math.sin(state.time * 8 + sq.id) * 1.2;
-          mmCtx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
-          mmCtx.lineWidth = 1.5;
-          mmCtx.beginPath();
-          mmCtx.arc(mx, my, r + pRing, 0, Math.PI * 2);
-          mmCtx.stroke();
-        }
-        mmCtx.fillStyle = isThreat ? '#ef4444' : sq.color;
-        mmCtx.beginPath();
-        mmCtx.arc(mx, my, isThreat ? Math.max(r, 4.2) : r, 0, Math.PI * 2);
-        mmCtx.fill();
-      }
-    }
-  }
-
-  function render() {
-    if (!ctx) return;
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const shakeX = state.shake > 0 ? randRange(-state.shake, state.shake) : 0;
-    const shakeY = state.shake > 0 ? randRange(-state.shake, state.shake) : 0;
-    const zoom = state.camZoom + state.zoomPop;
-
-    ctx.save();
-    ctx.translate(CANVAS_W * 0.5 + shakeX, CANVAS_H * 0.5 + shakeY);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-state.camX, -state.camY);
-
-    const halfW = (CANVAS_W * 0.5) / zoom + 60;
-    const halfH = (CANVAS_H * 0.5) / zoom + 60;
-    const viewLeft = state.camX - halfW;
-    const viewRight = state.camX + halfW;
-    const viewTop = state.camY - halfH;
-    const viewBottom = state.camY + halfH;
-
-    drawArenaFloor(viewLeft, viewTop, viewRight, viewBottom);
-    drawXpGems(viewLeft, viewTop, viewRight, viewBottom);
-    drawNeutralRecruits(viewLeft, viewTop, viewRight, viewBottom);
-    drawBossChests(viewLeft, viewTop, viewRight, viewBottom);
-    drawCoins(viewLeft, viewTop, viewRight, viewBottom);
-
-    // Sort squads by Y for clean visual layering
-    const renderSquads = state.squads.filter(s => s.alive).sort((a, b) => a.y - b.y);
-    for (let i = 0; i < renderSquads.length; i++) {
-      drawSquad(renderSquads[i], viewLeft, viewTop, viewRight, viewBottom);
-    }
-
-    drawRagdolls();
-    drawFXOverlaysWorld();
-    ctx.restore();
-
-    // Screen-space directional indicators, joystick, flash & danger vignette
-    drawEdgeIndicators();
-    drawFloatingJoystick();
-
-    if (state.dangerVignette > 0.01) {
-      const vg = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.5, 260, CANVAS_W * 0.5, CANVAS_H * 0.5, 760);
-      vg.addColorStop(0, 'rgba(239, 68, 68, 0)');
-      vg.addColorStop(1, `rgba(239, 68, 68, ${(state.dangerVignette * 0.52).toFixed(3)})`);
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
-
-    if (state.screenFlash > 0.01) {
-      ctx.fillStyle = state.screenFlashColor;
-      ctx.globalAlpha = Math.min(0.45, state.screenFlash);
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.restore();
-  }
-
-  // ===== INPUT HANDLING (1-THUMB 360 ANALOG + WASD / ARROWS / MOUSE) =====
-  function updateKeyboardSteering() {
-    if (state.pointerActive || state.phase !== 'PLAYING') return;
-    let kx = 0;
-    let ky = 0;
-    if (state.keys['ArrowLeft'] || state.keys['KeyA']) kx -= 1;
-    if (state.keys['ArrowRight'] || state.keys['KeyD']) kx += 1;
-    if (state.keys['ArrowUp'] || state.keys['KeyW']) ky -= 1;
-    if (state.keys['ArrowDown'] || state.keys['KeyS']) ky += 1;
-    if (kx !== 0 || ky !== 0) {
-      const len = Math.hypot(kx, ky);
-      state.steerDx = kx / len;
-      state.steerDy = ky / len;
-      state.steerMag = 1.0;
-      state.hasSteered = true;
-    } else {
-      state.steerMag = 0;
-    }
-  }
-
-  function toCanvasCoords(clientX, clientY) {
-    const rect = ui.canvas.getBoundingClientRect();
-    return {
-      x: ((clientX - rect.left) / (rect.width || CANVAS_W)) * CANVAS_W,
-      y: ((clientY - rect.top) / (rect.height || CANVAS_H)) * CANVAS_H,
-    };
-  }
-
+  // ===== INPUT & DOM BINDINGS =====
   function bindInputEvents() {
     const unlockFromGesture = e => {
-      if (e && e.target && ui.muteBtn && (e.target === ui.muteBtn || ui.muteBtn.contains(e.target))) return;
+      if (e && e.target && ui.soundBtn && (e.target === ui.soundBtn || ui.soundBtn.contains(e.target))) return;
       SFX.unlock();
     };
     window.addEventListener('pointerdown', unlockFromGesture, { passive: true });
     window.addEventListener('keydown', unlockFromGesture, { passive: true });
+    window.addEventListener('resize', resizeViewport);
     document.addEventListener('visibilitychange', () => SFX.syncVisibility());
 
     ui.canvas.addEventListener('pointerdown', e => {
       if (state.phase !== 'PLAYING') return;
       SFX.unlock();
-      const pt = toCanvasCoords(e.clientX, e.clientY);
+      dismissEntryHint();
       state.pointerActive = true;
       state.pointerId = e.pointerId;
-      state.joyOriginX = pt.x;
-      state.joyOriginY = pt.y;
-      state.joyCurrX = pt.x;
-      state.joyCurrY = pt.y;
+      state.joyOriginX = e.clientX;
+      state.joyOriginY = e.clientY;
+      state.joyCurrX = e.clientX;
+      state.joyCurrY = e.clientY;
       try { ui.canvas.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
     ui.canvas.addEventListener('pointermove', e => {
-      if (!state.pointerActive || e.pointerId !== state.pointerId || state.phase !== 'PLAYING') return;
-      const pt = toCanvasCoords(e.clientX, e.clientY);
-      state.joyCurrX = pt.x;
-      state.joyCurrY = pt.y;
-      const dx = pt.x - state.joyOriginX;
-      const dy = pt.y - state.joyOriginY;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 6) {
-        state.steerDx = dx / dist;
-        state.steerDy = dy / dist;
-        state.steerMag = clamp(dist / 36, 0.25, 1.0);
-        state.hasSteered = true;
-        // Floating joystick follows gently beyond 70px so rapid U-turns are instant!
-        if (dist > 70) {
-          const pull = dist - 70;
-          state.joyOriginX += (dx / dist) * pull;
-          state.joyOriginY += (dy / dist) * pull;
-        }
-      } else {
-        state.steerMag = 0;
-      }
+      if (!state.pointerActive || e.pointerId !== state.pointerId) return;
+      state.joyCurrX = e.clientX;
+      state.joyCurrY = e.clientY;
     });
 
-    const releasePointer = e => {
-      if (state.pointerId !== null && e.pointerId === state.pointerId) {
+    const endPtr = e => {
+      if (state.pointerActive && e.pointerId === state.pointerId) {
         state.pointerActive = false;
-        state.pointerId = null;
-        state.steerMag = 0;
+        state.pointerId = -1;
       }
     };
-    ui.canvas.addEventListener('pointerup', releasePointer);
-    ui.canvas.addEventListener('pointercancel', releasePointer);
+    ui.canvas.addEventListener('pointerup', endPtr);
+    ui.canvas.addEventListener('pointercancel', endPtr);
 
-    // Giant 132x132px BERSERK MAGNET button (zero-latency pointerdown)
-    ui.berserkBtn.addEventListener('pointerdown', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      activateBerserkMagnet();
-    });
-
-    // Keyboard controls
     window.addEventListener('keydown', e => {
       state.keys[e.code] = true;
-      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        if (state.phase === 'PLAYING') {
-          e.preventDefault();
-          activateBerserkMagnet();
-        } else if (state.phase === 'RESULT') {
-          e.preventDefault();
-          startNewRun();
-        }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        activateBerserkMagnet(false);
       }
     });
     window.addEventListener('keyup', e => {
       state.keys[e.code] = false;
     });
 
-    // Mute toggle
-    ui.muteBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      cloudState.soundOn = !cloudState.soundOn;
-      updateMuteButton();
-      SFX.setSoundEnabled(cloudState.soundOn);
-      saveCloudState();
-      if (cloudState.soundOn) SFX.click();
+    ui.magnetBtn.addEventListener('click', () => {
+      SFX.unlock();
+      activateBerserkMagnet(false);
     });
 
-    // 0.3s Instant Replay
+    ui.soundBtn.addEventListener('click', () => {
+      cloudState.soundOn = !cloudState.soundOn;
+      SFX.setSoundEnabled(cloudState.soundOn);
+      updateSoundUI();
+      saveCloudState();
+      hapticLight();
+    });
+
+    ui.trophyBtn.addEventListener('click', () => {
+      SFX.unlock();
+      refreshGlobalLeaderboard();
+      ui.lbModal.classList.remove('hidden');
+      hapticLight();
+    });
+    ui.closeLbBtn.addEventListener('click', () => ui.lbModal.classList.add('hidden'));
+    ui.lbModal.addEventListener('click', e => {
+      if (e.target === ui.lbModal) ui.lbModal.classList.add('hidden');
+    });
+
     ui.playAgainBtn.addEventListener('click', () => {
       SFX.unlock();
-      SFX.click();
-      hapticTap();
-      startNewRun();
+      hapticMedium();
+      startNewRun(true);
     });
 
-    // 720x1080 "SWARM GOD" Share Card via bare lib.share?.(...)
-    ui.shareBtn.addEventListener('click', async () => {
+    ui.shareBtn.addEventListener('click', () => {
       SFX.unlock();
-      SFX.click();
+      hapticLight();
       const dataUrl = generateShareCardDataUrl();
-      const era = ERAS[state.peakEraIdx] || ERAS[0];
-      let shared = false;
-      try {
-        if (typeof lib !== 'undefined' && typeof lib.share === 'function') {
-          await lib.share?.({
-            image: dataUrl,
-            title: `SWARM KING.io · ${state.peakArmy} ARMY ${era.name}!`.slice(0, 48),
-            description: `${era.name} · ${state.crushes} Squads Crushed · ${formatMoney(state.runGold)} Looted!`,
-            text: `I evolved into ${era.name} with a ${state.peakArmy}-warrior army and crushed ${state.crushes} rivals in SWARM KING.io!`,
-          });
-          shared = true;
-        }
-      } catch (_) {
-        ui.shareStatus.textContent = 'SHARE CANCELLED';
-        return;
-      }
-      if (shared) {
-        ui.shareStatus.textContent = '✓ SWARM GOD CARD SHARED!';
-        hapticSuccess();
-        return;
-      }
       ui.sharePreviewImg.src = dataUrl;
       ui.shareOverlay.classList.remove('hidden');
+      ui.shareStatus.textContent = 'OLYMPIC LEGION CARD READY';
     });
 
-    const closeShare = () => {
-      SFX.click();
-      ui.shareOverlay.classList.add('hidden');
-    };
+    const closeShare = () => ui.shareOverlay.classList.add('hidden');
     ui.closeShareBtn.addEventListener('click', closeShare);
     ui.closeShareDoneBtn.addEventListener('click', closeShare);
+    ui.shareOverlay.addEventListener('click', e => {
+      if (e.target === ui.shareOverlay) closeShare();
+    });
   }
 
-  // ===== MAIN SIMULATION LOOP (dt <= 0.05) =====
-  let lastTs = 0;
-
-  function stepSimulation(rawDt) {
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
-    state.time += dt;
-
-    if (state.hitStopTimer > 0) {
-      state.hitStopTimer = Math.max(0, state.hitStopTimer - dt);
-      state.shake *= Math.pow(0.02, dt);
-      return;
-    }
-
-    let simDt = dt;
-    if (state.slowMoTimer > 0) {
-      state.slowMoTimer = Math.max(0, state.slowMoTimer - dt);
-      simDt = dt * 0.36;
-    }
-
-    if (state.phase === 'PLAYING') {
-      state.runTime += simDt;
-      updateKeyboardSteering();
-
-      for (let i = 0; i < state.squads.length; i++) {
-        const sq = state.squads[i];
-        if (!sq.alive) continue;
-        if (!sq.isPlayer) updateRivalAI(sq, simDt);
-        updateSquadMovement(sq, simDt);
-      }
-
-      updatePickupsAndChests(simDt);
-      resolveSquadCombat(simDt);
-      maintainApexRivals(simDt);
-    } else if (state.phase === 'DYING') {
-      state.deathDelayTimer -= dt;
-      if (state.deathDelayTimer <= 0) {
-        showResultScreen();
-      }
-    }
-
-    updateFXAndRespawns(simDt);
-
-    // Throttled DOM HUD updates (12Hz)
-    state.hudAccum += dt;
-    if (state.hudAccum >= 0.08) {
-      state.hudAccum = 0;
-      updateHudUI();
-      updateBerserkButtonUI();
-      updateStatusStripUI();
-    }
-
-    // Minimap updates (8Hz)
-    state.mmAccum += dt;
-    if (state.mmAccum >= 0.125) {
-      state.mmAccum = 0;
-      drawMinimap();
-    }
-  }
-
-  function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
-    lastTs = ts;
-    stepSimulation(rawDt);
-    render();
-    requestAnimationFrame(frame);
-  }
-
-  // ===== MOUNT & ASTROCADE ENTRYPOINT: run(mode) =====
   function bindDOM() {
     ui = {
       canvas: document.getElementById('gameCanvas'),
-      minimapCanvas: document.getElementById('minimapCanvas'),
-      armyPill: document.getElementById('armyPill'),
-      eraBadge: document.getElementById('eraBadge'),
-      eraNext: document.getElementById('eraNext'),
+      fxCanvas: document.getElementById('fxCanvas'),
+      armyCard: document.getElementById('armyCard'),
       armyVal: document.getElementById('armyVal'),
-      eraBarFill: document.getElementById('eraBarFill'),
-      goldPill: document.getElementById('goldPill'),
-      goldVal: document.getElementById('goldVal'),
-      streakTag: document.getElementById('streakTag'),
+      tierBadge: document.getElementById('tierBadge'),
+      tierName: document.getElementById('tierName'),
+      tierNext: document.getElementById('tierNext'),
+      tierBarFill: document.getElementById('tierBarFill'),
+      cashFloat: document.getElementById('cashFloat'),
+      cashVal: document.getElementById('cashVal'),
+      revengeHudPill: document.getElementById('revengeHudPill'),
+      wavePill: document.getElementById('wavePill'),
+      waveTimer: document.getElementById('waveTimer'),
+      waveLbl: document.getElementById('waveLbl'),
+      waveFill: document.getElementById('waveFill'),
+      goalChip: document.getElementById('goalChip'),
+      goalText: document.getElementById('goalText'),
+      goalFill: document.getElementById('goalFill'),
+      comboChip: document.getElementById('comboChip'),
+      comboText: document.getElementById('comboText'),
+      comboFill: document.getElementById('comboFill'),
+      trophyBtn: document.getElementById('trophyBtn'),
+      soundBtn: document.getElementById('soundBtn'),
+      soundOnSvg: document.getElementById('soundOnSvg'),
+      soundOffSvg: document.getElementById('soundOffSvg'),
       liveLbRows: document.getElementById('liveLbRows'),
-      muteBtn: document.getElementById('muteBtn'),
-      crushesPill: document.getElementById('crushesPill'),
-      crushesVal: document.getElementById('crushesVal'),
-      bannerStack: document.getElementById('bannerStack'),
-      steerHint: document.getElementById('steerHint'),
-      statusStrip: document.getElementById('statusStrip'),
-      berserkBtn: document.getElementById('berserkBtn'),
-      berserkRingFg: document.getElementById('berserkRingFg'),
-      berserkLbl: document.getElementById('berserkLbl'),
-      berserkSub: document.getElementById('berserkSub'),
+      toastSlot: document.getElementById('toastSlot'),
+      entryHint: document.getElementById('entryHint'),
+      magnetBtn: document.getElementById('magnetBtn'),
+      magnetRingFg: document.getElementById('magnetRingFg'),
+      magnetLbl: document.getElementById('magnetLbl'),
+      magnetSub: document.getElementById('magnetSub'),
+      lbModal: document.getElementById('lbModal'),
+      modalLbList: document.getElementById('modalLbList'),
+      closeLbBtn: document.getElementById('closeLbBtn'),
       resultOverlay: document.getElementById('resultOverlay'),
-      resEraPill: document.getElementById('resEraPill'),
+      resTierPill: document.getElementById('resTierPill'),
+      resTierText: document.getElementById('resTierText'),
       resTitle: document.getElementById('resTitle'),
       resCause: document.getElementById('resCause'),
+      nearMissStrip: document.getElementById('nearMissStrip'),
+      revengeBanner: document.getElementById('revengeBanner'),
+      revengeText: document.getElementById('revengeText'),
       resPeakArmy: document.getElementById('resPeakArmy'),
-      resCrushes: document.getElementById('resCrushes'),
+      resWipes: document.getElementById('resWipes'),
       resGold: document.getElementById('resGold'),
       resScore: document.getElementById('resScore'),
       resBestScore: document.getElementById('resBestScore'),
       resBankGold: document.getElementById('resBankGold'),
       upgradeGrid: document.getElementById('upgradeGrid'),
-      globalLbList: document.getElementById('globalLbList'),
       playAgainBtn: document.getElementById('playAgainBtn'),
+      playAgainLbl: document.getElementById('playAgainLbl'),
       shareBtn: document.getElementById('shareBtn'),
       shareStatus: document.getElementById('shareStatus'),
       shareOverlay: document.getElementById('shareOverlay'),
@@ -3739,14 +4194,18 @@
       closeShareBtn: document.getElementById('closeShareBtn'),
       closeShareDoneBtn: document.getElementById('closeShareDoneBtn'),
     };
-
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    ui.canvas.width = Math.round(CANVAS_W * dpr);
-    ui.canvas.height = Math.round(CANVAS_H * dpr);
-    ctx = ui.canvas.getContext('2d');
-    mmCtx = ui.minimapCanvas ? ui.minimapCanvas.getContext('2d') : null;
+    fxCtx = ui.fxCanvas.getContext('2d');
   }
 
+  function frame(ts) {
+    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    lastTs = ts;
+    stepSimulation(rawDt);
+    renderFrame();
+    requestAnimationFrame(frame);
+  }
+
+  // ===== ASTROCADE ENTRYPOINT =====
   async function run(mode) {
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
@@ -3763,8 +4222,8 @@
             max: 10,
             step: 1,
             onChange: val => {
-              cfg.rivalSquads = clamp(Math.round(Number(val) || 8), 4, 10);
-              if (booted) startNewRun();
+              cfg.rivalSquads = clamp(Math.round(Number(val) || 6), 4, 10);
+              if (booted) startNewRun(false);
             },
           },
           'Game Speed': {
@@ -3792,12 +4251,12 @@
           'Berserk Magnet CD (s)': {
             key: 'berserkCooldown',
             type: 'slider',
-            min: 5.0,
+            min: 4.5,
             max: 12.0,
             step: 0.5,
             onChange: val => {
-              cfg.berserkCooldown = Number(val) || 8.5;
-              if (ui) updateBerserkButtonUI();
+              cfg.berserkCooldown = Number(val) || 7.0;
+              if (ui) updateMagnetButtonUI();
             },
           },
         },
@@ -3809,7 +4268,7 @@
       if (!editBanner) {
         editBanner = document.createElement('div');
         editBanner.id = 'astrocadeEditBanner';
-        editBanner.textContent = 'EDIT MODE · TUNE RIVAL SQUADS, SPEED, CHESTS & BERSERK CD';
+        editBanner.textContent = 'EDIT MODE · TUNE RIVALS, SPEED, CHESTS & MAGNET CD';
         document.body.appendChild(editBanner);
       }
     } else if (editBanner) {
@@ -3819,37 +4278,108 @@
     if (!booted) {
       booted = true;
       bindDOM();
-      preloadAstrocadeAssets();
+      initThreeScene();
+      preloadAudioAssets();
       bindInputEvents();
-      startNewRun();
+      startNewRun(false);
       requestAnimationFrame(frame);
       await loadCloudAndLeaderboard();
-      // Apply cloud-unlocked Start Squad bonus cleanly if loaded right at boot
+
+      // Apply loaded cloud Start Squad upgrade right at boot if player just started
       if (cloudState.startSquadLv > 1 && state.runTime < 0.8 && state.player && state.player.alive) {
-        const bonus = getStartSquadSize() - state.player.armyCount;
-        if (bonus > 0) addUnitsToSquad(state.player, bonus);
+        const diff = getStartSquadForLv(cloudState.startSquadLv) - state.player.armyCount;
+        if (diff > 0) addUnitsToSquad(state.player, diff);
         updateHudUI();
       }
     } else {
+      resizeViewport();
       updateHudUI();
-      updateBerserkButtonUI();
+      updateMagnetButtonUI();
     }
   }
 
   window.run = run;
-  window.__swarmKingSim = {
-    state,
-    stepSimulation,
-    render,
-    activateBerserkMagnet,
-    startNewRun,
-    generateShareCardDataUrl,
-    spawnBossChest,
-    addUnitsToSquad,
-    getSquadPower,
+
+  // ===== VERIFICATION & DEMO HOOKS (Chrome WebGL Visual Gate) =====
+  window.__sk3d = {
+    getState() {
+      const p = state.player;
+      const boss = state.squads.find(s => s && s.isBoss && s.alive);
+      return {
+        phase: state.phase,
+        started: state.started,
+        armyCount: p ? p.armyCount : 0,
+        peakArmy: state.peakArmy,
+        tierIdx: p ? p.tierIdx : 0,
+        tierName: p ? TIERS[p.tierIdx].name : TIERS[0].name,
+        cash: state.cash,
+        wipes: state.wipes,
+        combo: state.comboCount,
+        magnetCooldown: Number(state.magnetCooldown.toFixed(2)),
+        magnetActive: state.magnetTimer > 0,
+        bossActive: !!boss,
+        postEnabled: !!(gfx.post && gfx.post.enabled),
+        hasEnvMap: !!(gfx.scene && gfx.scene.environment),
+        instancedWarriors: gfx.instancedWarriors,
+        neutralCount: state.neutrals.length,
+        chestCount: state.chests.length,
+        rivalCount: state.squads.filter(s => s && s.alive && !s.isPlayer).length,
+        viewport: { w: viewW, h: viewH },
+      };
+    },
+    startPlay() {
+      if (state.phase !== 'PLAYING') startNewRun(true);
+      else dismissEntryHint();
+      updateHudUI();
+      updateMagnetButtonUI();
+    },
+    demoEvolve(targetTierIdx) {
+      if (state.phase !== 'PLAYING') startNewRun(true);
+      dismissEntryHint();
+      const p = state.player;
+      const idx = typeof targetTierIdx === 'number'
+        ? clamp(Math.floor(targetTierIdx), 0, TIERS.length - 1)
+        : Math.min(TIERS.length - 1, p.tierIdx + 1);
+      const targetUnits = TIERS[idx].minUnits + 4;
+      if (p.armyCount < targetUnits) addUnitsToSquad(p, targetUnits - p.armyCount);
+      else if (p.armyCount > targetUnits + 6) removeUnitsFromSquad(p, p.armyCount - targetUnits);
+      p.tierIdx = idx;
+      onPlayerEvolved(idx);
+      spawnCoinFountain(p.x + 2.5, p.z - 3.5, 14, 25);
+      awardCash(320, true);
+      state.displayCash = state.cash;
+      incrementCombo('SQUAD ABSORBED');
+      updateHudUI();
+      return TIERS[p.tierIdx].name;
+    },
+    triggerMagnet() {
+      if (state.phase !== 'PLAYING') startNewRun(true);
+      dismissEntryHint();
+      // Pull a few fresh neutral recruits into ring range for a dramatic vortex view
+      spawnNeutralCluster(state.player.x - 5, state.player.z - 5, 5);
+      spawnNeutralCluster(state.player.x + 5, state.player.z - 4, 5);
+      return activateBerserkMagnet(true);
+    },
+    triggerBoss() {
+      if (state.phase !== 'PLAYING') startNewRun(true);
+      dismissEntryHint();
+      spawnApexBoss(true);
+      updateHudUI();
+    },
+    triggerGameOver() {
+      if (state.phase !== 'PLAYING') startNewRun(true);
+      state.peakArmy = Math.max(state.peakArmy, 44);
+      state.wipes = Math.max(state.wipes, 4);
+      awardCash(Math.max(0, 960 - state.cash), false);
+      state.displayCash = state.cash;
+      state.killedByName = 'Sparta';
+      state.pendingRevengeNext = 'Sparta';
+      state.deathCause = 'Overwhelmed by Sparta';
+      state.nearMissText = 'SO CLOSE — ONLY 4 WARRIORS BEHIND #1 SPARTA!';
+      showResultScreen();
+    },
   };
 
-  // Standalone browser fallback when Astrocade host is absent
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => { if (!booted && typeof lib === 'undefined') run('play'); }, 50);
