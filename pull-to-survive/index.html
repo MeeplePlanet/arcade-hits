@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#fdf6eb" />
+  <title>PULL TO SURVIVE</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script async data-ad-client="ca-pub-3794716967484102" data-ad-frequency-hint="90s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><script>window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){adsbygoogle.push(o);};</script>
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
+
+    <div id="hud">
+      <!-- Top Editorial Bar (Scandinavian Ivory & Walnut Minimal Craft) -->
+      <header class="hud-top">
+        <!-- Top-Left: Stage + Cash + Streak -->
+        <div class="hud-left">
+          <div class="craft-pill stage-cash-pill">
+            <div class="stage-row">
+              <span class="stage-dot" aria-hidden="true"></span>
+              <span id="stageNum" class="stage-num num">STAGE 01</span>
+            </div>
+            <div id="cashWrap" class="cash-row">
+              <svg class="coin-svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="#e8ab32" stroke="#8a5a12" stroke-width="2"/>
+                <circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff3c4" stroke-width="1.3" stroke-opacity="0.7"/>
+                <path d="M12 7v10M14.3 9.5c0-1.1-1-1.8-2.3-1.8s-2.3.7-2.3 1.7c0 1.1.9 1.5 2.3 1.8 1.4.4 2.4.8 2.4 2 0 1.2-1 2-2.4 2s-2.4-.8-2.4-2" fill="none" stroke="#5c3908" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span id="cashVal" class="cash-val num">$0</span>
+            </div>
+          </div>
+          <div id="streakBadge" class="streak-badge hidden">
+            <svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true">
+              <path d="M10.5 2L4 11.2h5.2L8.5 18l7.5-9.6h-5.3L10.5 2z" fill="currentColor"/>
+            </svg>
+            <span id="streakText" class="num">x2 STREAK</span>
+          </div>
+        </div>
+
+        <!-- Top-Center: 1-Line Puzzle Cue / Micro-Goal Pill -->
+        <div class="hud-center">
+          <div id="cuePill" class="cue-pill">
+            <span id="cueText" class="cue-text">TAP A BRASS PIN TO PULL</span>
+          </div>
+          <div id="goalChip" class="goal-chip">
+            <div id="goalFill" class="goal-fill"></div>
+            <svg class="goal-ico" viewBox="0 0 20 20" width="12" height="12" aria-hidden="true">
+              <path d="M10 1.8l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z" fill="#c85a3a"/>
+            </svg>
+            <span id="goalText" class="goal-text">Pull 6 Pins · 0/6</span>
+            <span id="goalReward" class="goal-reward num">+$150</span>
+          </div>
+        </div>
+
+        <!-- Top-Right: Crisp Circular SVG Craft Buttons -->
+        <div class="hud-right">
+          <button id="retryBtn" class="circle-btn retry-btn" type="button" aria-label="Retry Stage" title="Retry Stage">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4.5 11.5a7.5 7.5 0 1 1 2.1 5.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M4.5 6.5v5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="themesBtn" class="circle-btn" type="button" aria-label="Wood Themes" title="Wood Themes">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 2.2 2.2 0 0 1 1.6-3.7h1.4A4.2 4.2 0 0 0 21 9.2C21 5.8 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="8.5" cy="10.5" r="1.2" fill="currentColor"/>
+              <circle cx="11.5" cy="7.5" r="1.2" fill="currentColor"/>
+              <circle cx="15.5" cy="9" r="1.2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button id="lbBtn" class="circle-btn" type="button" aria-label="Leaderboard" title="Leaderboard">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M7 6H4.5a2 2 0 0 0 0 4H7M17 6h2.5a2 2 0 0 1 0 4H17M12 14v4M8.5 20h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button id="muteBtn" class="circle-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+            <svg id="soundOnIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4.5 9.5h4L13.5 5.2v13.6l-5-4.3h-4z" fill="currentColor"/>
+              <path d="M16.8 8.6a4.8 4.8 0 0 1 0 6.8M19.3 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4.5 9.5h4L13.5 5.2v13.6l-5-4.3h-4z" fill="currentColor"/>
+              <path d="M16.5 9l4.8 6M21.3 9l-4.8 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Frameless Title Banner (Auto-fades on First Pin Tap/Drag) -->
+      <div id="titleOverlay" class="title-overlay">
+        <div class="title-kicker">NORDIC WOODCRAFT PUZZLE</div>
+        <h1 class="title-main">PULL TO SURVIVE</h1>
+        <div class="title-cue">
+          <svg viewBox="0 0 24 18" width="20" height="15" aria-hidden="true">
+            <circle cx="6.5" cy="9" r="4.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M10.7 9H21M17.5 5.5L21 9l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>TAP OR DRAG A BRASS PIN</span>
+        </div>
+      </div>
+
+      <!-- Bottom Contextual Hint / Quick Fail Strip (Never Covers the Box) -->
+      <footer class="hud-bottom">
+        <div id="toastBanner" class="toast-banner hidden">
+          <span id="toastText">GOAL COMPLETE · +$150</span>
+        </div>
+
+        <div id="failStrip" class="fail-strip hidden">
+          <div class="fail-msg-row">
+            <svg class="fail-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 3L2.8 19.5h18.4L12 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M12 9.5v4.5M12 16.8v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <div class="fail-text-col">
+              <div id="failTitle" class="fail-title">WRONG ORDER!</div>
+              <div id="failHint" class="fail-hint">COOL THE LAVA WITH WATER FIRST!</div>
+            </div>
+          </div>
+          <button id="failRetryBtn" class="btn-primary fail-retry-btn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M4.5 11.5a7.5 7.5 0 1 1 2.1 5.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+              <path d="M4.5 6.5v5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>RETRY</span>
+          </button>
+        </div>
+
+        <div id="stageSubtitle" class="stage-subtitle">
+          <span id="stageTitleLabel">01 · COOL THE LAVA</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Edit Mode Banner -->
+    <div id="editBanner" class="edit-banner hidden">STUDIO EDIT MODE</div>
+
+    <!-- Stage Clear Modal -->
+    <div id="winModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Stage Clear">
+      <div class="craft-modal win-modal">
+        <div class="modal-eyebrow" id="winKicker">STAGE 01 CLEARED</div>
+        <h2 class="modal-title" id="winTitle">MASTERFUL PULL!</h2>
+        <div id="winStreakTag" class="win-streak-tag hidden">x2 GENIUS STREAK</div>
+
+        <div class="win-stats-grid">
+          <div class="stat-tile">
+            <span class="stat-lbl">STAGE GOLD</span>
+            <span id="winGoldVal" class="stat-val num">+$180</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-lbl">STREAK BONUS</span>
+            <span id="winBonusVal" class="stat-val accent num">+$60</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-lbl">TREASURY</span>
+            <span id="winBankVal" class="stat-val num">$240</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="winShareBtn" class="btn-secondary" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>SHARE</span>
+          </button>
+          <button id="nextStageBtn" class="btn-primary btn-grow" type="button">
+            <span>NEXT STAGE</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wood Diorama Themes Modal -->
+    <div id="themesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Wood Themes">
+      <div class="craft-modal">
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">WORKSHOP FINISHES</div>
+            <h2 class="modal-title">TOY-BOX THEMES</h2>
+          </div>
+          <button id="themesCloseBtn" class="close-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <div class="themes-wallet">
+          <span>AVAILABLE FUNDS</span>
+          <strong id="themesCashVal" class="num">$0</strong>
+        </div>
+        <div id="themesGrid" class="themes-grid"></div>
+      </div>
+    </div>
+
+    <!-- Leaderboard Modal -->
+    <div id="lbModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Leaderboard">
+      <div class="craft-modal">
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">CRAFT GUILD RANKINGS</div>
+            <h2 class="modal-title">LEADERBOARD</h2>
+          </div>
+          <button id="lbCloseBtn" class="close-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="profile-strip">
+          <div class="profile-cell">
+            <span class="profile-lbl">STAGES</span>
+            <strong id="statBestStage" class="num">0</strong>
+          </div>
+          <div class="profile-cell">
+            <span class="profile-lbl">STREAK</span>
+            <strong id="statBestStreak" class="num">0</strong>
+          </div>
+          <div class="profile-cell">
+            <span class="profile-lbl">EARNED</span>
+            <strong id="statTotalCash" class="num">$0</strong>
+          </div>
+        </div>
+
+        <div id="lbList" class="lb-list"></div>
+
+        <div class="modal-actions">
+          <button id="lbShareBtn" class="btn-secondary" type="button">SHARE CARD</button>
+          <button id="lbDoneBtn" class="btn-primary btn-grow" type="button">BACK TO BOX</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Share Card Modal -->
+    <div id="shareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Share Card">
+      <div class="craft-modal share-modal">
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">DIORAMA POSTCARD</div>
+            <h2 class="modal-title">SHARE YOUR RUN</h2>
+          </div>
+          <button id="shareCloseBtn" class="close-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <img id="sharePreview" class="share-preview" alt="Pull to Survive Share Card" />
+        <div class="modal-actions">
+          <button id="shareNativeBtn" class="btn-primary btn-grow" type="button">SHARE POSTCARD</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="three-lite.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

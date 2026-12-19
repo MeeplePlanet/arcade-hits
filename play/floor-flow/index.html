@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <title>FLOOR FLOW</title>
+  <link rel="stylesheet" href="styles.css" />
+  
+  <script src="platform-bridge.js"></script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="fxCanvas"></canvas>
+
+    <!-- Tokyo Architectural Platinum-Glass Minimal HUD (88%+ unobstructed 3D elevator view) -->
+    <div id="hudLayer" class="hud-layer">
+      <!-- Top-Left: FL 01 Elevator Display + Segmented HP Bar + $CASH -->
+      <div class="hud-top-left">
+        <div class="metro-stack">
+          <div class="floor-badge" id="floorBadge">
+            <span class="transit-bar"></span>
+            <span class="floor-val" id="floorVal">FL 01</span>
+            <span class="floor-status" id="floorStatus">04 LEFT</span>
+          </div>
+
+          <div class="hp-strip" id="hpRow" aria-label="Health"></div>
+
+          <div class="cash-row" id="cashRow" aria-label="Cash">
+            <svg class="cash-ico" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+              <polygon points="10,1.5 17.5,5.8 17.5,14.2 10,18.5 2.5,14.2 2.5,5.8" fill="#f59e0b" stroke="#0f172a" stroke-width="1.5" />
+              <polygon points="10,4.8 14.3,7.4 14.3,12.6 10,15.2 5.7,12.6 5.7,7.4" fill="#fef3c7" />
+            </svg>
+            <span class="cash-val" id="cashVal">$0</span>
+            <span class="combo-pill hidden" id="comboPill">×2 FLOW</span>
+          </div>
+
+          <div class="relic-strip hidden" id="relicStrip" aria-label="Active Synergies"></div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Single Slim Micro-Goal / Wave Progress Strip + Optional Boss Bar -->
+      <div class="hud-top-center">
+        <div class="goal-strip" id="goalStrip">
+          <div class="goal-top">
+            <span class="goal-dot"></span>
+            <span class="goal-text" id="goalText">SHATTER 5 DRONES → +$180</span>
+            <span class="goal-timer" id="goalTimer">20s</span>
+          </div>
+          <div class="goal-track"><div class="goal-fill" id="goalFill"></div></div>
+        </div>
+
+        <div class="boss-strip hidden" id="bossStrip">
+          <div class="boss-head">
+            <span class="boss-line-tag">BOSS</span>
+            <span class="boss-name" id="bossName">SHOGUN-V WARDEN</span>
+            <span class="boss-hp-pct" id="bossHpPct">100%</span>
+          </div>
+          <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Frosted Square Trophy & Sound Buttons -->
+      <div class="hud-top-right">
+        <button class="metro-icon-btn" id="trophyBtn" type="button" aria-label="Leaderboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M6.5 4h11v5.2a5.5 5.5 0 0 1-11 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" />
+            <path d="M6.5 6H4v2.6A2.6 2.6 0 0 0 6.5 11M17.5 6H20v2.6A2.6 2.6 0 0 1 17.5 11" fill="none" stroke="currentColor" stroke-width="1.9" />
+            <path d="M12 14.8V19M8.5 19.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+          </svg>
+        </button>
+        <button class="metro-icon-btn" id="soundBtn" type="button" aria-label="Toggle Sound">
+          <svg id="soundOnSvg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M4 9.2h4.2L13.5 4.8v14.4l-5.3-4.4H4z" fill="currentColor" />
+            <path d="M16.8 8.4a5 5 0 0 1 0 7.2M19.4 5.8a8.6 8.6 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+          </svg>
+          <svg id="soundOffSvg" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M4 9.2h4.2L13.5 4.8v14.4l-5.3-4.4H4z" fill="#94a3b8" />
+            <path d="M16.5 9l5 6M21.5 9l-5 6" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="square" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Compact Architectural Toast Slot -->
+      <div class="toast-slot" id="toastSlot"></div>
+
+      <!-- Bottom-Right: Tactile Platinum-Cyan DASH Circular Button with SVG Cooldown Ring -->
+      <button class="dash-btn ready" id="dashBtn" type="button" aria-label="Tactical Dash">
+        <svg class="dash-ring" viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">
+          <circle class="dash-ring-track" cx="50" cy="50" r="44"></circle>
+          <circle class="dash-ring-arc" id="dashRingArc" cx="50" cy="50" r="44"></circle>
+        </svg>
+        <div class="dash-core">
+          <svg class="dash-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M3 12h12M10 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" />
+            <path d="M19 6l4 6-4 6" fill="none" stroke="#06b6d4" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter" />
+          </svg>
+          <span class="dash-lbl">DASH</span>
+          <span class="dash-sub" id="dashSub">READY</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Transparent Tokyo Penthouse Start Overlay (live rising 3D elevator visible underneath) -->
+    <div id="startOverlay" class="start-overlay">
+      <div class="start-sign">
+        <div class="start-metro-line">
+          <span class="line-chip cyan">T-01</span>
+          <span class="line-chip amber">PENTHOUSE SHAFT</span>
+          <span class="line-divider"></span>
+          <span class="line-alt">TOKYO DUSK · 240M</span>
+        </div>
+        <h1 class="start-title">FLOOR<span class="title-cyan">FLOW</span></h1>
+        <div class="start-sub">ASCEND THE GLASS TOWER · CHAIN SYNERGIES · REACH FLOW STATE</div>
+      </div>
+
+      <div class="start-cta" id="startCtaBtn">
+        <span class="cta-pulse"></span>
+        <span>DRAG OR WASD TO START · SPACE TO DASH</span>
+      </div>
+    </div>
+
+    <!-- Between-Floor 3-Card Synergy Relic Draft -->
+    <div id="perkOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="metro-panel perk-panel">
+        <div class="panel-accent-bar"></div>
+        <div class="panel-head">
+          <div>
+            <div class="panel-eyebrow" id="perkEyebrow">FL 01 CLEARED · ASCENDING TO FL 02</div>
+            <h2 class="panel-title">SELECT SYNERGY RELIC</h2>
+          </div>
+          <div class="panel-badge" id="perkBonusBadge">+$120 CLEAR</div>
+        </div>
+        <div class="perk-grid" id="perkGrid"></div>
+      </div>
+    </div>
+
+    <!-- Leaderboard Modal -->
+    <div id="lbModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="metro-panel lb-panel">
+        <div class="panel-accent-bar"></div>
+        <div class="panel-head">
+          <div>
+            <div class="panel-eyebrow">TOKYO TOWER REGISTRY</div>
+            <h2 class="panel-title">TOP RUNNERS</h2>
+          </div>
+          <button class="panel-close" id="closeLbBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" />
+            </svg>
+          </button>
+        </div>
+        <div class="lb-list" id="modalLbList"></div>
+      </div>
+    </div>
+
+    <!-- Near-Miss Defeat & Persistent Upgrade Modal -->
+    <div id="resultOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="metro-panel result-panel">
+        <div class="panel-accent-bar amber"></div>
+        <div class="panel-head compact">
+          <div>
+            <div class="panel-eyebrow" id="resRankTag">PENTHOUSE RUNNER</div>
+            <h2 class="panel-title result-headline" id="resTitle">SO CLOSE! FLOOR 01</h2>
+          </div>
+          <div class="bank-pill">
+            <span class="bank-lbl">BANK</span>
+            <span class="bank-val" id="resBankVal">$0</span>
+          </div>
+        </div>
+
+        <div class="near-miss-bar" id="resNearMiss">BOSS AT 18% HP · ONE MORE BURST!</div>
+
+        <div class="stat-grid">
+          <div class="stat-cell">
+            <span class="stat-k">FLOOR</span>
+            <span class="stat-v" id="resFloor">FL 01</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">SCORE</span>
+            <span class="stat-v" id="resScore">0</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">MAX FLOW</span>
+            <span class="stat-v" id="resFlow">×1</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-k">SHATTERS</span>
+            <span class="stat-v" id="resKills">0</span>
+          </div>
+        </div>
+
+        <div class="record-strip">
+          <span>BEST <strong id="resBestVal">0</strong></span>
+          <span class="sep"></span>
+          <span>RUN EARNED <strong id="resEarnedVal">+$0</strong></span>
+        </div>
+
+        <div class="upgrade-head">
+          <span class="upgrade-eyebrow">PERMANENT ELEVATOR RIG UPGRADES</span>
+        </div>
+        <div class="upgrade-grid" id="upgradeGrid"></div>
+
+        <div class="result-actions">
+          <button class="metro-btn primary" id="playAgainBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" />
+            </svg>
+            <span>ASCEND AGAIN</span>
+          </button>
+          <button class="metro-btn secondary" id="shareBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+            </svg>
+            <span id="shareBtnLbl">SHARE CARD</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Share Card Preview Fallback Modal -->
+    <div id="shareOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="metro-panel share-panel">
+        <div class="panel-accent-bar"></div>
+        <div class="panel-head compact">
+          <div>
+            <div class="panel-eyebrow">PENTHOUSE FLIGHT LOG</div>
+            <h2 class="panel-title">RUN CARD READY</h2>
+          </div>
+          <button class="panel-close" id="closeShareBtn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" />
+            </svg>
+          </button>
+        </div>
+        <img id="sharePreviewImg" class="share-img" alt="Floor Flow Run Card" />
+        <button class="metro-btn primary full" id="closeShareDoneBtn" type="button">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="three-lite.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
