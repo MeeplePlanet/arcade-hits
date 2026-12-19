@@ -1763,8 +1763,10 @@
   }
 
   function handleResize() {
-    viewW = window.innerWidth || 720;
-    viewH = window.innerHeight || 1280;
+    // The portal letterboxes a portrait game inside landscape and desktop frames.
+    const frame = document.getElementById('app').getBoundingClientRect();
+    viewW = Math.round(frame.width) || 720;
+    viewH = Math.round(frame.height) || 1280;
     fxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     if (gfx.renderer && gfx.camera) {
