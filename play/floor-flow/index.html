@@ -6,11 +6,30 @@
   <meta name="theme-color" content="#1e3a5f" />
   <title>FLOOR FLOW</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="floor-flow">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashRow"></i></div>
+      <div class="arc-stage"><i data-arc-id="floorVal"></i></div>
+      <div class="arc-name"><i data-arc-id="floorStatus"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"><i data-arc-id="hpRow"></i><i data-arc-id="relicStrip"></i></div>
+      <div class="arc-meter"><i data-arc-id="goalFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="goalText"></i></span><span><i data-arc-id="goalTimer"></i></span></div>
+
+      <div class="arc-extra"><i data-arc-id="bossStrip"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="startOverlay">
+      <div class="arc-brand">
+        <h1><span>Floor</span> Flow</h1>
+        <b>Tower Climb</b>
+      </div>
+      <div class="arc-tip"><i data-arc-id="startCtaBtn"></i></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 
@@ -207,7 +226,7 @@
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" />
             </svg>
-            <span>ASCEND AGAIN</span>
+            <span>Play again</span>
           </button>
           <button class="metro-btn secondary" id="shareBtn" type="button">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">

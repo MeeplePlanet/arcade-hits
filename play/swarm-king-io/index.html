@@ -6,11 +6,30 @@
   <title>SWARM KING.io</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="swarm-king-io">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashFloat"></i></div>
+      <div class="arc-stage"><i data-arc-id="waveLbl"></i></div>
+      <div class="arc-name"><i data-arc-id="tierName"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="tierBarFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="armyVal"></i></span><span><i data-arc-id="waveTimer"></i></span></div>
+      <div class="arc-active"><i data-arc-id="goalText"></i></div>
+      <div class="arc-extra"><i data-arc-id="revengeHudPill"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="entryHint">
+      <div class="arc-brand">
+        <h1><span>Swarm</span> King</h1>
+        <b>Grow your army</b>
+      </div>
+      <div class="arc-tip"><strong>Recruit allies • Beat smaller armies</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 
@@ -234,7 +253,7 @@
               <circle cx="10" cy="10.5" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8" />
               <path d="M7.5 5l1-1.8h3l1 1.8" fill="none" stroke="currentColor" stroke-width="1.6" />
             </svg>
-            <span>SHARE CARD</span>
+            <span>Share</span>
           </button>
         </div>
         <div class="share-status" id="shareStatus"></div>

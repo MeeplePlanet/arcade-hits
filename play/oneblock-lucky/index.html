@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>ONEBLOCK: LUCKY SKYBRAWL</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="oneblock-lucky">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashFloat"></i></div>
+      <div class="arc-stage"><i data-arc-id="islandTag"></i></div>
+      <div class="arc-name">Break their bed</div>
+      <div class="arc-menu"><i data-arc-id="lbBtn"></i><i data-arc-id="muteBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="bedFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="bedHpLbl"></i></span><span><i data-arc-id="voidVal"></i></span></div>
+      <div class="arc-active"><i data-arc-id="goalText"></i></div>
+      <div class="arc-extra"></div>
+    </section>
+    <div class="arc-ready" data-overlay="">
+      <div class="arc-brand">
+        <h1><span>One</span>Block</h1>
+        <b>Lucky Skybrawl</b>
+      </div>
+      <div class="arc-tip"><strong>Hold to mine • Tap enemies</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

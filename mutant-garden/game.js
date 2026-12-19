@@ -2711,7 +2711,7 @@
     if (prev < 100 && state.stormCharge >= 100) {
       SFX.upgrade();
       hapticHeavy();
-      showToast('STORM CHARGE READY · TAP TO SUMMON MEGA STORM', 'storm', 2.6);
+      showToast('Storm ready • Tap to summon', 'storm', 2.6);
     }
   }
 
@@ -4357,12 +4357,6 @@
       }
     }
 
-    // First-time gentle swipe prompt tucked cleanly above the bottom tray so all crops stay unobstructed
-    if (!state.hasHarvestedOnce) {
-      const bob = Math.sin(state.time * 4.2) * 4;
-      drawPill(fxCtx, viewW * 0.5, viewH - 224 + bob, 'SWIPE CROPS TO HARVEST · TAP SOIL TO PLANT', 'rgba(253, 249, 240, 0.95)', '#1f3a2e', '#c6762c', 11);
-    }
-
     // Active Harvest Combo Badge
     if (state.harvestCombo >= 2 && state.harvestComboTimer > 0) {
       const sc = 1 + state.comboPop * 0.28;
@@ -4813,7 +4807,7 @@
     setCachedStyle('scW', ui.stormChargeFill, 'width', `${charge}%`);
     setCachedText('scTxt', ui.stormChargeText, ready
       ? 'TRIGGER MEGA STORM · RAINBOW OR METEORS'
-      : `STORM CHARGE ${charge}% · HARVEST & SWAT`);
+      : `STORM CHARGE ${charge}%`);
 
     const restockSecs = Math.max(1, Math.ceil(state.shopRestockTimer));
     setCachedText('rst', ui.restockPill, `RESTOCK ${restockSecs}s`);
@@ -4927,7 +4921,7 @@
   function showWelcomeBackModal(summary) {
     if (!ui?.welcomeOverlay) return;
     const mins = Math.max(1, Math.round(summary.elapsedSec / 60));
-    ui.welcomeSub.textContent = `You were away for ${mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`} — your greenhouse thrived.`;
+    ui.welcomeSub.textContent = `${mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${mins}m`} away`;
 
     const rows = [];
     rows.push(`<div class="welcome-row"><span>Crops Ripened Offline</span><strong>+${summary.ripenedCount} RIPE</strong></div>`);
@@ -5425,7 +5419,72 @@
     requestAnimationFrame(frame);
   }
 
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
+    mountArcadeUI(mode);
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
     const cfg = getCfg();

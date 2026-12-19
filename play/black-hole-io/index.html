@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>BLACK HOLE.io: CITY SWALLOW</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="black-hole-io">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashFloat"></i></div>
+      <div class="arc-stage"><i data-arc-id="cityChip"></i></div>
+      <div class="arc-name"><i data-arc-id="startCityPill"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="lvPillFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="lvPillText"></i></span><span><i data-arc-id="timerDisplay"></i></span></div>
+      <div class="arc-active"><i data-arc-id="goalText"></i></div>
+      <div class="arc-extra"><i data-arc-id="bossReadyBtn"></i><i data-arc-id="bossHud"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="startOverlay">
+      <div class="arc-brand">
+        <h1><span>Black</span> Hole</h1>
+        <b>City Swallow</b>
+      </div>
+      <div class="arc-tip"><strong>Drag to swallow smaller objects</strong><i data-arc-id="endlessBtn"></i></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

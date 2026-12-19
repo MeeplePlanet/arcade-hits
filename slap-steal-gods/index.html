@@ -10,7 +10,27 @@
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="slap-steal-gods">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashPill"></i></div>
+      <div class="arc-stage">Vault income</div>
+      <div class="arc-name"><i data-arc-id="rateVal"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"><i data-arc-id="lockChip"></i></div>
+      <div class="arc-meter"><i data-arc-id="goalFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="goalText"></i></span><span><i data-arc-id="goalTimer"></i></span></div>
+
+      <div class="arc-extra"><i data-arc-id="carryPill"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="titleOverlay">
+      <div class="arc-brand">
+        <h1><span>Slap</span> &amp; Steal</h1>
+        <b>Lucky Gods</b>
+      </div>
+      <div class="arc-tip"><strong>Grab a pet • Run home</strong><i data-arc-id="playBtn"></i></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

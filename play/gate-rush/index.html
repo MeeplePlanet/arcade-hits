@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>GATE RUSH: MOB CANNON</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="gate-rush">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="coinCounter"></i></div>
+      <div class="arc-stage"><i data-arc-id="stageLbl"></i></div>
+      <div class="arc-name">Break the fort</div>
+      <div class="arc-menu"><i data-arc-id="lbBtn"></i><i data-arc-id="muteBtn"></i></div>
+      <div class="arc-life"><i data-arc-id="shieldRack"></i><i data-arc-id="bossTag"></i></div>
+      <div class="arc-meter"><i data-arc-id="fortressHpFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="fortressHpText"></i></span><span></span></div>
+      <div class="arc-active"><i data-arc-id="goalChipText"></i></div>
+      <div class="arc-extra"><i data-arc-id="bannerStack"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="startOverlay">
+      <div class="arc-brand">
+        <h1><span>Gate</span> Rush</h1>
+        <b>Mob Cannon</b>
+      </div>
+      <div class="arc-tip"><strong>Slide to aim through the gates</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

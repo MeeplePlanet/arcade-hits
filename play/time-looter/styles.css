@@ -1126,3 +1126,123 @@ body {
     height: 60px;
   }
 }
+
+/* Arcade UI v1 */
+#app{--arc-ink:#291e41;--arc-bright:#ff6276;--arc-pop:#6537b1;--arc-face:#fff9ef;--arc-size:97px}
+/* One 720 x 1280 playfield, matching the island games. No title animation during play. */
+#app{--arc-font:ui-rounded,"Arial Rounded MT Bold","Avenir Next",-apple-system,system-ui,sans-serif;--arc-fit:1;font-family:var(--arc-font)}
+#app [hidden]{display:none!important}
+#app button{font-family:var(--arc-font);cursor:pointer;touch-action:manipulation}
+#app button:focus-visible{outline:5px solid var(--arc-bright);outline-offset:5px}
+#app :is(.hud-top,.hud-top-left,.hud-top-center,.hud-top-right,.hud-tl,.hud-tc,.hud-tr){display:none}
+#app .arc-origin,#app .arc-ready{position:absolute;inset:0;display:block;margin:0;padding:0;pointer-events:none;width:auto;max-width:none;height:auto;border:0;box-shadow:none;border-radius:0;transform:none;background:none;animation:none;transition:none;backdrop-filter:none;z-index:8;text-align:center;opacity:1}
+#app .arc-origin>:not(.arc-ready),#app .arc-origin:is(.dismissed,.fade-out,.hide,.hidden),#app #comboPill,#app #comboChip{display:none!important}
+#app .arc-ready{background:linear-gradient(transparent 74%,#130e3521 85%,#130e354d)}
+#app .arc-brand{position:absolute;top:18.9%;left:50%;width:720px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--arc-fit)) rotate(-4deg);line-height:1;filter:drop-shadow(0 8px 0 #34183c3b)}
+#app .arc-brand h1{display:inline-block;white-space:nowrap;font-family:var(--arc-font);font-weight:1000;font-size:var(--arc-size);line-height:.94;letter-spacing:-.059em;color:var(--arc-face);-webkit-text-stroke:13px var(--arc-ink);paint-order:stroke fill;margin:0;text-transform:uppercase;text-shadow:0 7px var(--arc-ink);font-style:normal}
+#app .arc-brand h1 span{color:var(--arc-bright)}
+#app .arc-brand b{display:table;margin:10px auto 0;background:var(--arc-pop);padding:9px 24px 11px;border:4px solid var(--arc-ink);border-radius:18px;box-shadow:0 5px var(--arc-ink);font:1000 34px/1 var(--arc-font);letter-spacing:.2px;color:#fff;text-shadow:none;text-transform:none}
+#app .arc-tip{position:absolute;bottom:7%;left:50%;width:720px;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--arc-fit));color:white;text-align:center}
+#app .arc-tip :is(strong,#startCtaBtn){display:block;position:static;font:1000 38px/1.13 var(--arc-font);letter-spacing:-1px;text-shadow:0 3px 4px #27182c,0 0 16px #27182cba;background:none;box-shadow:none;color:white;border:none;padding:0;margin:auto;animation:none;text-transform:none;transform:none;max-width:696px}
+#app .arc-tip #startCtaBtn{pointer-events:auto;cursor:pointer}
+#app .arc-tip button{display:block;position:static;width:350px;pointer-events:auto;background:var(--arc-bright);color:var(--arc-ink);border-radius:60px;box-shadow:0 7px var(--arc-ink),inset 0 6px #ffffff88;border:5px solid var(--arc-ink);margin:34px auto 0;padding:18px 24px;font:1000 37px/1.12 var(--arc-font);letter-spacing:-1px;animation:none;transform:none;text-shadow:none;text-transform:none;height:auto}
+#app .arc-tip #endlessBtn{background:var(--arc-face);width:auto;font-size:25px;border-width:3px;padding:13px 26px;margin-bottom:-48px}
+#app:has(.arc-ready:not([hidden])):not(:has(.arc-origin:is(.dismissed,.fade-out,.hide,.hidden))) :is(#frenzyBtn,#titanBtn,#magnetBtn,#quakeBtn,#dashBtn,#blinkBtn,.hud-bottom-left,#hotbarWrap,#bottomDock,#hudBottom,#upgradeBar,#stageSubtitle,.arc-active,#toastSlot,#toastStack,#bannerStack,#bannerSlot){visibility:hidden;pointer-events:none}
+#app .arc-head{position:absolute;top:max(26px,env(safe-area-inset-top));left:50%;width:720px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--arc-fit));text-align:center;color:var(--arc-ink);pointer-events:none;font:900 24px/1.15 var(--arc-font);font-variant-numeric:tabular-nums;z-index:4;text-shadow:0 1px 2px #fff7dfb8}
+#app .arc-bank{position:absolute;left:24px;top:2px;display:flex;align-items:center;justify-content:center;min-width:119px;max-width:180px;gap:11px;height:65px;padding:12px 15px;border:3px solid var(--arc-ink);border-radius:21px;background:var(--arc-face);box-shadow:0 5px var(--arc-ink);color:var(--arc-ink);font:950 29px/1 var(--arc-font);letter-spacing:-.5px;text-shadow:none}
+#app .arc-bank:before{content:"";flex:none;width:25px;height:29px;box-sizing:border-box;border-radius:50%;background:#ffda39;border:3px solid #be6816;box-shadow:inset 4px 2px #fff59c,2px 2px #924415;transform:rotate(12deg)}
+#app .arc-bank>*,#app .arc-bank :is(#cashVal,#coinVal),#app :is(.arc-stage,.arc-name,.arc-active)>*,#app .arc-labels>span>:not(#shotsPips){all:unset!important;font-variant-numeric:tabular-nums!important}
+#app .arc-bank>*>:not(#cashVal,#coinVal){display:none!important}
+#app .arc-menu{position:absolute;right:24px;top:0;display:flex;align-items:center;gap:12px;pointer-events:auto;max-width:153px;flex-wrap:wrap;justify-content:flex-end}
+#app .arc-menu button{display:grid;place-items:center;flex:none;margin:0;width:65px;height:65px;min-width:0;min-height:0;padding:0;border:3px solid var(--arc-ink);border-radius:50%;background:var(--arc-face);box-shadow:0 5px var(--arc-ink);color:var(--arc-ink);position:relative;pointer-events:auto;backdrop-filter:none}
+#app .arc-menu button:active,#app .arc-tip button:active{transform:translateY(4px);box-shadow:0 1px var(--arc-ink)}
+#app .arc-menu button svg{height:31px;width:31px;filter:none}
+#app .arc-stage,#app .arc-name{margin:auto;max-width:350px;white-space:nowrap;letter-spacing:2px;text-transform:uppercase;font-size:21px;font-weight:900}
+#app .arc-name{margin-top:3px;line-height:1.1;letter-spacing:-.7px;font-size:31px;font-weight:1000;text-transform:capitalize}
+#app .arc-meter{isolation:isolate;position:relative;display:block;width:392px;height:20px;background:var(--arc-ink);border-radius:20px;border:3px solid var(--arc-ink);box-shadow:0 0 0 3px var(--arc-face);overflow:hidden;margin:27px auto 0}
+#app .arc-meter>*{display:block;position:absolute;inset:0 auto 0 0;transform:none;height:100%;border:0;min-width:0;background:linear-gradient(to bottom,#ffffff9c 0 18%,transparent 20% 76%,#2a143e30 78%),var(--arc-bright);transition:width .1s ease-out;border-radius:9px;box-shadow:none;animation:none}
+#app .arc-labels{width:398px;margin:10px auto 0;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-size:23px;font-weight:850;letter-spacing:-.55px;line-height:1.1}
+#app .arc-labels>span:last-child{flex-shrink:0;text-align:right}
+#app .arc-labels>span:only-child,#app .arc-labels>span:first-child:has(+span:empty){text-align:center;width:100%}
+#app .arc-labels:has(>span> .urgent),#app .arc-labels #timerDisplay.urgent{color:#cf242f!important}
+#app .arc-life{position:absolute;left:25px;top:92px;max-width:119px;display:flex;flex-flow:column;gap:9px;align-items:flex-start}
+#app .arc-active{position:absolute;top:160px;left:50%;transform:translateX(-50%);width:max-content;max-width:650px;line-height:1.14;font-size:23px;border-radius:30px;color:var(--arc-ink);background:var(--arc-face);padding:8px 19px;border:3px solid var(--arc-ink);box-shadow:0 3px var(--arc-ink);text-shadow:none}
+#app .arc-extra{position:relative;margin:68px auto 0;display:flex;flex-direction:column;gap:8px;align-items:center}
+#app .arc-extra :is(#bossReadyBtn,#carryPill,#bossStrip,#bossHud,#surgeBanner,#mythicAlertBanner){position:relative;inset:auto;width:max-content;max-width:540px;min-width:360px;border-radius:20px;border:3px solid var(--arc-ink);background:var(--arc-face);color:var(--arc-ink);font-size:23px;padding:14px 20px;box-shadow:0 4px var(--arc-ink)}
+#app .arc-extra :is(#bossReadyBtn,#bannerStack){pointer-events:auto}
+#app .arc-extra :is(.boss-hud-row,.boss-ammo-hint,.boss-head,.boss-meta,.carry-head,.carry-sub){font-size:21px}
+#app:has(:is(#bossHud,#bossStrip,#bossReadyBtn):not(.hidden)) .arc-active{display:none}
+#app :is(#toastSlot,#toastStack,#bannerStack,#bannerSlot){position:absolute;top:20%;left:50%;transform:translateX(-50%);width:580px;max-width:92%;align-items:center;justify-content:center;text-align:center;z-index:5}
+#app :is(#toastSlot,#toastStack,#bannerSlot,#bannerStack)>*{font-size:22px;line-height:1.2;backdrop-filter:none;max-width:100%;height:auto;padding:10px 16px;border-radius:17px}
+#app .arc-standing{display:grid;gap:4px;width:100%;padding:7px 14px 14px;border-bottom:2px dashed var(--arc-ink);color:var(--arc-ink)}
+#app .arc-standing:not(:empty):before{content:"This round";font-size:22px;font-weight:900}
+#app .arc-standing>*{font-size:22px}
+#app :is(#frenzyBtn,#titanBtn,#magnetBtn,#dashBtn,#blinkBtn,#quakeBtn,#slapBtn){
+  width:178px;height:106px;flex:none;border:5px solid var(--arc-ink);border-radius:72px;background:var(--arc-bright);box-shadow:0 7px var(--arc-ink),inset 0 6px #ffffff85;filter:none;animation:none;color:var(--arc-ink);opacity:1;pointer-events:auto;overflow:hidden
+}
+#app :is(#frenzyBtn,#titanBtn,#dashBtn,#blinkBtn){bottom:45px;right:32px}
+#app :is(#frenzyBtn,#titanBtn,#magnetBtn,#dashBtn,#blinkBtn,#quakeBtn,#slapBtn)>svg{display:none}
+#app :is(.frenzy-core,.titan-orb-core,.magnet-inner,.dash-core,.blink-core,.quake-inner,.slap-inner){position:absolute;inset:0;width:100%;height:100%;transform:none;display:flex;align-items:center;justify-content:center;flex-direction:column;background:none;box-shadow:none;border:none;gap:4px}
+#app :is(.frenzy-core,.titan-orb-core,.magnet-inner,.dash-core,.blink-core,.quake-inner,.slap-inner)>svg{display:none}
+#app :is(.frenzy-core,.titan-orb-core,.magnet-inner,.dash-core,.blink-core,.quake-inner,.slap-inner) span{font:1000 30px/1 var(--arc-font);letter-spacing:-.6px;text-shadow:none;color:var(--arc-ink);transform:none}
+#app :is(.frenzy-pct,.titan-orb-pct,.magnet-sub,.dash-sub,.blink-sub,.quake-status){font-size:21px!important;font-weight:800!important}
+#app :is(#frenzyBtn,#titanBtn,#magnetBtn,#dashBtn,#blinkBtn,#quakeBtn,#slapBtn):is(.cooldown,.charging,:disabled){background:var(--arc-face)}
+#app :is(#frenzyBtn,#titanBtn,#magnetBtn,#dashBtn,#blinkBtn,#quakeBtn,#slapBtn):active{transform:translateY(4px);box-shadow:0 3px var(--arc-ink)}
+/* Results and shops retain the original upgrade, retry and sharing controls. */
+#app :is(.modal-backdrop,.modal,.overlay,.veil,.crate-overlay,.roulette-overlay):not(.arc-origin){background:#29183770;backdrop-filter:none;-webkit-backdrop-filter:none}
+#app :is(.result-card,.modal-card,.result-panel,.swiss-panel,.metro-panel,.stone-panel,.ivory-modal,.sf-modal,.craft-modal,.editorial-modal,.frosted-modal,.parchment-card,.crate-panel,.promo-card){
+  font-family:var(--arc-font);color:var(--arc-ink);text-shadow:none;background:var(--arc-face);border-radius:35px;border:5px solid var(--arc-ink);box-shadow:0 12px var(--arc-ink),0 24px 60px #22133e44;backdrop-filter:none;width:90%;max-width:628px;max-height:94%;padding:27px;gap:19px;overflow-y:auto;touch-action:pan-y
+}
+#app :is(.modal-hazard-bar,.panel-accent-bar,.res-heading:before,.share-note,.sec-hint,.sec-sub,.upgrade-eyebrow,.res-top:before,.panel-head:before){display:none}
+#app :is(.res-heading,.res-title,.card-title,.modal-title,.panel-title,.catch-name,.nearmiss-title,.chest-title,.roulette-title,.promo-title){font:1000 46px/1.08 var(--arc-font);letter-spacing:-1.6px;color:var(--arc-ink);text-shadow:none;transform:none;-webkit-text-stroke:0}
+#app :is(.res-cause,.card-sub,.res-near-miss,.near-miss-strip,.welcome-sub,.catch-sub,.res-score-bar,.bank-strip,.res-bank-bar,.record-strip,.res-best-row,.defeat-stats,.modal-sub){font:750 23px/1.2 var(--arc-font);letter-spacing:-.2px}
+#app :is(.res-badge,.res-tier-pill,.res-rank-pill,.crest-ribbon,.panel-badge,.panel-eyebrow,.modal-kicker,.modal-eyebrow,.panel-badge,.modal-badge){background:var(--arc-bright);border:0;color:var(--arc-ink);border-radius:28px;padding:8px 16px;font:950 22px/1.15 var(--arc-font);letter-spacing:.1px;text-shadow:none;box-shadow:none}
+#app :is(.metric-tile,.stat-tile,.stat-box,.stat-cell,.summary-cell,.catch-stat,.plaque){border-radius:19px;background:#fff9;border:2px solid #49233322;color:var(--arc-ink);padding:15px 5px;box-shadow:none;transform:none}
+#app :is(.stat-k,.stat-lbl,.metric-label,.cell-k,.plaque-lbl,.cs-lbl){color:var(--arc-ink);font:800 18px/1.16 var(--arc-font);letter-spacing:.1px}
+#app :is(.stat-v,.stat-val,.metric-value,.cell-v,.plaque-val,.cs-val){color:var(--arc-ink);font:1000 30px/1.13 var(--arc-font);letter-spacing:-.7px}
+#app :is(.upgrade-grid,.upg-grid,.modal-upg-grid){gap:12px}
+#app :is(.upgrade-grid,.upg-grid,.modal-upg-grid)>button{background:white;border:3px solid var(--arc-ink);border-radius:19px;box-shadow:0 5px var(--arc-ink);min-height:132px;padding:12px 4px;gap:7px;color:var(--arc-ink);font-family:var(--arc-font);text-shadow:none;transform:none;height:auto}
+#app :is(.upgrade-grid,.upg-grid,.modal-upg-grid)>button:disabled{background:#eee9eb;border-color:#4b334545;box-shadow:none;opacity:.77}
+#app :is(.upgrade-grid,.upg-grid,.modal-upg-grid) :is(.upg-lv,.upg-stat,.upg-price,.upg-name,.upg-cost,.upg-desc,.upg-label){font:850 20px/1.12 var(--arc-font);letter-spacing:-.4px;color:var(--arc-ink);text-shadow:none}
+#app :is(.upgrade-grid,.upg-grid,.modal-upg-grid) :is(.upg-name,.upg-price,.upg-cost){font-weight:1000;font-size:23px}
+#app :is(.upgrade-head,.armory-head,.upg-head,.sec-head){font:900 24px/1.2 var(--arc-font);letter-spacing:0;color:var(--arc-ink)}
+#app :is(#playAgainBtn,#nextStageBtn,#nextRaidBtn,#retryTowerBtn,#nextTowerBtn,#furyRetryBtn,#retryBoostBtn,#castAgainBtn,#welcomeClaimBtn,#promoNextBtn,#chestCollectBtn,#rouletteClaimBtn,#nearMissRetryBtn,#closeLbDoneBtn,#lbDoneBtn,#playBtn){
+  background:var(--arc-pop);border:4px solid var(--arc-ink);border-radius:22px;box-shadow:0 7px var(--arc-ink);color:white;font:1000 30px/1.16 var(--arc-font);letter-spacing:-.6px;padding:17px 15px;min-height:83px;height:auto;text-align:center;animation:none;transform:none;text-shadow:none;justify-content:center
+}
+#app :is(#playAgainBtn,#nextStageBtn,#nextRaidBtn,#retryTowerBtn,#nextTowerBtn,#furyRetryBtn,#retryBoostBtn,#castAgainBtn,#welcomeClaimBtn) span{color:white;font-size:inherit;font-family:inherit}
+#app :is(#shareBtn,#catchShareBtn,#winShareBtn,#replayCityBtn,#closeLbBtn,#lbCloseBtn,.close-btn,.modal-close-btn,.mini-share-btn,.panel-close,.modal-close){font:900 23px/1.14 var(--arc-font);color:var(--arc-ink);background:white;border:3px solid var(--arc-ink);border-radius:19px;box-shadow:0 5px var(--arc-ink);height:auto;min-height:58px;min-width:58px;padding:11px 13px;text-shadow:none;animation:none;transform:none}
+#app :is(.modal-lb-list,.global-lb-list,.lb-list,.modal-list){min-height:90px;overflow-y:auto;max-height:595px;touch-action:pan-y}
+#app :is(.modal-lb-list,.global-lb-list,.lb-list)>*{font-size:21px}
+@media(prefers-reduced-motion:reduce){#app button,#app .arc-meter>*{animation:none!important;transition:none!important}}
+#app .arc-name{text-transform:none}
+#app .arc-name>*,#app .arc-bank *,#app .arc-labels span>*{text-transform:inherit!important}
+#app .arc-labels{width:402px;line-height:1.15}
+#app .arc-active{max-width:555px;line-height:1.15}
+#app .arc-menu button svg{display:block;align-self:center}
+#app .arc-menu button svg.hidden{display:none!important}
+#app .arc-life .relic-strip{flex-wrap:wrap}
+#app .arc-standing>*{font:850 20px/1.1 var(--arc-font);padding:3px}
+#app .arc-standing :is(.lb-val,.rank-pct,.lb-name,.rank-name){font-size:20px}
+#app .arc-standing:empty{display:none}
+#app .arc-standings .lb-row{width:auto}
+#app .arc-labels #timerDisplay.urgent{color:#ffdf5e!important;text-shadow:0 2px 5px #521b30}
+#app .arc-bank:has(#cashVal),#app .arc-bank:has(#coinVal){letter-spacing:-1px}
+#app .result-card :is(.revenge-banner,.res-score-bar),#app :is(.welcome-row,.near-miss-bar,.repair-bar,.roulette-lbl,.roulette-mult,.nearmiss-lbl,.defeat-bed-lbl,.armory-cash,.res-eyebrow-row,.bank-val,#nearMissMeterLbl){font:850 21px/1.18 var(--arc-font);letter-spacing:-.35px}
+#app :is(.repair-bar,#rouletteLockBtn,#nearMissUpgradeBtn){min-height:56px;padding:9px 14px;border-radius:16px;border:3px solid var(--arc-ink);background:var(--arc-bright);color:var(--arc-ink);font:900 22px/1.15 var(--arc-font);text-shadow:none;box-shadow:0 4px var(--arc-ink)}
+#app :is(.res-actions,.result-actions) #shareBtn{flex:0 1 auto;min-width:76px;padding:12px 17px}
+#app .result-card :is(.near-miss-strip,.revenge-banner){padding:9px}
+#app .res-actions #playAgainBtn{flex:1}
+#app .res-actions #playAgainBtn svg{display:none}
+#app :is(.upg-card,.upg-btn,.upg-tile) :is(.upg-cost,.upg-price){background:none;color:var(--arc-pop);box-shadow:none;padding:3px 0}
+#app .arc-menu :is(#soundOnSvg,#soundOffSvg) rect:nth-child(-n+3){fill:var(--arc-ink)}
+#app .arc-menu #soundOnSvg rect:nth-child(n+4){fill:#136f9d}
+#app .arc-extra #bossHud,#app .arc-extra #bossStrip{width:455px}
+#app .arc-origin #startCtaBtn{width:auto}
+#app #stageTitleLabel{letter-spacing:-.9px!important}
+
+#app .arc-life #hpRow{gap:6px}
+#app #hpRow>*{width:27px;height:27px}
+#app .arc-stage,#app .arc-name{color:var(--arc-ink)}
+#app .arc-labels{font-size:21px}
+#app .arc-labels>span:first-child{max-width:240px}
+#app .arc-brand b{border-radius:48px}

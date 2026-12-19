@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>ABYSS FISCH: MYTHIC CATCH</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="abyss-fisch">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashPill"></i></div>
+      <div class="arc-stage">Fishing spot</div>
+      <div class="arc-name"><i data-arc-id="waterTagText"></i></div>
+      <div class="arc-menu"><i data-arc-id="bestiaryBtn"></i><i data-arc-id="leaderboardBtn"></i><i data-arc-id="muteBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="questFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="questText"></i></span><span><i data-arc-id="questProg"></i></span></div>
+
+      <div class="arc-extra"><i data-arc-id="surgeBanner"></i><i data-arc-id="mythicAlertBanner"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="">
+      <div class="arc-brand">
+        <h1><span>Abyss</span> Fisch</h1>
+        <b>Mythic Catch</b>
+      </div>
+      <div class="arc-tip"><strong>Hold to cast • Tap at the bite</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 
@@ -228,7 +247,7 @@
           <span class="nearmiss-meter-lbl" id="nearMissMeterLbl">PEAK PROGRESS: 75%</span>
         </div>
         <button class="btn-upgrade-cta" id="nearMissUpgradeBtn" type="button">UPGRADE TO CARBON CASTER ($180)</button>
-        <button class="btn-secondary full" id="nearMissRetryBtn" type="button">ONE MORE CAST</button>
+        <button class="btn-secondary full" id="nearMissRetryBtn" type="button">Cast again</button>
       </div>
     </div>
 

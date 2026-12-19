@@ -3284,9 +3284,9 @@
 
     const pctLeft = Math.max(1, Math.round((state.enemyBedHp / Math.max(1, state.enemyBedMaxHp)) * 100));
     ui.defeatBadge.textContent = reason === 'void' ? 'VOID STORM COLLAPSE' : 'HERO KNOCKED OUT';
-    ui.defeatHeadline.textContent = `ENEMY BED AT ${pctLeft}% HP!`;
+    ui.defeatHeadline.textContent = `Bed survived`;
     ui.defeatBedFill.style.width = `${pctLeft}%`;
-    ui.defeatBedLbl.textContent = `ENEMY BED: ${pctLeft}% HP LEFT`;
+    ui.defeatBedLbl.textContent = `Bed health · ${pctLeft}%`;
 
     ui.defeatStats.innerHTML = [
       `<div class="stat-cell"><span class="stat-lbl">ISLAND TIER</span><span class="stat-val">LV ${state.islandTier}</span></div>`,
@@ -3296,7 +3296,7 @@
     ].join('');
 
     const offerIron = !state.usedFreeIronBoost && state.upgrades.pickaxe < 2;
-    ui.retryBoostBtn.textContent = offerIron ? 'FREE IRON PICKAXE + RETRY' : 'RETRY SKY ISLAND';
+    ui.retryBoostBtn.textContent = offerIron ? 'Retry with iron pick' : 'Retry island';
     ui.defeatOverlay.classList.remove('hidden');
 
     SFX.hurt();
@@ -4023,28 +4023,6 @@
     fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
     fxCtx.clearRect(0, 0, viewW, viewH);
 
-    // 1. Subtle Opening Cue directly above Lucky Block until first tap
-    if (!state.hasInteracted && state.phase === 'playing') {
-      const p = worldToScreen(BLOCK_POS.x, BLOCK_POS.y + 1.85, BLOCK_POS.z);
-      if (p.visible) {
-        const bob = Math.sin(state.time * 4.8) * 5;
-        fxCtx.font = '900 13px "Trebuchet MS", system-ui, sans-serif';
-        fxCtx.textAlign = 'center';
-        fxCtx.textBaseline = 'middle';
-        const txt = 'TAP BLOCK TO MINE';
-        const tw = fxCtx.measureText(txt).width + 20;
-        const bx = p.x - tw * 0.5;
-        const by = p.y - 14 + bob;
-        fxCtx.fillStyle = 'rgba(30, 35, 42, 0.85)';
-        fxCtx.fillRect(bx, by, tw, 26);
-        fxCtx.strokeStyle = '#fde047';
-        fxCtx.lineWidth = 2;
-        fxCtx.strokeRect(bx, by, tw, 26);
-        fxCtx.fillStyle = '#fef08a';
-        fxCtx.fillText(txt, p.x, by + 13);
-      }
-    }
-
     // 2. Urgent World-Projected TNT Fuse Callouts ("TAP TO PUNT!")
     for (let i = 0; i < state.tnts.length; i++) {
       const t = state.tnts[i];
@@ -4292,8 +4270,8 @@
       state.pointerDown = true;
       state.pointerId = e.pointerId;
       const rect = ui.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
+      const sx = (e.clientX - rect.left) * viewW / Math.max(1, rect.width);
+      const sy = (e.clientY - rect.top) * viewH / Math.max(1, rect.height);
       state.pointerX = sx;
       state.pointerY = sy;
 
@@ -4306,8 +4284,8 @@
     window.addEventListener('pointermove', e => {
       if (!state.pointerDown || e.pointerId !== state.pointerId) return;
       const rect = ui.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
+      const sx = (e.clientX - rect.left) * viewW / Math.max(1, rect.width);
+      const sy = (e.clientY - rect.top) * viewH / Math.max(1, rect.height);
       // Allow swiping across ambush mobs or live TNT cleanly!
       if (Math.hypot(sx - state.pointerX, sy - state.pointerY) > 12) {
         state.pointerX = sx;
@@ -4557,7 +4535,72 @@
     requestAnimationFrame(frame);
   }
 
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
+    mountArcadeUI(mode);
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
     const cfg = getCfg();

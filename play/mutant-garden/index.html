@@ -5,11 +5,30 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>MUTANT GARDEN: STORM HARVEST</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="mutant-garden">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashPill"></i></div>
+      <div class="arc-stage"><i data-arc-id="weatherName"></i></div>
+      <div class="arc-name"><i data-arc-id="questText"></i></div>
+      <div class="arc-menu"><i data-arc-id="shareHudBtn"></i><i data-arc-id="lbBtn"></i><i data-arc-id="muteBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="questFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="questProg"></i></span><span><i data-arc-id="questReward"></i></span></div>
+      <div class="arc-active"><i data-arc-id="weatherNext"></i></div>
+      <div class="arc-extra"></div>
+    </section>
+    <div class="arc-ready" data-overlay="">
+      <div class="arc-brand">
+        <h1><span>Mutant</span> Garden</h1>
+        <b>Storm Harvest</b>
+      </div>
+      <div class="arc-tip"><strong>Swipe to harvest • Tap soil to plant</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

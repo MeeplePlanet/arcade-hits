@@ -6,11 +6,30 @@
   <meta name="theme-color" content="#e8cfb4" />
   <title>WRECK &amp; CASH: RAGDOLL SMASH</title>
   <link rel="stylesheet" href="styles.css" />
-  
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="wreck-cash-smash">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashPill"></i></div>
+      <div class="arc-stage"><i data-arc-id="towerLabel"></i></div>
+      <div class="arc-name">Wreck the tower</div>
+      <div class="arc-menu"><i data-arc-id="lbBtn"></i><i data-arc-id="muteBtn"></i></div>
+      <div class="arc-life"></div>
+      <div class="arc-meter"><i data-arc-id="wreckFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="wreckPct"></i></span><span><i data-arc-id="shotsPips"></i></span></div>
+      <div class="arc-active"><i data-arc-id="goalText"></i></div>
+      <div class="arc-extra"></div>
+    </section>
+    <div class="arc-ready" data-overlay="titleOverlay">
+      <div class="arc-brand">
+        <h1><span>Wreck</span> &amp; Cash</h1>
+        <b>Ragdoll Smash</b>
+      </div>
+      <div class="arc-tip"><strong>Pull back • Release to smash</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 
@@ -265,7 +284,7 @@
 
         <div class="modal-actions">
           <button id="retryTowerBtn" class="primary-cta" type="button">
-            <span>SMASH AGAIN (+1 BALL)</span>
+            <span>Retry +1 ball</span>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>

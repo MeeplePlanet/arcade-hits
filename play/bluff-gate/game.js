@@ -2510,7 +2510,15 @@
   function mountUI() {
     const app = document.getElementById('app');
     app.innerHTML = `
-      <div class="shell" id="shell">
+      <div class="shell" id="shell"><!-- Arcade UI -->
+    <div class="arc-ready" data-overlay="titleOverlay">
+      <div class="arc-brand">
+        <h1><span>Bluff</span> Gate</h1>
+        <b>AI Customs</b>
+      </div>
+      <div class="arc-tip"><strong>Scan the bag • Catch the lie</strong><i data-arc-id="startBtn"></i></div>
+    </div>
+    <!-- End Arcade UI -->
         <div class="hud">
           <div class="hud-shift">
             <div class="shift-tag" id="shiftTag">SHIFT 1</div>
@@ -2667,15 +2675,15 @@
 
         <!-- GAME OVER OVERLAY -->
         <div class="overlay hidden" id="gameOverOverlay">
-          <div class="title-emblem" style="border-color:#ef4444;color:#fecaca;background:rgba(239,68,68,0.16)">3 STRIKES · TERMINATED</div>
-          <div class="title-logo" style="font-size:44px">SHIFT OVER<span id="goRank" style="font-size:18px;letter-spacing:0.14em">ROOKIE INSPECTOR</span></div>
+          <div class="title-emblem" style="border-color:#ef4444;color:#fecaca;background:rgba(239,68,68,0.16)">Three strikes</div>
+          <div class="title-logo" style="font-size:44px">Shift over<span id="goRank" style="font-size:18px;letter-spacing:0.14em">ROOKIE INSPECTOR</span></div>
           <div class="stats-strip">
             <div class="stat-tile"><div class="stat-k">SCORE</div><div class="stat-v" id="goScore">0</div></div>
             <div class="stat-tile"><div class="stat-k">BUSTS</div><div class="stat-v" id="goBusts">0</div></div>
             <div class="stat-tile"><div class="stat-k">ALL-TIME BEST</div><div class="stat-v" id="goBest">0</div></div>
           </div>
           <div class="quote-card">
-            <div class="quote-tag">📸 CAUGHT IN 4K · RUN HIGHLIGHT</div>
+            <div class="quote-tag">Best line</div>
             <div class="quote-body" id="goQuoteBody"></div>
             <div class="quote-meta" id="goQuoteMeta"></div>
           </div>
@@ -2683,9 +2691,9 @@
             <div class="lb-title">🏆 GLOBAL INSPECTORS</div>
             <div id="goLbList"></div>
           </div>
-          <button class="cta-btn share-btn" id="shareBtn" type="button">📸 SHARE "CAUGHT IN 4K" CARD</button>
+          <button class="cta-btn share-btn" id="shareBtn" type="button">Share highlight</button>
           <div class="share-status" id="shareStatus"></div>
-          <button class="cta-btn" id="retryBtn" type="button">WORK ANOTHER SHIFT</button>
+          <button class="cta-btn" id="retryBtn" type="button">Next shift</button>
         </div>
 
         <!-- SHARE CARD PREVIEW FALLBACK -->
@@ -2697,6 +2705,7 @@
       </div>
     `;
 
+    mountArcadeUI(window.mode);
     ui = {
       shell: document.getElementById('shell'),
       shiftTag: document.getElementById('shiftTag'),
@@ -2840,6 +2849,70 @@
   }
 
   // ===== ASTROCADE ENTRYPOINT: run(mode) =====
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;

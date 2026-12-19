@@ -28,6 +28,7 @@
     @media(prefers-reduced-motion:reduce) {.card.card{transition:none;transform:none}}
     .card:hover { transform: translateY(-4px); border-color: rgba(56, 189, 248, .65); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
     .thumb { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1e293b, #312e81); overflow: hidden; }
+    .thumb img[src$=".webp"] {object-position:50% 48%}
     .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .placeholder { width: 100%; height: 100%; display: grid; place-items: center; font-weight: 900; font-size: 20px; padding: 20px; text-align: center; }
     .pill { position: absolute; top: 10px; left: 10px; background: rgba(9, 13, 26, .82); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; letter-spacing: .04em; }
@@ -51,6 +52,24 @@
     </nav>
   </header>
   <main class="grid">
+  <article class="card"><a href="./capy-post/">
+    <div class="thumb"><img src="covers/capy-post.webp" alt="CAPY POST: Lava Express" loading="lazy" /><span class="pill">LAVA RUN</span></div>
+    <div class="body">
+      <h2>CAPY POST: Lava Express</h2>
+      <p>Carry the island mail over lava. Collect letters, leap the red barriers and deliver a final volley of gold envelopes.</p>
+      <span class="cta">Play now</span>
+    </div>
+  </a><a class="guide" href="./guides/capy-post/" aria-label="How to play CAPY POST: Lava Express">How to play</a></article>
+
+  <article class="card"><a href="./moon-mine/">
+    <div class="thumb"><img src="covers/moon-mine.webp" alt="MOON MINE: Bunny Crew" loading="lazy" /><span class="pill">CRYSTAL MINING</span></div>
+    <div class="body">
+      <h2>MOON MINE: Bunny Crew</h2>
+      <p>Use a pulse to clear a cluster of crystals. Hatch a lunar crew, dodge meteor showers and drill through three guardians.</p>
+      <span class="cta">Play now</span>
+    </div>
+  </a><a class="guide" href="./guides/moon-mine/" aria-label="How to play MOON MINE: Bunny Crew">How to play</a></article>
+
   <article class="card"><a href="./black-hole-io/">
     <div class="thumb"><img src="covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW" loading="lazy" /><span class="pill">3 CITIES · 3 BOSSES</span></div>
     <div class="body">

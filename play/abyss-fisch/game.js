@@ -266,11 +266,11 @@
   ];
 
   const MICRO_QUESTS = [
-    { id: 'gold_cast', label: 'Gold Cast -> +$90 + 2x Worms', target: 1 },
-    { id: 'catch_2_row', label: 'Catch 2 in a Row -> Sunken Chest', target: 2 },
-    { id: 'streak_3', label: 'Reach 3x Streak -> Abyssal Surge 2x', target: 3 },
-    { id: 'catch_rare', label: 'Catch 1 Rare+ -> +$250 + 2x Shrimp', target: 1 },
-    { id: 'catch_mutated', label: 'Land Mutated -> Mythic Chest + Chum', target: 1 },
+    { id: 'gold_cast', label: 'Land a gold cast', target: 1 },
+    { id: 'catch_2_row', label: 'Catch two in a row', target: 2 },
+    { id: 'streak_3', label: 'Get a three-catch streak', target: 3 },
+    { id: 'catch_rare', label: 'Land a rare fish', target: 1 },
+    { id: 'catch_mutated', label: 'Catch a mutant', target: 1 },
   ];
 
   const CHEST_REWARDS = [
@@ -2878,9 +2878,9 @@
     const nextRod = RODS[Math.min(cloudState.rodIdx + 1, RODS.length - 1)];
     const recommendCarbon = cloudState.rodIdx === 0;
     const upgradeLabel = recommendCarbon
-      ? 'UPGRADE TO CARBON CASTER ($180)'
-      : `UPGRADE TO ${nextRod.name.toUpperCase()} (${formatMoney(nextRod.cost)})`;
-    const headline = `SO CLOSE! PEAK ${clampedPeak}% — MYTHIC MEGALODON ($1,200+) BROKE FREE!`;
+      ? 'Carbon Caster · $180'
+      : `${nextRod.name} · ${formatMoney(nextRod.cost)}`;
+    const headline = `Megalodon escaped!`;
 
     state.lastNearMiss = {
       peakPct: clampedPeak, headline, upgradeLabel,
@@ -2890,7 +2890,7 @@
     if (!ui || !ui.nearMissOverlay) return;
     ui.nearMissTitle.textContent = headline;
     ui.nearMissMeterFill.style.width = `${clampedPeak}%`;
-    ui.nearMissMeterLbl.textContent = `PEAK PROGRESS: ${clampedPeak}% / 100%`;
+    ui.nearMissMeterLbl.textContent = `Reeled in ${clampedPeak}%`;
     ui.nearMissUpgradeBtn.textContent = upgradeLabel;
 
     if (nearMissCtx) {
@@ -3988,29 +3988,6 @@
       g.fillRect(0, 0, viewW, viewH);
     }
 
-    // 3. Subtle Airy Hold-to-Cast Nautical Prompt in IDLE
-    if (state.phase === 'IDLE' && !state.modalOpen && currentMode === 'play') {
-      const pulse = 0.78 + 0.22 * Math.sin(state.time * 3.4);
-      const pw = 186;
-      const ph = 34;
-      const px = viewW * 0.5 - pw * 0.5;
-      const py = viewH - 166;
-      g.save();
-      g.globalAlpha = pulse;
-      roundRectPath(g, px, py, pw, ph, 17);
-      g.fillStyle = 'rgba(246, 251, 253, 0.86)';
-      g.fill();
-      g.lineWidth = 1.6;
-      g.strokeStyle = '#c59b43';
-      g.stroke();
-      g.fillStyle = '#0f2940';
-      g.font = '800 12px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('HOLD ANYWHERE TO CAST', viewW * 0.5, py + ph * 0.5 + 0.5);
-      g.restore();
-    }
-
     // 4. CASTING: Sleek Nautical Brass Gold-Zone Power Arc!
     if (state.phase === 'CASTING') {
       const boatScr = worldToScreen(BOAT_BASE_X + 0.6, 2.2, BOAT_BASE_Z);
@@ -5055,7 +5032,72 @@
     if (ui.nearMissCanvas) nearMissCtx = ui.nearMissCanvas.getContext('2d');
   }
 
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
+    mountArcadeUI(mode);
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
     const cfg = getCfg();

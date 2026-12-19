@@ -8,7 +8,27 @@
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="turf-heist-io">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="coinFloat"></i></div>
+      <div class="arc-stage">Turf owned</div>
+      <div class="arc-name"><i data-arc-id="turfVal"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"><i data-arc-id="shieldBadge"></i></div>
+      <div class="arc-meter"><i data-arc-id="goalBarFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="goalText"></i></span><span></span></div>
+      <div class="arc-active"><i data-arc-id="feverLbl"></i></div>
+      <div class="arc-extra"></div>
+    </section>
+    <div class="arc-ready" data-overlay="startOverlay">
+      <div class="arc-brand">
+        <h1><span>Turf</span> Heist</h1>
+        <b>Neon Riviera</b>
+      </div>
+      <div class="arc-tip"><strong>Drag a loop back to your turf</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 

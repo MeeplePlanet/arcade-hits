@@ -9,7 +9,27 @@
   <script src="platform-bridge.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="app" data-arc-game="time-looter">
+    <!-- Arcade UI -->
+    <section class="arc-head" aria-label="Progress">
+      <div class="arc-bank"><i data-arc-id="cashRow"></i></div>
+      <div class="arc-stage"><i data-arc-id="roomVal"></i></div>
+      <div class="arc-name"><i data-arc-id="timeLbl"></i></div>
+      <div class="arc-menu"><i data-arc-id="trophyBtn"></i><i data-arc-id="soundBtn"></i></div>
+      <div class="arc-life"><i data-arc-id="hpRow"></i><i data-arc-id="relicStrip"></i></div>
+      <div class="arc-meter"><i data-arc-id="goalFill"></i></div>
+      <div class="arc-labels"><span><i data-arc-id="goalText"></i></span><span><i data-arc-id="hostileVal"></i></span></div>
+
+      <div class="arc-extra"><i data-arc-id="bossStrip"></i></div>
+    </section>
+    <div class="arc-ready" data-overlay="startOverlay">
+      <div class="arc-brand">
+        <h1><span>Time</span> Looter</h1>
+        <b>Bullet Escape</b>
+      </div>
+      <div class="arc-tip"><strong>Drag to move • Let go to slow time</strong></div>
+    </div>
+    <!-- End Arcade UI -->
     <canvas id="gameCanvas"></canvas>
     <canvas id="fxCanvas"></canvas>
 
@@ -152,7 +172,7 @@
             <span class="res-rank-tag" id="resRankTag">AGENT</span>
             <span class="res-bank-tag">VAULT <b id="resBankVal">$0</b></span>
           </div>
-          <h2 class="res-title" id="resTitle">RUN TERMINATED</h2>
+          <h2 class="res-title" id="resTitle">Run over</h2>
           <div class="res-cause" id="resCause">Eliminated in Room 01</div>
         </div>
 
@@ -181,7 +201,7 @@
         </div>
 
         <div class="upg-section">
-          <div class="upg-head">PERMANENT CALIBRATION</div>
+          <div class="upg-head">Upgrades</div>
           <div class="upg-grid" id="upgradeGrid"></div>
         </div>
 
@@ -190,7 +210,7 @@
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
               <polygon points="5,3 17,10 5,17" fill="currentColor" />
             </svg>
-            <span>DEPLOY AGAIN</span>
+            <span>Play again</span>
           </button>
           <button class="btn-secondary" id="shareBtn" type="button">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">

@@ -2771,7 +2771,7 @@
 
     if (ui) {
       ui.vicStageBadge.textContent = `STAGE ${state.stage} CLEARED`;
-      ui.vicTitle.textContent = state.isBossStage ? 'CITADEL CONQUERED' : 'FORTRESS SHATTERED';
+      ui.vicTitle.textContent = state.isBossStage ? 'Citadel cleared' : 'Fort destroyed';
       ui.vicSub.textContent = `Peak Army ${Math.max(12, state.peakSwarmPower)} · ${state.fortress.name} Fallen`;
       ui.vicLootVal.textContent = `+$${state.stageLoot.toLocaleString()}`;
       ui.vicSwarmVal.textContent = `${Math.max(12, state.peakSwarmPower)}`;
@@ -2779,7 +2779,7 @@
       ui.rouletteBox.classList.remove('locked');
       ui.rouletteLockBtn.disabled = false;
       ui.rouletteLockBtn.textContent = 'LOCK BONUS';
-      ui.nextRaidBtn.textContent = `NEXT RAID · STAGE ${state.stage + 1}`;
+      ui.nextRaidBtn.textContent = `Play stage ${state.stage + 1}`;
       renderArmory(ui.vicUpgradeGrid, ui.vicShieldBtn, ui.vicShopCash);
       ui.victoryOverlay.classList.remove('hidden');
     }
@@ -2819,7 +2819,7 @@
     const remPct = clamp(Math.ceil((state.fortress.hp / Math.max(1, state.fortress.maxHp)) * 100), 1, 100);
     if (ui) {
       ui.defStageBadge.textContent = `STAGE ${state.stage} BREACHED`;
-      ui.nmHeadline.textContent = `SO CLOSE · FORTRESS AT ${remPct}% HP`;
+      ui.nmHeadline.textContent = `Fort health · ${remPct}%`;
       ui.nmHpFill.style.width = `${remPct}%`;
       ui.defLootVal.textContent = `+$${state.stageLoot.toLocaleString()}`;
       ui.defSwarmVal.textContent = `${state.peakSwarmPower}`;
@@ -3033,7 +3033,7 @@
     if (hpW !== hudCache.hpW) { hudCache.hpW = hpW; ui.fortressHpFill.style.width = hpW; }
     if (trailW !== hudCache.trailW) { hudCache.trailW = trailW; ui.fortressHpTrail.style.width = trailW; }
     const hpText = state.fortress.collapsed
-      ? 'FORTRESS SHATTERED'
+      ? 'Fort destroyed'
       : `${state.fortress.name} · ${Math.ceil(state.fortress.hp)}/${state.fortress.maxHp}`;
     if (hpText !== hudCache.hpText) { hudCache.hpText = hpText; ui.fortressHpText.textContent = hpText; }
 
@@ -4420,7 +4420,72 @@
     fxCtx = ui.fxCanvas.getContext('2d');
   }
 
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
+    mountArcadeUI(mode);
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
     const cfg = getCfg();

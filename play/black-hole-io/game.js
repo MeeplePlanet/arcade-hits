@@ -2089,7 +2089,7 @@
       ui.cityChip.style.background = cityDef.chipGrad;
     }
     if (ui && ui.startCityPill) {
-      ui.startCityPill.textContent = `${stage} · ${cityDef.cityTitle}`;
+      ui.startCityPill.textContent = cityDef.cityTitle;
     }
     if (ui && ui.bossHudTitle) {
       ui.bossHudTitle.textContent = cityDef.bossName;
@@ -4825,7 +4825,7 @@
     if (state.phase === 'PLAYING') updateGoalUI();
 
     // Top-Right Compact Top-3 Leaderboard Pill (dirty-checked!)
-    if (ui.liveLbRows && state.phase === 'PLAYING') {
+    if (ui.liveLbRows && !ui.lbModal.classList.contains('hidden') && state.phase === 'PLAYING') {
       const sorted = getSortedLeaderboard();
       const top3 = sorted.slice(0, 3);
       let html = '';
@@ -5291,6 +5291,7 @@
       SFX.click();
       renderLbModal();
       ui.lbModal.classList.remove('hidden');
+      updateHudUI();
       refreshGlobalLeaderboard();
     });
     ui.closeLbModalBtn.addEventListener('click', () => {
@@ -5474,7 +5475,72 @@
     fxCtx = ui.fxCanvas.getContext('2d');
   }
 
+  /* Arcade UI v1 */
+// Run once before the game's original event binding, without an extra render loop.
+function mountArcadeUI(mode) {
+  const root = document.getElementById('app');
+  const byId = id => document.getElementById(id);
+  const ready = root.querySelector('.arc-ready');
+  if (!ready || ready.dataset.mounted) return;
+  ready.dataset.mounted = 'true';
+  const hud = byId('hudLayer') || byId('hud');
+  const head = root.querySelector('.arc-head');
+  if (head) hud.prepend(head);
+  for (const slot of root.querySelectorAll('[data-arc-id]')) {
+    const el = byId(slot.dataset.arcId);
+    if (!el) throw new Error('Missing HUD element ' + slot.dataset.arcId);
+    slot.replaceWith(el);
+  }
+  // Fit long city names and balances on content changes only, without measuring layout.
+  function compact(node,normal,limit,min) {
+    if (!node) return;
+    function fitText() {
+      const n = Math.max(limit, node.textContent.trim().length);
+      const next = Math.max(min, Math.round(normal*limit/n))+'px';
+      if (node.style.fontSize !== next) node.style.fontSize = next;
+    }
+    new MutationObserver(fitText).observe(node, {subtree:true, childList:true, characterData:true});
+    fitText();
+  }
+  compact(root.querySelector('.arc-bank'),29,6,16);
+  compact(root.querySelector('.arc-name'),31,16,17);
+  compact(root.querySelector('.arc-labels > span:first-child'),23,24,18);
+  const live = byId('liveLbRows');
+  if (live && byId('modalLbList')) {
+    live.classList.add('arc-standing');
+    byId('modalLbList').before(live);
+  }
+  if (byId('startCtaBtn')) byId('startCtaBtn').textContent = 'Drag to move • Auto-fire';
+  if (byId('playBtn')) byId('playBtn').textContent = 'Play heist';
+  if (byId('startBtn')) byId('startBtn').textContent = 'Start shift';
+  const overlay = byId(ready.dataset.overlay);
+  // Native start/retry transitions control the title. Sandbox games start with a world gesture.
+  if (overlay) {
+    overlay.classList.add('arc-origin');
+    overlay.append(ready);
+  } else {
+    const controls = new AbortController();
+    const options = {capture:true, signal:controls.signal};
+    function begin(e) {
+      if (e.type === 'keydown' && !['Space','KeyR','KeyF','Enter','ArrowUp'].includes(e.code)) return;
+      if (e.target?.closest?.('.arc-menu')) return;
+      ready.hidden = true;
+      controls.abort();
+    }
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('keydown', begin, options);
+  }
+  if (mode === 'edit') ready.hidden = true;
+  function fitArcade() {
+    root.style.setProperty('--arc-fit', (root.clientWidth || 720) / 720);
+  }
+  fitArcade();
+  window.addEventListener('resize', fitArcade);
+}
+/* End Arcade UI */
+
   async function run(mode) {
+    mountArcadeUI(mode);
     currentMode = mode === 'edit' ? 'edit' : 'play';
     window.mode = currentMode;
     const cfg = getCfg();
