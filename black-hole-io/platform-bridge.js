@@ -180,7 +180,7 @@ window.gameConfig={"matchSeconds":45,"bossSeconds":14,"botCount":5,"moveSpeed":1
   window.addEventListener('pointerdown', onInput, { once: true, capture: true });
   window.addEventListener('keydown', onInput, { once: true, capture: true });
   try {
-    window.adConfig({ preloadAdBreaks: 'auto', onReady: () => { ready = true; } });
+    window.adConfig({ preloadAdBreaks: 'on', sound: 'off', onReady: () => { ready = true; } });
   } catch { return; }
 
   bridge.nextLevel = (name, advance, audio, soundOn) => {

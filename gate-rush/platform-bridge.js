@@ -180,7 +180,7 @@ window.gameConfig={"fireRateMultiplier":1,"enemyWaveSpeed":1,"startingGateLuck":
   window.addEventListener('pointerdown', onInput, { once: true, capture: true });
   window.addEventListener('keydown', onInput, { once: true, capture: true });
   try {
-    window.adConfig({ preloadAdBreaks: 'auto', onReady: () => { ready = true; } });
+    window.adConfig({ preloadAdBreaks: 'on', sound: 'off', onReady: () => { ready = true; } });
   } catch { return; }
 
   bridge.nextLevel = (name, advance, audio, soundOn) => {

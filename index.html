@@ -4,20 +4,28 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Oddventory — Instant HTML5 Web Games by Novaspire</title>
-  <meta name="description" content="Play free, zero-download 60FPS HTML5 & WebGL 3D mini-games instantly on desktop and mobile. Curated by Novaspire." />
+  <meta name="description" content="Play original browser games from Novaspire. Try a three-city boss run, plan a vault heist or solve a pin puzzle. Read controls and strategy for each game." />
   <meta name="google-adsense-account" content="ca-pub-3794716967484102" />
-  <script async data-ad-client="ca-pub-3794716967484102" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+  <link rel="canonical" href="https://oddventory.com/" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 60%, #05070f 100%); color: #f8fafc; min-height: 100vh; padding: 32px 20px 64px; }
     header { max-width: 1100px; margin: 0 auto 32px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
     h1 { font-size: clamp(26px, 4vw, 40px); font-weight: 900; letter-spacing: -.02em; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
     .sub { color: #94a3b8; font-size: 14px; margin-top: 6px; }
-    .nav { display: flex; gap: 16px; font-size: 13px; }
+    .nav { display: flex; flex-shrink: 0; gap: 16px; font-size: 13px; }
     .nav a { color: #94a3b8; text-decoration: none; }
     .nav a:hover { color: #f8fafc; }
-    .grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 20px; }
+    .grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,310px), 1fr)); gap: 20px; }
     .card { display: flex; flex-direction: column; text-decoration: none; color: inherit; background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; overflow: hidden; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .card { position:relative }
+    .card a { text-decoration:none;color:inherit }
+    .card a:first-child {display:flex;flex-direction:column;flex:1}
+    .card a.guide {position:absolute;bottom:12px;right:12px;display:block;padding:12px 8px;font-weight:600;color:#bae6fd;font-size:14px}
+    .card a.guide:hover {text-decoration:underline}
+    .card a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+    @media(max-width:620px) {header{align-items:flex-start;flex-direction:column;gap:16px}body{padding:22px 14px 36px}.nav a{font-size:15px} }
+    @media(prefers-reduced-motion:reduce) {.card.card{transition:none;transform:none}}
     .card:hover { transform: translateY(-4px); border-color: rgba(56, 189, 248, .65); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
     .thumb { position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1e293b, #312e81); overflow: hidden; }
     .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -35,7 +43,7 @@
   <header>
     <div>
       <h1>ODDVENTORY</h1>
-      <div class="sub">An inventory of odd, playable HTML5 &amp; 3D WebGL experiments · Zero download on Desktop &amp; Mobile</div>
+      <div class="sub">Original browser games by Novaspire. Pick a game to start, or open its guide for controls and tips.</div>
     </div>
     <nav class="nav">
       <a href="./about.html">About</a>
@@ -43,122 +51,122 @@
     </nav>
   </header>
   <main class="grid">
-  <a class="card" href="./black-hole-io/">
+  <article class="card"><a href="./black-hole-io/">
     <div class="thumb"><img src="covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW" loading="lazy" /><span class="pill">3 CITIES · 3 BOSSES</span></div>
     <div class="body">
       <h2>BLACK HOLE.io: CITY SWALLOW</h2>
       <p>Grow from traffic cones to skyscrapers. Fire what you swallowed at three giant bosses and beat the Golden Titan to unlock Endless.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/black-hole-io/" aria-label="How to play BLACK HOLE.io: CITY SWALLOW">How to play</a></article>
 
-  <a class="card" href="./gate-rush/">
+  <article class="card"><a href="./gate-rush/">
     <div class="thumb"><img src="covers/gate-rush.jpg" alt="GATE RUSH: MOB CANNON" loading="lazy" /><span class="pill">ARCADE · CASTLE SIEGE</span></div>
     <div class="body">
       <h2>GATE RUSH: MOB CANNON</h2>
       <p>Blast mini-knights through x3 & x5 gates into a 300-unit wave & unleash the Golden Titan!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/gate-rush/" aria-label="How to play GATE RUSH: MOB CANNON">How to play</a></article>
 
-  <a class="card" href="./oneblock-lucky/">
-    <div class="thumb"><img src="covers/oneblock-lucky.jpg" alt="ONEBLOCK: LUCKY SKYBRAWL" loading="lazy" /><span class="pill">NEW · LUCKY ONEBLOCK</span></div>
+  <article class="card"><a href="./oneblock-lucky/">
+    <div class="thumb"><img src="covers/oneblock-lucky.jpg" alt="ONEBLOCK: LUCKY SKYBRAWL" loading="lazy" /><span class="pill">SKY ISLANDS</span></div>
     <div class="body">
       <h2>ONEBLOCK: LUCKY SKYBRAWL</h2>
       <p>Mine a glowing "?" Lucky Block every second—punt live TNT, dodge ambushes & smash the Sky Bed!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/oneblock-lucky/" aria-label="How to play ONEBLOCK: LUCKY SKYBRAWL">How to play</a></article>
 
-  <a class="card" href="./bluff-gate/">
-    <div class="thumb"><img src="covers/bluff-gate.jpg" alt="Bluff Gate: AI Customs" loading="lazy" /><span class="pill">#1 BREAKOUT · AI DEDUCTION</span></div>
+  <article class="card"><a href="./bluff-gate/">
+    <div class="thumb"><img src="covers/bluff-gate.jpg" alt="Bluff Gate: AI Customs" loading="lazy" /><span class="pill">DEDUCTION</span></div>
     <div class="body">
       <h2>Bluff Gate: AI Customs</h2>
       <p>Interrogate quirky sci-fi travelers, spot forged passports & catch smugglers before the border falls!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/bluff-gate/" aria-label="How to play Bluff Gate: AI Customs">How to play</a></article>
 
-  <a class="card" href="./turf-heist-io/">
-    <div class="thumb"><img src="covers/turf-heist-io.jpg" alt="TURF HEIST.io" loading="lazy" /><span class="pill">IO ARENA · #1 HIT</span></div>
+  <article class="card"><a href="./turf-heist-io/">
+    <div class="thumb"><img src="covers/turf-heist-io.jpg" alt="TURF HEIST.io" loading="lazy" /><span class="pill">IO ARENA</span></div>
     <div class="body">
       <h2>TURF HEIST.io</h2>
       <p>Carve glowing turf, slice rival trails, steal the Crown Bounty.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/turf-heist-io/" aria-label="How to play TURF HEIST.io">How to play</a></article>
 
-  <a class="card" href="./mutant-garden/">
+  <article class="card"><a href="./mutant-garden/">
     <div class="thumb"><img src="covers/mutant-garden.jpg" alt="MUTANT GARDEN: STORM HARVEST" loading="lazy" /><span class="pill">FARMING · 50x MUTATIONS</span></div>
     <div class="body">
       <h2>MUTANT GARDEN: STORM HARVEST</h2>
       <p>Risk holding giant crops through Thunderstorms & Blood Moons, swat Blight pests!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/mutant-garden/" aria-label="How to play MUTANT GARDEN: STORM HARVEST">How to play</a></article>
 
-  <a class="card" href="./abyss-fisch/">
+  <article class="card"><a href="./abyss-fisch/">
     <div class="thumb"><img src="covers/abyss-fisch.jpg" alt="ABYSS FISCH: MYTHIC CATCH" loading="lazy" /><span class="pill">SKILL FISHING · 4 SEAS</span></div>
     <div class="body">
       <h2>ABYSS FISCH: MYTHIC CATCH</h2>
       <p>Hit Gold casts & reel thrashing Mythic Megalodons before your line snaps!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/abyss-fisch/" aria-label="How to play ABYSS FISCH: MYTHIC CATCH">How to play</a></article>
 
-  <a class="card" href="./slap-steal-gods/">
+  <article class="card"><a href="./slap-steal-gods/">
     <div class="thumb"><img src="covers/slap-steal-gods.jpg" alt="SLAP & STEAL: LUCKY GODS" loading="lazy" /><span class="pill">STEALTH HEIST</span></div>
     <div class="body">
       <h2>SLAP & STEAL: LUCKY GODS</h2>
       <p>Raid mythic vaults, slap enraged guards, defend your stash.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/slap-steal-gods/" aria-label="How to play SLAP & STEAL: LUCKY GODS">How to play</a></article>
 
-  <a class="card" href="./swarm-king-io/">
+  <article class="card"><a href="./swarm-king-io/">
     <div class="thumb"><img src="covers/swarm-king-io.jpg" alt="SWARM KING.io" loading="lazy" /><span class="pill">CROWD BRAWLER</span></div>
     <div class="body">
       <h2>SWARM KING.io</h2>
       <p>Grow your mini-army from Caveman to Galaxy God & crush Endless Colosseum Bosses.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/swarm-king-io/" aria-label="How to play SWARM KING.io">How to play</a></article>
 
-  <a class="card" href="./wreck-cash-smash/">
+  <article class="card"><a href="./wreck-cash-smash/">
     <div class="thumb"><img src="covers/wreck-cash-smash.jpg" alt="WRECK & CASH: RAGDOLL SMASH" loading="lazy" /><span class="pill">PHYSICS SMASH</span></div>
     <div class="body">
       <h2>WRECK & CASH: RAGDOLL SMASH</h2>
       <p>Swing your wrecking ball through armored towers & trigger Quake finishers.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/wreck-cash-smash/" aria-label="How to play WRECK & CASH: RAGDOLL SMASH">How to play</a></article>
 
-  <a class="card" href="./pull-to-survive/">
+  <article class="card"><a href="./pull-to-survive/">
     <div class="thumb"><img src="covers/pull-to-survive.jpg" alt="Pull to Survive" loading="lazy" /><span class="pill">3D PIN PUZZLE · 12 STAGES</span></div>
     <div class="body">
       <h2>Pull to Survive</h2>
       <p>Pull brass pins in exact order to douse lava, crush goblins & rescue your hero.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/pull-to-survive/" aria-label="How to play Pull to Survive">How to play</a></article>
 
-  <a class="card" href="./floor-flow/">
+  <article class="card"><a href="./floor-flow/">
     <div class="thumb"><img src="covers/floor-flow.jpg" alt="Floor Flow" loading="lazy" /><span class="pill">3D ELEVATOR ROGUELIKE</span></div>
     <div class="body">
       <h2>Floor Flow</h2>
       <p>Ride the Tokyo skyscraper elevator floor by floor, draft broken perks & clear escalating waves.</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a>
+  </a><a class="guide" href="./guides/floor-flow/" aria-label="How to play Floor Flow">How to play</a></article>
 
-  <a class="card" href="./time-looter/">
+  <article class="card"><a href="./time-looter/">
     <div class="thumb"><img src="covers/time-looter.jpg" alt="TIME LOOTER" loading="lazy" /><span class="pill">3D SLOW-MO SHOOTER</span></div>
     <div class="body">
       <h2>TIME LOOTER</h2>
       <p>Time ONLY moves when YOU move—weave past frozen bullets and loot every neon vault!</p>
-      <span class="cta">PLAY INSTANTLY →</span>
+      <span class="cta">Play now</span>
     </div>
-  </a></main>
+  </a><a class="guide" href="./guides/time-looter/" aria-label="How to play TIME LOOTER">How to play</a></article></main>
   <footer>
     <span>© 2026 Novaspire · Oddventory</span>
     <a href="./about.html">About</a>
