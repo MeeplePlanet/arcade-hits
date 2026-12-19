@@ -817,19 +817,19 @@
       turfTile: new THREE.BoxGeometry(1.39, 0.28, 1.39),
       trailOuter: new THREE.BoxGeometry(1.12, 0.32, 1.12),
       trailCore: new THREE.BoxGeometry(0.54, 0.42, 0.54),
-      cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
       cyl8: new THREE.CylinderGeometry(1, 1, 1, 8),
-      cone: new THREE.ConeGeometry(1, 1, 12),
+      cone: new THREE.ConeGeometry(1, 1, 8),
       cone4: new THREE.ConeGeometry(1, 1, 4),
-      sphere: new THREE.SphereGeometry(1, 14, 12),
-      sphereLow: new THREE.SphereGeometry(1, 10, 8),
+      sphere: new THREE.SphereGeometry(1, 10, 8),
+      sphereLow: new THREE.SphereGeometry(1, 8, 6),
       octa: new THREE.OctahedronGeometry(1, 0),
-      wheel: new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14),
-      hub: new THREE.CylinderGeometry(0.16, 0.16, 0.26, 10),
-      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 14),
-      ringThin: new THREE.TorusGeometry(1, 0.045, 10, 40),
-      ringShock: new THREE.TorusGeometry(1, 0.022, 8, 48),
-      auraDisc: new THREE.RingGeometry(0.84, 1.08, 40),
+      wheel: new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10),
+      hub: new THREE.CylinderGeometry(0.16, 0.16, 0.26, 8),
+      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 8),
+      ringThin: new THREE.TorusGeometry(1, 0.045, 6, 24),
+      ringShock: new THREE.TorusGeometry(1, 0.022, 6, 28),
+      auraDisc: new THREE.RingGeometry(0.84, 1.08, 24),
     };
 
     // Align flat XZ shapes so they rotate cleanly around Y (NEVER rotation.z!)
@@ -993,12 +993,12 @@
 
     // Lower monocoque chassis + tapered front nose (+Z is forward)
     addPart(chassis, GEO.box, bodyMat, 1.02, 0.34, 1.72, 0, 0.42, 0.04, true);
-    addPart(chassis, GEO.box, bodyMat, 0.72, 0.26, 0.62, 0, 0.38, 1.02, true, 0.12, 0, 0);
+    addPart(chassis, GEO.box, bodyMat, 0.72, 0.26, 0.62, 0, 0.38, 1.02, false, 0.12, 0, 0);
     addPart(chassis, GEO.box, accentMat, 0.32, 0.08, 1.92, 0, 0.58, 0.22, false);
 
     // Sculpted side-pod fenders
-    addPart(chassis, GEO.box, accentMat, 0.28, 0.28, 1.15, -0.60, 0.40, -0.05, true);
-    addPart(chassis, GEO.box, accentMat, 0.28, 0.28, 1.15,  0.60, 0.40, -0.05, true);
+    addPart(chassis, GEO.box, accentMat, 0.28, 0.28, 1.15, -0.60, 0.40, -0.05, false);
+    addPart(chassis, GEO.box, accentMat, 0.28, 0.28, 1.15,  0.60, 0.40, -0.05, false);
 
     // Chrome front bumper bar + glowing twin headlights
     addPart(chassis, GEO.box, MAT.chrome, 1.08, 0.12, 0.14, 0, 0.28, 1.32, false);
@@ -1006,15 +1006,15 @@
     addPart(chassis, GEO.box, MAT.lampGlow, 0.22, 0.11, 0.08,  0.34, 0.42, 1.28, false);
 
     // Rear twin-pylon luxury racing spoiler wing
-    addPart(chassis, GEO.box, darkMat, 0.10, 0.44, 0.16, -0.44, 0.76, -0.78, true, -0.18, 0, 0);
-    addPart(chassis, GEO.box, darkMat, 0.10, 0.44, 0.16,  0.44, 0.76, -0.78, true, -0.18, 0, 0);
+    addPart(chassis, GEO.box, darkMat, 0.10, 0.44, 0.16, -0.44, 0.76, -0.78, false, -0.18, 0, 0);
+    addPart(chassis, GEO.box, darkMat, 0.10, 0.44, 0.16,  0.44, 0.76, -0.78, false, -0.18, 0, 0);
     addPart(chassis, GEO.box, bodyMat, 1.38, 0.09, 0.34, 0, 0.98, -0.84, true, 0.14, 0, 0);
     addPart(chassis, GEO.box, accentMat, 0.08, 0.24, 0.40, -0.70, 0.96, -0.84, false);
     addPart(chassis, GEO.box, accentMat, 0.08, 0.24, 0.40,  0.70, 0.96, -0.84, false);
 
     // Cockpit tub, steering column & Helmeted Bandit Driver
     addPart(chassis, GEO.box, darkMat, 0.68, 0.28, 0.66, 0, 0.62, -0.16, false);
-    addPart(chassis, GEO.box, bodyMat, 0.56, 0.44, 0.36, 0, 0.86, -0.22, true); // driver shoulders/jacket
+    addPart(chassis, GEO.box, bodyMat, 0.56, 0.44, 0.36, 0, 0.86, -0.22, false); // driver shoulders/jacket
     addPart(chassis, GEO.sphere, darkMat, 0.33, 0.33, 0.34, 0, 1.28, -0.16, true); // bandit helmet
     addPart(chassis, GEO.box, visorMat, 0.48, 0.15, 0.26, 0, 1.30, 0.03, false); // glowing racing visor
     addPart(chassis, GEO.box, accentMat, 0.12, 0.36, 0.46, 0, 1.42, -0.18, false); // helmet crest stripe
@@ -1041,7 +1041,6 @@
       const wg = new THREE.Group();
       const tire = new THREE.Mesh(GEO.wheel, MAT.tire);
       tire.scale.set(sx, sy, sz);
-      tire.castShadow = true;
       wg.add(tire);
       const hub = new THREE.Mesh(GEO.hub, MAT.chrome);
       hub.scale.set(sx, sy, sz);
@@ -1170,37 +1169,7 @@
     return { group: g, chestBody, gem, ring };
   }
 
-  // Stylized 3D Monaco Palm Tree for Riviera Perimeter Terraces
-  function buildPalmTree(scale, leanAngle) {
-    const g = new THREE.Group();
-    const segs = 5;
-    let curY = 0;
-    let curX = 0;
-    for (let i = 0; i < segs; i++) {
-      const h = 1.45 * scale;
-      const r = (0.34 - i * 0.042) * scale;
-      const tilt = (i * 0.065) * Math.cos(leanAngle);
-      addPart(g, GEO.cyl8, MAT.palmTrunk, r, h, r, curX, curY + h * 0.5, 0, false, 0, 0, -tilt);
-      curX += Math.sin(tilt) * h * 0.75;
-      curY += h * 0.94;
-    }
-    const crown = new THREE.Group();
-    crown.position.set(curX, curY, 0);
-    g.add(crown);
-    const frondCount = 7;
-    for (let f = 0; f < frondCount; f++) {
-      const a = (f / frondCount) * Math.PI * 2 + leanAngle;
-      const fg = new THREE.Group();
-      fg.rotation.y = a;
-      const fm = (f % 2 === 0) ? MAT.palmFrondA : MAT.palmFrondB;
-      addPart(fg, GEO.box, fm, 0.42 * scale, 0.10 * scale, 2.55 * scale, 0, 0.18 * scale, 1.25 * scale, false, 0.26, 0, 0);
-      addPart(fg, GEO.box, fm, 0.30 * scale, 0.08 * scale, 1.55 * scale, 0, -0.34 * scale, 2.95 * scale, false, 0.68, 0, 0);
-      crown.add(fg);
-    }
-    return g;
-  }
-
-  // Build Luxury Monaco Stadium Barrier Rails & Outer Palm-Lined Riviera Terraces
+  // Build Luxury Monaco Stadium Barrier Rails & Outer Palm-Lined Riviera Terraces (Instanced + Directional Culling)
   function buildRivieraSurroundings(worldGroup) {
     // 1. Twilight Mediterranean Sea reflecting sunset
     const sea = new THREE.Mesh(
@@ -1234,15 +1203,86 @@
     promOuter.receiveShadow = true;
     worldGroup.add(promOuter);
 
+    // Helper: commit array of matrix transforms into a single InstancedMesh
+    const tmpObj = new THREE.Group();
+    const tmpParentMat = new THREE.Matrix4();
+    const tmpLocalMat = new THREE.Matrix4();
+    const tmpFinalMat = new THREE.Matrix4();
+
+    function makeStaticInst(parent, geo, mat, mats) {
+      if (!mats.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, mats.length);
+      for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      im.castShadow = false;
+      im.receiveShadow = false;
+      parent.add(im);
+      return im;
+    }
+
+    function pushBox(arr, sx, sy, sz, px, py, pz, rx, ry, rz) {
+      tmpObj.position.set(px || 0, py || 0, pz || 0);
+      tmpObj.rotation.set(rx || 0, ry || 0, rz || 0);
+      tmpObj.scale.set(sx, sy, sz);
+      tmpObj.updateMatrix();
+      arr.push(tmpObj.matrix.clone());
+    }
+
+    function pushPalm(trunkArr, frondAArr, frondBArr, bx, by, bz, scale, leanAngle) {
+      const segs = 5;
+      let curY = 0;
+      let curX = 0;
+      for (let i = 0; i < segs; i++) {
+        const h = 1.45 * scale;
+        const r = (0.34 - i * 0.042) * scale;
+        const tilt = (i * 0.065) * Math.cos(leanAngle);
+        pushBox(trunkArr, r, h, r, bx + curX, by + curY + h * 0.5, bz, 0, 0, -tilt);
+        curX += Math.sin(tilt) * h * 0.75;
+        curY += h * 0.94;
+      }
+      const crownX = bx + curX;
+      const crownY = by + curY;
+      const frondCount = 7;
+      for (let f = 0; f < frondCount; f++) {
+        const a = (f / frondCount) * Math.PI * 2 + leanAngle;
+        tmpObj.position.set(crownX, crownY, bz);
+        tmpObj.rotation.set(0, a, 0);
+        tmpObj.scale.set(1, 1, 1);
+        tmpObj.updateMatrix();
+        tmpParentMat.copy(tmpObj.matrix);
+
+        const targetArr = (f % 2 === 0) ? frondAArr : frondBArr;
+        tmpObj.position.set(0, 0.18 * scale, 1.25 * scale);
+        tmpObj.rotation.set(0.26, 0, 0);
+        tmpObj.scale.set(0.42 * scale, 0.10 * scale, 2.55 * scale);
+        tmpObj.updateMatrix();
+        tmpLocalMat.copy(tmpObj.matrix);
+        tmpFinalMat.multiplyMatrices(tmpParentMat, tmpLocalMat);
+        targetArr.push(tmpFinalMat.clone());
+
+        tmpObj.position.set(0, -0.34 * scale, 2.95 * scale);
+        tmpObj.rotation.set(0.68, 0, 0);
+        tmpObj.scale.set(0.30 * scale, 0.08 * scale, 1.55 * scale);
+        tmpObj.updateMatrix();
+        tmpLocalMat.copy(tmpObj.matrix);
+        tmpFinalMat.multiplyMatrices(tmpParentMat, tmpLocalMat);
+        targetArr.push(tmpFinalMat.clone());
+      }
+    }
+
     // 3. Monaco GP Red/Cream Chevron Rumble Curbs + Glowing Luxury Barrier Rails
     const edge = HALF_WORLD + 0.65;
     const wallLen = WORLD + 1.4;
     const sides = [
-      { x: 0, z: -edge, ry: 0 },
-      { x: 0, z:  edge, ry: Math.PI },
-      { x: -edge, z: 0, ry: Math.PI * 0.5 },
-      { x:  edge, z: 0, ry: -Math.PI * 0.5 },
+      { key: 'N', x: 0, z: -edge, ry: 0 },
+      { key: 'S', x: 0, z:  edge, ry: Math.PI },
+      { key: 'W', x: -edge, z: 0, ry: Math.PI * 0.5 },
+      { key: 'E', x:  edge, z: 0, ry: -Math.PI * 0.5 },
     ];
+
+    const perimGroups = { N: new THREE.Group(), S: new THREE.Group(), W: new THREE.Group(), E: new THREE.Group() };
+    gfx.perimeterGroups = perimGroups;
 
     for (let s = 0; s < sides.length; s++) {
       const sd = sides[s];
@@ -1250,82 +1290,105 @@
       sg.position.set(sd.x, 0, sd.z);
       sg.rotation.y = sd.ry;
 
-      // Rumble curb
       addPart(sg, GEO.box, MAT.curb, wallLen, 0.34, 1.1, 0, 0.17, -0.1, false);
-      // Low brushed luxury barrier wall
-      addPart(sg, GEO.box, MAT.alabaster, wallLen, 0.72, 0.45, 0, 0.52, -0.68, true);
-      // Twin HDR neon luxury guide rails (coral-gold upper + electric-cyan lower)
+      addPart(sg, GEO.box, MAT.alabaster, wallLen, 0.72, 0.45, 0, 0.52, -0.68, false);
       addPart(sg, GEO.box, MAT.railGold, wallLen, 0.14, 0.18, 0, 1.06, -0.62, false);
       addPart(sg, GEO.box, MAT.railCyan, wallLen, 0.10, 0.16, 0, 0.64, -0.44, false);
 
-      // Brushed stanchions + promenade globe lamps
+      const stanchions = [];
+      const lampPoles = [];
+      const lampGlobes = [];
       for (let k = -42; k <= 42; k += 12) {
-        addPart(sg, GEO.box, MAT.chrome, 0.24, 1.24, 0.34, k, 0.62, -0.68, false);
+        pushBox(stanchions, 0.24, 1.24, 0.34, k, 0.62, -0.68, 0, 0, 0);
         if (Math.abs(k) % 24 === 6) {
-          addPart(sg, GEO.cyl8, MAT.carbon, 0.14, 3.8, 0.14, k, 1.6, -4.6, false);
-          addPart(sg, GEO.sphereLow, MAT.lampGlow, 0.44, 0.44, 0.44, k, 3.65, -4.6, false);
+          pushBox(lampPoles, 0.14, 3.8, 0.14, k, 1.6, -4.6, 0, 0, 0);
+          pushBox(lampGlobes, 0.44, 0.44, 0.44, k, 3.65, -4.6, 0, 0, 0);
         }
       }
+      makeStaticInst(sg, GEO.box, MAT.chrome, stanchions);
+      makeStaticInst(sg, GEO.cyl8, MAT.carbon, lampPoles);
+      makeStaticInst(sg, GEO.sphereLow, MAT.lampGlow, lampGlobes);
       worldGroup.add(sg);
     }
 
-    // 4. Grand Corner Beacon Pylons
+    // 4. Grand Corner Beacon Pylons (batched)
     const corners = [
       [-HALF_WORLD - 1.5, -HALF_WORLD - 1.5],
       [ HALF_WORLD + 1.5, -HALF_WORLD - 1.5],
       [-HALF_WORLD - 1.5,  HALF_WORLD + 1.5],
       [ HALF_WORLD + 1.5,  HALF_WORLD + 1.5],
     ];
+    const cornerBase = [], cornerTrim = [], cornerGem = [];
     for (let i = 0; i < corners.length; i++) {
       const [cx, cz] = corners[i];
-      addPart(worldGroup, GEO.box, MAT.alabaster, 2.4, 3.2, 2.4, cx, 1.5, cz, true);
-      addPart(worldGroup, GEO.box, MAT.railGold, 2.55, 0.26, 2.55, cx, 2.65, cz, false);
-      addPart(worldGroup, GEO.octa, MAT.railCyan, 0.65, 0.95, 0.65, cx, 3.85, cz, false);
+      pushBox(cornerBase, 2.4, 3.2, 2.4, cx, 1.5, cz);
+      pushBox(cornerTrim, 2.55, 0.26, 2.55, cx, 2.65, cz);
+      pushBox(cornerGem, 0.65, 0.95, 0.65, cx, 3.85, cz);
     }
+    makeStaticInst(worldGroup, GEO.box, MAT.alabaster, cornerBase);
+    makeStaticInst(worldGroup, GEO.box, MAT.railGold, cornerTrim);
+    makeStaticInst(worldGroup, GEO.octa, MAT.railCyan, cornerGem);
 
-    // 5. Outer Palm-Lined Riviera Promenade Trees
+    // 5. Outer Palm-Lined Riviera Promenade Trees (instanced per compass side for distance culling!)
+    const sidePalmData = {
+      N: { t: [], a: [], b: [] },
+      S: { t: [], a: [], b: [] },
+      W: { t: [], a: [], b: [] },
+      E: { t: [], a: [], b: [] },
+    };
     for (let i = 0; i < 8; i++) {
       const off = -42 + i * 12;
-      const pN = buildPalmTree(0.95 + (i % 3) * 0.14, i * 0.7);
-      pN.position.set(off, -0.6, -HALF_WORLD - 6.8);
-      worldGroup.add(pN);
-
-      const pS = buildPalmTree(0.92 + ((i + 1) % 3) * 0.13, i * 0.9 + 1.4);
-      pS.position.set(off, -0.6, HALF_WORLD + 6.8);
-      worldGroup.add(pS);
-
-      const pW = buildPalmTree(0.96 + ((i + 2) % 3) * 0.12, i * 0.6 + 2.2);
-      pW.position.set(-HALF_WORLD - 6.8, -0.6, off);
-      worldGroup.add(pW);
-
-      const pE = buildPalmTree(0.94 + (i % 2) * 0.16, i * 1.1 + 0.5);
-      pE.position.set(HALF_WORLD + 6.8, -0.6, off);
-      worldGroup.add(pE);
+      pushPalm(sidePalmData.N.t, sidePalmData.N.a, sidePalmData.N.b, off, -0.6, -HALF_WORLD - 6.8, 0.95 + (i % 3) * 0.14, i * 0.7);
+      pushPalm(sidePalmData.S.t, sidePalmData.S.a, sidePalmData.S.b, off, -0.6, HALF_WORLD + 6.8, 0.92 + ((i + 1) % 3) * 0.13, i * 0.9 + 1.4);
+      pushPalm(sidePalmData.W.t, sidePalmData.W.a, sidePalmData.W.b, -HALF_WORLD - 6.8, -0.6, off, 0.96 + ((i + 2) % 3) * 0.12, i * 0.6 + 2.2);
+      pushPalm(sidePalmData.E.t, sidePalmData.E.a, sidePalmData.E.b, HALF_WORLD + 6.8, -0.6, off, 0.94 + (i % 2) * 0.16, i * 1.1 + 0.5);
+    }
+    for (const key of ['N', 'S', 'W', 'E']) {
+      makeStaticInst(perimGroups[key], GEO.cyl8, MAT.palmTrunk, sidePalmData[key].t);
+      makeStaticInst(perimGroups[key], GEO.box, MAT.palmFrondA, sidePalmData[key].a);
+      makeStaticInst(perimGroups[key], GEO.box, MAT.palmFrondB, sidePalmData[key].b);
     }
 
-    // 6. Distant Stepped Riviera Terrace Villas (north & west sunset skyline silhouettes)
+    // 6. Distant Stepped Riviera Terrace Villas (batched into InstancedMesh per compass side!)
     const villaMats = [MAT.villaPeach, MAT.villaRose, MAT.villaCream];
+    const villaN = [[], [], []], roofN = [], winN = [];
     for (let i = 0; i < 11; i++) {
       const vx = -68 + i * 13.6;
       const vz = -HALF_WORLD - 22 - (i % 3) * 6;
       const vh = 6.5 + (i % 4) * 3.4;
       const vw = 8.4 + (i % 2) * 2.4;
       const vd = 7.2;
-      addPart(worldGroup, GEO.box, villaMats[i % 3], vw, vh, vd, vx, vh * 0.5 - 1.5, vz, false);
-      addPart(worldGroup, GEO.box, MAT.villaRoof, vw + 0.6, 0.7, vd + 0.6, vx, vh - 1.35, vz, false);
-      // Warm sunset lit penthouse windows
+      pushBox(villaN[i % 3], vw, vh, vd, vx, vh * 0.5 - 1.5, vz);
+      pushBox(roofN, vw + 0.6, 0.7, vd + 0.6, vx, vh - 1.35, vz);
       for (let w = -1; w <= 1; w++) {
-        addPart(worldGroup, GEO.box, MAT.windowWarm, 1.5, 1.2, 0.16, vx + w * 2.4, vh - 3.6, vz + vd * 0.5 + 0.05, false);
+        pushBox(winN, 1.5, 1.2, 0.16, vx + w * 2.4, vh - 3.6, vz + vd * 0.5 + 0.05);
       }
     }
+    for (let m = 0; m < 3; m++) makeStaticInst(perimGroups.N, GEO.box, villaMats[m], villaN[m]);
+    makeStaticInst(perimGroups.N, GEO.box, MAT.villaRoof, roofN);
+    makeStaticInst(perimGroups.N, GEO.box, MAT.windowWarm, winN);
+
+    const villaW = [[], [], []], winW = [];
+    const villaE = [[], [], []], winE = [];
     for (let i = 0; i < 7; i++) {
       const vz = -46 + i * 15;
       const vh = 6.0 + (i % 3) * 3.2;
-      addPart(worldGroup, GEO.box, villaMats[(i + 1) % 3], 7.4, vh, 9.2, -HALF_WORLD - 23 - (i % 2) * 5, vh * 0.5 - 1.5, vz, false);
-      addPart(worldGroup, GEO.box, MAT.windowWarm, 0.16, 1.2, 2.2, -HALF_WORLD - 19.2 - (i % 2) * 5, vh - 3.4, vz, false);
-      addPart(worldGroup, GEO.box, villaMats[(i + 2) % 3], 7.4, vh, 9.2, HALF_WORLD + 23 + (i % 2) * 5, vh * 0.5 - 1.5, vz, false);
-      addPart(worldGroup, GEO.box, MAT.windowWarm, 0.16, 1.2, 2.2, HALF_WORLD + 19.2 + (i % 2) * 5, vh - 3.4, vz, false);
+      pushBox(villaW[(i + 1) % 3], 7.4, vh, 9.2, -HALF_WORLD - 23 - (i % 2) * 5, vh * 0.5 - 1.5, vz);
+      pushBox(winW, 0.16, 1.2, 2.2, -HALF_WORLD - 19.2 - (i % 2) * 5, vh - 3.4, vz);
+      pushBox(villaE[(i + 2) % 3], 7.4, vh, 9.2, HALF_WORLD + 23 + (i % 2) * 5, vh * 0.5 - 1.5, vz);
+      pushBox(winE, 0.16, 1.2, 2.2, HALF_WORLD + 19.2 + (i % 2) * 5, vh - 3.4, vz);
     }
+    for (let m = 0; m < 3; m++) {
+      makeStaticInst(perimGroups.W, GEO.box, villaMats[m], villaW[m]);
+      makeStaticInst(perimGroups.E, GEO.box, villaMats[m], villaE[m]);
+    }
+    makeStaticInst(perimGroups.W, GEO.box, MAT.windowWarm, winW);
+    makeStaticInst(perimGroups.E, GEO.box, MAT.windowWarm, winE);
+
+    worldGroup.add(perimGroups.N);
+    worldGroup.add(perimGroups.S);
+    worldGroup.add(perimGroups.W);
+    worldGroup.add(perimGroups.E);
   }
 
   // ===== 2-PASS CINEMATIC HDR BLOOM + ACES FILMIC + SUNSET SPLIT-TONE POST-PROCESSING =====
@@ -1341,8 +1404,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1352,7 +1415,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: 0,
       });
 
       const bloomOpts = {
@@ -1533,12 +1596,23 @@
     dummyEuler: new THREE.Euler(),
     tmpColor: new THREE.Color(),
     tmpColorB: new THREE.Color(),
+    whiteColor: new THREE.Color(1, 1, 1),
     tmpV: new THREE.Vector3(),
     camPos: new THREE.Vector3(0, 26, 20),
     camLook: new THREE.Vector3(0, 0, 0),
     tileCount: 0,
     trailCount: 0,
+    prevTrailCount: -1,
+    turfDirty: true,
+    turfAnimEnd: 0,
+    perimeterGroups: null,
+    shrapnelMats: Object.create(null),
   };
+
+  function markTurfDirty(animEndTime) {
+    gfx.turfDirty = true;
+    if (animEndTime && animEndTime > gfx.turfAnimEnd) gfx.turfAnimEnd = animEndTime;
+  }
 
   function initThreeScene() {
     initSharedAssets();
@@ -1547,14 +1621,14 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     gfx.renderer = renderer;
 
     const scene = new THREE.Scene();
@@ -1567,7 +1641,7 @@
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
       envScene.add(new THREE.Mesh(
-        new THREE.SphereGeometry(20, 24, 16),
+        new THREE.SphereGeometry(20, 18, 12),
         createSunsetSkyDomeMaterial(true)
       ));
       const envRT = pmrem.fromScene(envScene, 0.04);
@@ -1576,7 +1650,7 @@
     } catch (_) {}
 
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(240, 28, 18),
+      new THREE.SphereGeometry(240, 18, 12),
       createSunsetSkyDomeMaterial(false)
     );
     scene.add(skyDome);
@@ -1592,14 +1666,14 @@
     const sun = new THREE.DirectionalLight('#ffb978', 1.75);
     sun.position.set(-28, 30, -34);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 6;
     sun.shadow.camera.far = 140;
-    sun.shadow.camera.left = -34;
-    sun.shadow.camera.right = 34;
-    sun.shadow.camera.top = 34;
-    sun.shadow.camera.bottom = -34;
+    sun.shadow.camera.left = -28;
+    sun.shadow.camera.right = 28;
+    sun.shadow.camera.top = 28;
+    sun.shadow.camera.bottom = -28;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
     scene.add(sun);
@@ -1641,7 +1715,7 @@
 
     // 4. High-Speed InstancedMeshes for 3D Popping Territory Tiles, Glowing Neon Trails & Gold Coins
     const turfMesh = new THREE.InstancedMesh(GEO.turfTile, MAT.turfInstanced, TOTAL_CELLS);
-    turfMesh.castShadow = true;
+    turfMesh.castShadow = false;
     turfMesh.receiveShadow = true;
     turfMesh.frustumCulled = false;
     turfMesh.setColorAt(0, new THREE.Color('#ffffff'));
@@ -1664,7 +1738,7 @@
     gfx.trailCoreMesh = trailCoreMesh;
 
     const coinMesh = new THREE.InstancedMesh(GEO.coin, MAT.coinInstanced, 360);
-    coinMesh.castShadow = true;
+    coinMesh.castShadow = false;
     coinMesh.frustumCulled = false;
     coinMesh.count = 0;
     scene.add(coinMesh);
@@ -1691,9 +1765,10 @@
   function handleResize() {
     viewW = window.innerWidth || 720;
     viewH = window.innerHeight || 1280;
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     if (gfx.renderer && gfx.camera) {
+      gfx.renderer.setPixelRatio(fxDpr);
       gfx.renderer.setSize(viewW, viewH, false);
       gfx.camera.aspect = viewW / Math.max(1, viewH);
       gfx.camera.updateProjectionMatrix();
@@ -1701,8 +1776,8 @@
         const dpr = gfx.renderer.getPixelRatio();
         const rw = Math.max(2, Math.round(viewW * dpr));
         const rh = Math.max(2, Math.round(viewH * dpr));
-        const bw = Math.max(2, Math.round(rw * 0.45));
-        const bh = Math.max(2, Math.round(rh * 0.45));
+        const bw = Math.max(2, Math.round(rw * 0.35));
+        const bh = Math.max(2, Math.round(rh * 0.35));
         gfx.post.sceneRT.setSize(rw, rh);
         gfx.post.bloomA.setSize(bw, bh);
         gfx.post.bloomB.setSize(bw, bh);
@@ -1765,6 +1840,8 @@
     feverTimer: 0,
     bountyHeat: false,
     bountyAlertShown: false,
+    hunterWave: 0,
+    domCache: Object.create(null),
 
     goalIdx: 0,
     goalLoop: 0,
@@ -1912,13 +1989,19 @@
     }
 
     if (nowTime !== undefined) {
+      let maxEnd = nowTime + 0.56;
       for (let i = 0; i < capturedIndices.length; i++) {
         const idx = capturedIndices[i];
         const gx = idx % GRID;
         const gy = (idx - gx) / GRID;
         const dist = Math.hypot(gx - originGx, gy - originGy);
-        popStart[idx] = nowTime + Math.min(0.32, dist * 0.024);
+        const startT = nowTime + Math.min(0.32, dist * 0.024);
+        popStart[idx] = startT;
+        if (startT + 0.56 > maxEnd) maxEnd = startT + 0.56;
       }
+      markTurfDirty(maxEnd);
+    } else if (capturedIndices.length > 0) {
+      markTurfDirty(0);
     }
 
     return {
@@ -1936,6 +2019,7 @@
     const maxX = clampGrid(Math.ceil(cx + radius));
     const minY = clampGrid(Math.floor(cy - radius));
     const maxY = clampGrid(Math.ceil(cy + radius));
+    let maxEnd = 0;
     for (let gy = minY; gy <= maxY; gy++) {
       for (let gx = minX; gx <= maxX; gx++) {
         const dx = gx - cx;
@@ -1944,10 +2028,15 @@
           const idx = gridIdx(gx, gy);
           owner[idx] = ownerId;
           if (trail[idx] === ownerId) trail[idx] = 0;
-          if (popNow) popStart[idx] = state.time + Math.hypot(dx, dy) * 0.028;
+          if (popNow) {
+            const st = state.time + Math.hypot(dx, dy) * 0.028;
+            popStart[idx] = st;
+            if (st + 0.56 > maxEnd) maxEnd = st + 0.56;
+          }
         }
       }
     }
+    markTurfDirty(maxEnd);
   }
 
   function clearGroup(group) {
@@ -2193,21 +2282,25 @@
 
   function spawnShrapnelBurst(wx, wz, colorHex, count, includeWheels) {
     if (state.shrapnel3d.length > 90) return;
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      emissive: colorHex,
-      emissiveIntensity: 0.45,
-      roughness: 0.25,
-      metalness: 0.4,
-    });
-    const total = Math.min(count, 22);
+    let baseMat = gfx.shrapnelMats[colorHex];
+    if (!baseMat) {
+      baseMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.45,
+        roughness: 0.25,
+        metalness: 0.4,
+      });
+      gfx.shrapnelMats[colorHex] = baseMat;
+    }
+    const total = Math.min(count, 18);
     for (let i = 0; i < total; i++) {
       const isWheel = includeWheels && i < 4;
       const mesh = new THREE.Mesh(isWheel ? GEO.wheel : GEO.box, isWheel ? MAT.tire : baseMat);
       const s = isWheel ? 1.0 : (0.24 + Math.random() * 0.34);
       mesh.scale.set(s, isWheel ? s : s * 0.55, isWheel ? s : s * 1.1);
       mesh.position.set(wx, 0.65 + Math.random() * 0.4, wz);
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       gfx.fx3dGroup.add(mesh);
       const a = Math.random() * Math.PI * 2;
       const spd = (isWheel ? 8.5 : 6.0) + Math.random() * 11.5;
@@ -2380,14 +2473,36 @@
     updateGoalUI();
   }
 
+  function setDomText(key, el, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.textContent = val;
+  }
+
+  function setDomStyle(key, el, prop, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.style[prop] = val;
+  }
+
+  function setDomClass(key, el, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.className = val;
+  }
+
+  function setDomToggle(key, el, cls, flag) {
+    if (!el || state.domCache[key] === flag) return;
+    state.domCache[key] = flag;
+    el.classList.toggle(cls, flag);
+  }
+
   function updateGoalUI() {
     if (!ui || !ui.goalChip || !ui.goalText || !ui.goalBarFill) return;
-    if (!state.activeGoal || state.goalIdleTimer > 0) {
-      ui.goalChip.classList.add('idle');
-      return;
-    }
-    ui.goalChip.classList.remove('idle');
-    ui.goalChip.classList.toggle('cleared', state.goalFlashTimer > 0);
+    const isIdle = !state.activeGoal || state.goalIdleTimer > 0;
+    setDomToggle('goalIdle', ui.goalChip, 'idle', isIdle);
+    if (isIdle) return;
+    setDomToggle('goalClear', ui.goalChip, 'cleared', state.goalFlashTimer > 0);
     const q = state.activeGoal;
     const p = state.player;
     const curPct = p ? (p.cellCount / TOTAL_CELLS) * 100 : 0;
@@ -2397,8 +2512,8 @@
     else if (q.type === 'combo') ratio = Math.min(1, state.comboCount / Math.max(1, q.target));
     else ratio = Math.min(1, state.goalProgress / Math.max(1, q.target));
 
-    ui.goalText.textContent = q.label;
-    ui.goalBarFill.style.width = `${Math.round(ratio * 100)}%`;
+    setDomText('goalText', ui.goalText, q.label);
+    setDomStyle('goalBarW', ui.goalBarFill, 'width', `${Math.round(ratio * 100)}%`);
   }
 
   function completeActiveGoal() {
@@ -2739,10 +2854,12 @@
   }
 
   function clearEntityFromGrid(entityId) {
+    let changed = false;
     for (let i = 0; i < TOTAL_CELLS; i++) {
-      if (owner[i] === entityId) owner[i] = 0;
+      if (owner[i] === entityId) { owner[i] = 0; changed = true; }
       if (trail[i] === entityId) trail[i] = 0;
     }
+    if (changed) markTurfDirty(0);
   }
 
   function eliminateEntity(victim, attacker, reason) {
@@ -2788,7 +2905,8 @@
     // Rival bot eliminated!
     victim.alive = false;
     victim.kart.root.visible = false;
-    victim.respawnTimer = 2.6 + Math.random() * 1.4;
+    const waveRespawnCut = Math.min(0.9, state.hunterWave * 0.16);
+    victim.respawnTimer = Math.max(1.5, (2.6 - waveRespawnCut) + Math.random() * 1.2);
     victim.trailCells.length = 0;
 
     spawnShockwave3D(victim.x, victim.z, 8.2, victim.palette.trail, 0.45);
@@ -2816,7 +2934,9 @@
       state.player.dashCooldownTimer = Math.max(0, state.player.dashCooldownTimer - 2.5);
       updateDashButtonUI();
 
-      let baseBounty = 1200 + (isBounty ? 150 : 0);
+      const pPctNow = state.player ? (state.player.cellCount / TOTAL_CELLS) * 100 : 0;
+      const crownScaleBonus = Math.round(150 + pPctNow * 28 + state.hunterWave * 90);
+      let baseBounty = 1200 + (isBounty ? crownScaleBonus : Math.round(state.hunterWave * 75));
       if (isRevenge) baseBounty *= 2;
       const flyN = isRevenge ? 14 : 11;
       const flyShare = Math.round(baseBounty * 0.30);
@@ -2936,7 +3056,7 @@
         entity.dashCooldownTimer = Math.max(0, entity.dashCooldownTimer - dt);
       }
     } else if (entity.style === 'hunter' && entity.aiLunging) {
-      speed *= 1.14;
+      speed *= 1.14 + Math.min(0.14, state.hunterWave * 0.025);
     }
 
     if (entity.invulnTimer > 0) entity.invulnTimer = Math.max(0, entity.invulnTimer - dt);
@@ -3023,10 +3143,16 @@
 
     const k = entity.kart;
     const rankScale = entity.isPlayer ? RANKS[state.rankIdx].scale : 1.0;
-    k.root.visible = true;
+    const kartVis = entity.isPlayer || (
+      Math.abs(entity.x - state.camX) < 28 &&
+      entity.z > state.camZ - 36 &&
+      entity.z < state.camZ + 18
+    );
+    k.root.visible = kartVis;
     k.root.position.set(entity.x, entity.y, entity.z);
     k.root.rotation.y = Math.PI * 0.5 - entity.angle;
     k.root.scale.setScalar(rankScale);
+    if (!kartVis) return;
 
     // Chassis drift lean + dash acceleration pitch + engine hum bounce
     k.chassis.position.y = Math.sin(entity.wobble * 2.1) * 0.028;
@@ -3134,7 +3260,7 @@
 
     const p = state.player;
     const bounty = state.bountyHeat;
-    const isHunter = bot.style === 'hunter';
+    const isHunter = bot.style === 'hunter' || (state.hunterWave >= 2 && bot.style === 'raider' && (bot.id % 2 === 0));
 
     // Identify current Crown holder (#1) so Hunters aggressively hunt them!
     let crownHolder = null;
@@ -3350,11 +3476,14 @@
       }
     }
 
-    // Vault animations & periodic spawns
+    // Vault animations & periodic spawns (distance-culled offscreen!)
     for (let i = 0; i < state.vaults.length; i++) {
       const v = state.vaults[i];
       v.phase += dt * 3.0;
       const m = v.meshObj;
+      const vVis = Math.abs(v.x - state.camX) < 28 && v.z > state.camZ - 36 && v.z < state.camZ + 18;
+      m.group.visible = vVis;
+      if (!vVis) continue;
       m.chestBody.rotation.y = v.phase * 0.45;
       m.chestBody.position.y = 0.28 + Math.sin(v.phase * 1.4) * 0.14;
       m.gem.rotation.y = v.phase * 1.6;
@@ -3515,17 +3644,17 @@
     if (state.displayCash < state.cash) {
       const diff = state.cash - state.displayCash;
       state.displayCash = Math.min(state.cash, state.displayCash + Math.max(1, Math.ceil(diff * Math.min(1, dt * 14))));
-      if (ui && ui.coinVal) ui.coinVal.textContent = `$${state.displayCash.toLocaleString()}`;
+      if (ui && ui.coinVal) setDomText('coinVal', ui.coinVal, `$${state.displayCash.toLocaleString()}`);
     }
     if (state.coinScale > 1.001) {
       state.coinScale += (1.0 - state.coinScale) * Math.min(1, dt * 14);
       if (state.coinScale < 1.003) state.coinScale = 1.0;
       if (ui && ui.coinFloat) {
-        ui.coinFloat.style.transform = state.coinScale > 1.003 ? `scale(${state.coinScale.toFixed(3)})` : '';
+        setDomStyle('coinTf', ui.coinFloat, 'transform', state.coinScale > 1.003 ? `scale(${state.coinScale.toFixed(3)})` : '');
       }
     }
     if (ui && ui.comboChip && state.comboCount >= 2 && state.comboTimer > 0) {
-      ui.comboChip.style.transform = `scale(${state.comboPopScale.toFixed(3)})`;
+      setDomStyle('comboTf', ui.comboChip, 'transform', `scale(${state.comboPopScale.toFixed(3)})`);
     }
 
     // Update Floating Spinning 3D Golden Crown above #1 turf leader!
@@ -3582,16 +3711,23 @@
 
       if (gfx.skyDome) gfx.skyDome.position.copy(gfx.camPos);
 
-      // Keep crisp 2048x2048 sunset shadow frustum centered around player!
+      // Keep crisp 1024x1024 sunset shadow frustum centered around player!
       if (gfx.sunLight) {
         gfx.sunLight.position.set(state.camX - 28, 30, state.camZ - 34);
         gfx.sunLight.target.position.set(state.camX, 0, state.camZ);
         gfx.sunLight.target.updateMatrixWorld();
       }
+      // Distance-cull offscreen Riviera perimeter palms, lamps & villas
+      if (gfx.perimeterGroups) {
+        gfx.perimeterGroups.N.visible = state.camZ < 24;
+        gfx.perimeterGroups.S.visible = state.camZ > 12;
+        gfx.perimeterGroups.W.visible = state.camX < 20;
+        gfx.perimeterGroups.E.visible = state.camX > -20;
+      }
     }
   }
 
-  // ===== HIGH-SPEED INSTANCEDMESH SYNCHRONIZATION (60 FPS FOR 4,096 TILES + TRAILS + COINS) =====
+  // ===== HIGH-SPEED INSTANCEDMESH SYNCHRONIZATION (DIRTY-TRACKED 60 FPS FOR TILES + TRAILS + COINS) =====
   function syncInstancedMeshes() {
     const now = state.time;
     const mat4 = gfx.dummyMat;
@@ -3603,71 +3739,79 @@
     const colB = gfx.tmpColorB;
     const feverActive = state.feverTimer > 0;
 
-    // 1. Physically Popping 3D Territory Tiles (cascading spring wave on capture!)
-    let tileCount = 0;
-    quat.set(0, 0, 0, 1);
+    // 1. Physically Popping 3D Territory Tiles (only rebuild when tiles change or actively pop/wave!)
+    const turfAnimating = feverActive || now <= gfx.turfAnimEnd;
+    if (gfx.turfDirty || turfAnimating || gfx.wasTurfAnimating) {
+      let tileCount = 0;
+      quat.set(0, 0, 0, 1);
 
-    for (let gy = 0; gy < GRID; gy++) {
-      const row = gy * GRID;
-      const wz = cellToWorldZ(gy);
-      for (let gx = 0; gx < GRID; gx++) {
-        const idx = row + gx;
-        const o = owner[idx];
-        if (o === 0) continue;
-        const ent = state.entities[o];
-        if (!ent) continue;
+      for (let gy = 0; gy < GRID; gy++) {
+        const row = gy * GRID;
+        const wz = cellToWorldZ(gy);
+        for (let gx = 0; gx < GRID; gx++) {
+          const idx = row + gx;
+          const o = owner[idx];
+          if (o === 0) continue;
+          const ent = state.entities[o];
+          if (!ent) continue;
 
-        const wx = cellToWorldX(gx);
-        let yScale = 1.0;
-        let xzScale = 1.0;
-        let flashBoost = 0;
+          const wx = cellToWorldX(gx);
+          let yScale = 1.0;
+          let xzScale = 1.0;
+          let flashBoost = 0;
 
-        const ps = popStart[idx];
-        if (ps > 0) {
-          const el = now - ps;
-          if (el >= 0 && el < 0.54) {
-            const u = el / 0.54;
-            const spring = Math.sin(u * Math.PI * 1.45) * Math.exp(-u * 2.8);
-            yScale = Math.max(0.65, 1.0 + spring * 2.35);
-            xzScale = 1.0 + Math.max(0, spring) * 0.08;
-            flashBoost = Math.max(0, 1.0 - u * 2.2) * 0.65;
-          } else if (el < 0) {
-            yScale = 0.22;
+          const ps = popStart[idx];
+          if (ps > 0) {
+            const el = now - ps;
+            if (el >= 0 && el < 0.54) {
+              const u = el / 0.54;
+              const spring = Math.sin(u * Math.PI * 1.45) * Math.exp(-u * 2.8);
+              yScale = Math.max(0.65, 1.0 + spring * 2.35);
+              xzScale = 1.0 + Math.max(0, spring) * 0.08;
+              flashBoost = Math.max(0, 1.0 - u * 2.2) * 0.65;
+            } else if (el < 0) {
+              yScale = 0.22;
+            } else {
+              popStart[idx] = 0;
+            }
           }
-        }
 
-        // Subtle golden wave ripple across player turf during HEIST FEVER
-        if (feverActive && o === 1) {
-          const wv = 0.5 + 0.5 * Math.sin(now * 8.0 - (gx + gy) * 0.35);
-          yScale += wv * 0.24;
-          flashBoost = Math.max(flashBoost, wv * 0.32);
-        }
+          // Subtle golden wave ripple across player turf during HEIST FEVER
+          if (feverActive && o === 1) {
+            const wv = 0.5 + 0.5 * Math.sin(now * 8.0 - (gx + gy) * 0.35);
+            yScale += wv * 0.24;
+            flashBoost = Math.max(flashBoost, wv * 0.32);
+          }
 
-        const tileH = 0.28 * yScale;
-        pos.set(wx, tileH * 0.5, wz);
-        scl.set(xzScale, yScale, xzScale);
-        mat4.compose(pos, quat, scl);
-        gfx.turfMesh.setMatrixAt(tileCount, mat4);
+          const tileH = 0.28 * yScale;
+          pos.set(wx, tileH * 0.5, wz);
+          scl.set(xzScale, yScale, xzScale);
+          mat4.compose(pos, quat, scl);
+          gfx.turfMesh.setMatrixAt(tileCount, mat4);
 
-        const baseCol = ((gx + gy) & 1) === 0 ? ent.tileColor : ent.tileAltColor;
-        col.copy(baseCol);
-        if (flashBoost > 0.01) {
-          colB.setRGB(1.38, 1.24, 0.78);
-          col.lerp(colB, flashBoost);
+          const baseCol = ((gx + gy) & 1) === 0 ? ent.tileColor : ent.tileAltColor;
+          col.copy(baseCol);
+          if (flashBoost > 0.01) {
+            colB.setRGB(1.38, 1.24, 0.78);
+            col.lerp(colB, flashBoost);
+          }
+          gfx.turfMesh.setColorAt(tileCount, col);
+          tileCount++;
         }
-        gfx.turfMesh.setColorAt(tileCount, col);
-        tileCount++;
       }
-    }
 
-    gfx.turfMesh.count = tileCount;
-    gfx.tileCount = tileCount;
-    if (tileCount > 0) {
-      gfx.turfMesh.instanceMatrix.needsUpdate = true;
-      if (gfx.turfMesh.instanceColor) gfx.turfMesh.instanceColor.needsUpdate = true;
+      gfx.turfMesh.count = tileCount;
+      gfx.tileCount = tileCount;
+      if (tileCount > 0) {
+        gfx.turfMesh.instanceMatrix.needsUpdate = true;
+        if (gfx.turfMesh.instanceColor) gfx.turfMesh.instanceColor.needsUpdate = true;
+      }
+      gfx.turfDirty = false;
+      gfx.wasTurfAnimating = turfAnimating;
     }
 
     // 2. Luminous Glowing 3D Neon Ribbon Trails (HDR emissive -> real Bloom!)
+    quat.set(0, 0, 0, 1);
     let trailCount = 0;
     for (let i = 1; i < state.entities.length; i++) {
       const ent = state.entities[i];
@@ -3700,7 +3844,7 @@
           colB.setRGB(2.1, 1.9, 1.1);
         } else {
           col.copy(ent.trailColor).multiplyScalar(1.48);
-          colB.copy(ent.trailColor).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(1.65);
+          colB.copy(ent.trailColor).lerp(gfx.whiteColor, 0.55).multiplyScalar(1.65);
         }
         gfx.trailOuterMesh.setColorAt(trailCount, col);
         gfx.trailCoreMesh.setColorAt(trailCount, colB);
@@ -3717,6 +3861,7 @@
       if (gfx.trailOuterMesh.instanceColor) gfx.trailOuterMesh.instanceColor.needsUpdate = true;
       if (gfx.trailCoreMesh.instanceColor) gfx.trailCoreMesh.instanceColor.needsUpdate = true;
     }
+    gfx.prevTrailCount = trailCount;
 
     // 3. Floating Spinning 3D Gold Coins (World + Fountain)
     let coinCount = 0;
@@ -3838,8 +3983,10 @@
           fxCtx.fill();
           fxCtx.restore();
 
-          const text = isRev ? '2× REVENGE' : '+$150';
-          const pillW = isRev ? 86 : 58;
+          const curPctB = state.player ? (state.player.cellCount / TOTAL_CELLS) * 100 : 0;
+          const bAmt = Math.round(150 + curPctB * 28 + state.hunterWave * 90);
+          const text = isRev ? '2× REVENGE' : `+$${bAmt}`;
+          const pillW = isRev ? 86 : 64;
           fxCtx.fillStyle = isRev ? 'rgba(225, 29, 72, 0.94)' : 'rgba(255, 250, 244, 0.92)';
           drawRoundedRect(fxCtx, -pillW * 0.5, -13, pillW, 26, 13);
           fxCtx.fill();
@@ -3973,52 +4120,52 @@
     renderFxOverlay();
   }
 
-  // ===== HUD UPDATES =====
+  // ===== HUD UPDATES (CACHED DOM WRITES) =====
   function updateHudUI() {
     if (!ui || !state.player) return;
     const p = state.player;
     const curPct = (p.cellCount / TOTAL_CELLS) * 100;
     const rank = RANKS[state.rankIdx];
 
-    ui.turfVal.textContent = `${curPct.toFixed(1)}%`;
-    ui.rankLabel.textContent = `${rank.name} · OWNED`;
-    ui.coinVal.textContent = `$${state.displayCash.toLocaleString()}`;
+    setDomText('turfVal', ui.turfVal, `${curPct.toFixed(1)}%`);
+    setDomText('rankLabel', ui.rankLabel, `${rank.name} · OWNED`);
+    setDomText('coinVal', ui.coinVal, `$${state.displayCash.toLocaleString()}`);
 
     if (p.shieldActive) {
-      ui.shieldBadge.className = 'shield-badge ready';
-      ui.shieldText.textContent = 'SHIELD';
+      setDomClass('shieldCls', ui.shieldBadge, 'shield-badge ready');
+      setDomText('shieldText', ui.shieldText, 'SHIELD');
     } else {
       const reg = Math.min(99, Math.round((p.shieldRegenCells / SHIELD_REGEN_CELLS) * 100));
-      ui.shieldBadge.className = 'shield-badge recharging';
-      ui.shieldText.textContent = `${reg}%`;
+      setDomClass('shieldCls', ui.shieldBadge, 'shield-badge recharging');
+      setDomText('shieldText', ui.shieldText, `${reg}%`);
     }
 
     if (state.feverTimer > 0) {
       const pct = clamp((state.feverTimer / FEVER_DURATION) * 100, 0, 100);
-      ui.feverStrip.classList.add('active');
-      ui.feverFill.style.width = `${pct.toFixed(1)}%`;
-      ui.feverLbl.textContent = `FEVER ${state.feverTimer.toFixed(1)}s`;
-      ui.coinMult.classList.remove('hidden');
+      setDomToggle('feverAct', ui.feverStrip, 'active', true);
+      setDomStyle('feverW', ui.feverFill, 'width', `${pct.toFixed(1)}%`);
+      setDomText('feverLbl', ui.feverLbl, `FEVER ${state.feverTimer.toFixed(1)}s`);
+      setDomToggle('coinMultH', ui.coinMult, 'hidden', false);
     } else {
       const pct = clamp(Math.round(state.feverCharge), 0, 100);
-      ui.feverStrip.classList.remove('active');
-      ui.feverFill.style.width = `${pct}%`;
-      ui.feverLbl.textContent = `FEVER ${pct}%`;
-      ui.coinMult.classList.add('hidden');
+      setDomToggle('feverAct', ui.feverStrip, 'active', false);
+      setDomStyle('feverW', ui.feverFill, 'width', `${pct}%`);
+      setDomText('feverLbl', ui.feverLbl, `FEVER ${pct}%`);
+      setDomToggle('coinMultH', ui.coinMult, 'hidden', true);
     }
 
     if (state.comboCount >= 2 && state.comboTimer > 0 && state.phase === 'PLAYING') {
-      ui.comboChip.classList.remove('hidden');
-      ui.comboChip.classList.toggle('frenzy', state.comboCount >= 5);
-      ui.comboText.textContent = state.comboCount >= 5 ? `×${state.comboCount} FRENZY` : `×${state.comboCount} COMBO`;
-      ui.comboFill.style.width = `${clamp((state.comboTimer / COMBO_DECAY) * 100, 0, 100).toFixed(1)}%`;
+      setDomToggle('comboH', ui.comboChip, 'hidden', false);
+      setDomToggle('comboFr', ui.comboChip, 'frenzy', state.comboCount >= 5);
+      setDomText('comboTxt', ui.comboText, state.comboCount >= 5 ? `×${state.comboCount} FRENZY` : `×${state.comboCount} COMBO`);
+      setDomStyle('comboW', ui.comboFill, 'width', `${clamp((state.comboTimer / COMBO_DECAY) * 100, 0, 100).toFixed(1)}%`);
     } else {
-      ui.comboChip.classList.add('hidden');
+      setDomToggle('comboH', ui.comboChip, 'hidden', true);
     }
 
     updateGoalUI();
 
-    // Ultra-clean frosted-light Top-4 rank list
+    // Ultra-clean frosted-light Top-4 rank list (only rewrite innerHTML when text changes)
     const list = [];
     for (let i = 1; i < state.entities.length; i++) {
       const e = state.entities[i];
@@ -4034,7 +4181,10 @@
       const r = top4[i];
       html += `<div class="rank-row${r.isPlayer ? ' is-player' : ''}"><span class="rank-row-left">${i === 0 ? crownSvg : `<span class="rank-dot" style="background:${r.dot}"></span>`}<span class="rank-name">${i + 1}. ${escapeHtml(r.name)}</span></span><span class="rank-pct">${r.pct.toFixed(1)}%</span></div>`;
     }
-    ui.liveLbRows.innerHTML = html;
+    if (state.domCache.lbHtml !== html) {
+      state.domCache.lbHtml = html;
+      ui.liveLbRows.innerHTML = html;
+    }
   }
 
   function updateDashButtonUI() {
@@ -4043,21 +4193,21 @@
     const baseCd = getBaseDashCooldown();
 
     if (p.dashTimer > 0) {
-      ui.dashBtn.className = 'dash-btn active';
-      ui.dashLbl.textContent = 'SURGE';
-      ui.dashSub.textContent = `${p.dashTimer.toFixed(1)}s`;
-      ui.dashRingArc.style.strokeDashoffset = `${(DASH_RING_CIRC * (1 - p.dashTimer / 1.1)).toFixed(1)}`;
+      setDomClass('dashCls', ui.dashBtn, 'dash-btn active');
+      setDomText('dashLbl', ui.dashLbl, 'SURGE');
+      setDomText('dashSub', ui.dashSub, `${p.dashTimer.toFixed(1)}s`);
+      setDomStyle('dashOff', ui.dashRingArc, 'strokeDashoffset', `${(DASH_RING_CIRC * (1 - p.dashTimer / 1.1)).toFixed(1)}`);
     } else if (p.dashCooldownTimer > 0) {
       const ratio = clamp(1 - p.dashCooldownTimer / baseCd, 0, 1);
-      ui.dashBtn.className = 'dash-btn cooling';
-      ui.dashLbl.textContent = 'DASH';
-      ui.dashSub.textContent = `${p.dashCooldownTimer.toFixed(1)}s`;
-      ui.dashRingArc.style.strokeDashoffset = `${(DASH_RING_CIRC * (1 - ratio)).toFixed(1)}`;
+      setDomClass('dashCls', ui.dashBtn, 'dash-btn cooling');
+      setDomText('dashLbl', ui.dashLbl, 'DASH');
+      setDomText('dashSub', ui.dashSub, `${p.dashCooldownTimer.toFixed(1)}s`);
+      setDomStyle('dashOff', ui.dashRingArc, 'strokeDashoffset', `${(DASH_RING_CIRC * (1 - ratio)).toFixed(1)}`);
     } else {
-      ui.dashBtn.className = 'dash-btn ready';
-      ui.dashLbl.textContent = 'DASH';
-      ui.dashSub.textContent = 'READY';
-      ui.dashRingArc.style.strokeDashoffset = '0';
+      setDomClass('dashCls', ui.dashBtn, 'dash-btn ready');
+      setDomText('dashLbl', ui.dashLbl, 'DASH');
+      setDomText('dashSub', ui.dashSub, 'READY');
+      setDomStyle('dashOff', ui.dashRingArc, 'strokeDashoffset', '0');
     }
   }
 
@@ -4114,6 +4264,9 @@
     state.feverTimer = 0;
     state.bountyHeat = false;
     state.bountyAlertShown = false;
+    state.hunterWave = 0;
+    state.domCache = Object.create(null);
+    markTurfDirty(0);
     state.goalIdx = 0;
     state.goalLoop = 0;
     state.goalProgress = 0;
@@ -4634,11 +4787,19 @@
             if (e && e.alive && e.cellCount > p.cellCount) { isRank1 = false; break; }
           }
         }
-        state.bountyHeat = pPct >= 14.0 || (state.runTime >= 15.0 && isRank1);
-        if (!state.bountyAlertShown && pPct >= 18.0) {
+        state.bountyHeat = pPct >= 12.0 || (state.runTime >= 15.0 && isRank1);
+        const waveThresholds = [12, 22, 35, 50, 68, 85];
+        let targetWave = 0;
+        for (let w = 0; w < waveThresholds.length; w++) {
+          if (pPct >= waveThresholds[w]) targetWave = w + 1;
+        }
+        if (targetWave > state.hunterWave) {
+          state.hunterWave = targetWave;
           state.bountyAlertShown = true;
-          pushToast('CROWN BOUNTY ON YOU · HUNTERS LOCKED', 'slice');
-          hapticLight();
+          const waveBonus = Math.round(150 + pPct * 28 + state.hunterWave * 90);
+          pushToast(`HUNTER WAVE ${state.hunterWave} · CROWN BOUNTY +$${waveBonus}`, 'slice');
+          if (state.vaults.length < 7) spawnRandomVault('crown');
+          hapticMedium();
         }
       } else {
         state.bountyHeat = false;
@@ -4669,9 +4830,27 @@
     }
   }
 
+  // Lightweight Adaptive FPS Watchdog (disables post-FX gracefully if rolling avg >24ms for 25 frames)
+  let fpsWarmup = 0;
+  let fpsAvgMs = 16.6;
+  let fpsSlowStreak = 0;
+
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.6;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (gfx.post && gfx.post.enabled && !document.hidden && dtMs > 4 && dtMs < 120) {
+      if (fpsWarmup < 10) {
+        fpsWarmup++;
+      } else {
+        fpsAvgMs = fpsAvgMs * 0.88 + dtMs * 0.12;
+        if (fpsAvgMs > 24.0) {
+          if (++fpsSlowStreak >= 25) gfx.post.enabled = false;
+        } else {
+          fpsSlowStreak = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);
@@ -4815,6 +4994,15 @@
       preloadAudioAssets();
       bindInputEvents();
       startNewRun(false);
+      syncInstancedMeshes();
+      try {
+        gfx.renderer.compile(gfx.scene, gfx.camera);
+        if (gfx.post) {
+          gfx.renderer.compile(gfx.post.sceneBright, gfx.post.postCam);
+          gfx.renderer.compile(gfx.post.sceneBlurV, gfx.post.postCam);
+          gfx.renderer.compile(gfx.post.sceneComp, gfx.post.postCam);
+        }
+      } catch (_) {}
       requestAnimationFrame(frame);
 
       await loadCloudAndLeaderboard();

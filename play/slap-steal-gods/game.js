@@ -358,6 +358,7 @@
     lastHudCash: -1,
     cashPopTimer: 0,
     thiefAlertTimer: 0,
+    domCache: Object.create(null),
   };
 
   // ===== THREE.JS ENGINE CONTAINER =====
@@ -386,6 +387,20 @@
     homeDropRing: null,
     chestGroup: null,
     chestBeacon: null,
+    instPalmLeafBase: null,
+    instPalmLeafMid: null,
+    instPedRings: null,
+    instCoins: null,
+    instParticles: null,
+    pedRingMeta: [],
+    villaDetails: [],
+    dummyObj: null,
+    dummyMat: null,
+    dummyPos: null,
+    dummyQuat: null,
+    dummyScale: null,
+    dummyEuler: null,
+    tmpColor: null,
     tmpV: null,
     tmpV2: null,
   };
@@ -828,8 +843,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -839,7 +854,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: 0,
       });
 
       const bloomOpts = {
@@ -988,8 +1003,8 @@
     const dpr = G.renderer.getPixelRatio();
     const rw = Math.max(2, Math.round(viewW * dpr));
     const rh = Math.max(2, Math.round(viewH * dpr));
-    const bw = Math.max(2, Math.round(rw * 0.45));
-    const bh = Math.max(2, Math.round(rh * 0.45));
+    const bw = Math.max(2, Math.round(rw * 0.35));
+    const bh = Math.max(2, Math.round(rh * 0.35));
     G.post.sceneRT.setSize(rw, rh);
     G.post.bloomA.setSize(bw, bh);
     G.post.bloomB.setSize(bw, bh);
@@ -1163,11 +1178,36 @@
     });
 
     G.geo.aoPlane = new THREE.PlaneGeometry(1, 1);
-    G.geo.coin = new THREE.CylinderGeometry(0.32, 0.32, 0.09, 14);
+    G.geo.coin = new THREE.CylinderGeometry(0.32, 0.32, 0.09, 8);
+    G.geo.coin.rotateZ(Math.PI / 2);
     G.geo.particle = new THREE.OctahedronGeometry(0.18, 0);
     G.geo.star = new THREE.OctahedronGeometry(0.22, 0);
-    G.geo.pedestalBase = new THREE.CylinderGeometry(1.05, 1.24, 0.44, 18);
-    G.geo.pedestalCap = new THREE.CylinderGeometry(0.92, 1.0, 0.14, 18);
+    G.geo.pedestalBase = new THREE.CylinderGeometry(1.05, 1.24, 0.44, 12);
+    G.geo.pedestalCap = new THREE.CylinderGeometry(0.92, 1.0, 0.14, 12);
+    G.geo.pedRing = new THREE.RingGeometry(1.12, 1.32, 18);
+    G.geo.pedRing.rotateX(-Math.PI / 2);
+    G.geo.unitBox = new THREE.BoxGeometry(1, 1, 1);
+    G.geo.unitCyl8 = new THREE.CylinderGeometry(1, 1, 1, 8);
+    G.geo.unitCyl10 = new THREE.CylinderGeometry(1, 1, 1, 10);
+    G.geo.unitSphere8 = new THREE.SphereGeometry(1, 8, 6);
+    G.geo.shockTorus = new THREE.TorusGeometry(1.0, 0.19, 6, 20);
+    G.geo.shockRing = new THREE.RingGeometry(0.58, 0.98, 20);
+    G.mat.pedRingInst = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    G.mat.particleInst = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    G.mat.stuccoNeutral = G.mat.makeStucco(0xffffff);
   }
 
   // ===== ARTICULATED 3D MYTHIC PET BUILDERS =====
@@ -1204,7 +1244,7 @@
     if (petId === 'capybara') {
       const fur = makePetMat(0xe8a448, { roughness: 0.38, metalness: 0.22 });
       const snoutMat = makePetMat(0xc97e2a, { roughness: 0.42 });
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), fur);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 10, 8), fur);
       body.scale.set(0.95, 0.82, 1.18);
       body.position.set(0, 0.56, 0);
       body.castShadow = true;
@@ -1212,7 +1252,6 @@
 
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.74), fur);
       head.position.set(0, 0.98, 0.28);
-      head.castShadow = true;
       bobGroup.add(head);
 
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.24), snoutMat);
@@ -1221,7 +1260,7 @@
 
       // Cute chill squinted dark eyes & tiny rounded ears
       [-0.22, 0.22].forEach((ex) => {
-        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), snoutMat);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), snoutMat);
         ear.position.set(ex * 1.35, 1.24, 0.08);
         bobGroup.add(ear);
         const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.06), eyeMat);
@@ -1231,13 +1270,13 @@
 
       // Signature glossy orange Yuzu citrus fruit balanced on head
       const yuzu = new THREE.Mesh(
-        new THREE.SphereGeometry(0.21, 14, 12),
+        new THREE.SphereGeometry(0.21, 8, 6),
         new THREE.MeshStandardMaterial({ color: 0xff8c1a, emissive: 0xff6200, emissiveIntensity: 0.35, roughness: 0.24 })
       );
       yuzu.position.set(0, 1.40, 0.26);
       bobGroup.add(yuzu);
 
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), G.mat.palmLeaf);
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 5), G.mat.palmLeaf);
       leaf.position.set(0.11, 1.56, 0.26);
       leaf.rotation.z = -0.65;
       bobGroup.add(leaf);
@@ -1252,13 +1291,13 @@
         metalness: 0.3,
       });
 
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), steel);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 10, 8), steel);
       body.scale.set(0.84, 0.80, 1.42);
       body.position.set(0, 0.74, 0);
       body.castShadow = true;
       bobGroup.add(body);
 
-      const under = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), belly);
+      const under = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 6), belly);
       under.scale.set(0.76, 0.52, 1.18);
       under.position.set(0, 0.56, 0.08);
       bobGroup.add(under);
@@ -1280,7 +1319,7 @@
       bobGroup.add(visor);
 
       [-0.48, 0.48].forEach((sx) => {
-        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.44, 10), G.mat.gold);
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.44, 8), G.mat.gold);
         pod.rotation.x = Math.PI / 2;
         pod.position.set(sx, 0.82, 0.22);
         bobGroup.add(pod);
@@ -1295,18 +1334,18 @@
         metalness: 0.6,
       });
 
-      const egg = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 16), shell);
+      const egg = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 8), shell);
       egg.scale.set(0.92, 1.28, 0.92);
       egg.position.set(0, 0.80, 0);
       egg.castShadow = true;
       bobGroup.add(egg);
 
       // Molten gold equator bands (spin on Y)
-      const band1 = createFlatTorusSpinner(0.53, 0.065, 10, 24, magma, 0.76);
+      const band1 = createFlatTorusSpinner(0.53, 0.065, 6, 16, magma, 0.76);
       bobGroup.add(band1);
       root.userData.spinners.push({ obj: band1, speed: 1.4 });
 
-      const crown = createFlatTorusSpinner(0.32, 0.055, 8, 18, G.mat.goldGlow, 1.56);
+      const crown = createFlatTorusSpinner(0.32, 0.055, 6, 14, G.mat.goldGlow, 1.56);
       bobGroup.add(crown);
       root.userData.spinners.push({ obj: crown, speed: -2.2 });
 
@@ -1322,15 +1361,14 @@
       const cosmic = makePetMat(0x7038e8, { roughness: 0.24, metalness: 0.42, emissive: 0x3b1894, emissiveIntensity: 0.48 });
       const glowEar = new THREE.MeshStandardMaterial({ color: 0x56f5ff, emissive: 0x2ce8ff, emissiveIntensity: 1.6, roughness: 0.15 });
 
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), cosmic);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), cosmic);
       body.scale.set(0.95, 0.9, 1.05);
       body.position.set(0, 0.52, 0);
       body.castShadow = true;
       bobGroup.add(body);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 14), cosmic);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 10, 8), cosmic);
       head.position.set(0, 1.06, 0.08);
-      head.castShadow = true;
       bobGroup.add(head);
 
       [-0.3, 0.3].forEach((ex) => {
@@ -1344,7 +1382,7 @@
         inner.rotation.z = ex > 0 ? -0.24 : 0.24;
         bobGroup.add(inner);
 
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glowEar);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), glowEar);
         eye.position.set(ex * 0.72, 1.08, 0.50);
         bobGroup.add(eye);
       });
@@ -1353,49 +1391,45 @@
       const saturnWrap = new THREE.Group();
       saturnWrap.position.set(0, 0.92, 0);
       saturnWrap.rotation.x = 0.26;
-      const saturnSpin = createFlatTorusSpinner(0.86, 0.05, 8, 28, G.mat.goldGlow, 0);
+      const saturnSpin = createFlatTorusSpinner(0.86, 0.05, 6, 18, G.mat.goldGlow, 0);
       saturnWrap.add(saturnSpin);
       bobGroup.add(saturnWrap);
       root.userData.spinners.push({ obj: saturnSpin, speed: 2.3 });
     } else {
       // Rainbow Unicorn (Secret Jackpot)
       const ivory = makePetMat(0xfff9f2, { roughness: 0.20, metalness: 0.25, emissive: 0xffd2e5, emissiveIntensity: 0.28 });
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.50, 16, 14), ivory);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.50, 10, 8), ivory);
       body.scale.set(0.88, 0.88, 1.24);
       body.position.set(0, 0.56, 0);
       body.castShadow = true;
       bobGroup.add(body);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), ivory);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), ivory);
       head.scale.set(0.92, 0.95, 1.15);
       head.position.set(0, 1.12, 0.34);
-      head.castShadow = true;
       bobGroup.add(head);
 
       // Gleaming spiral gold horn
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.56, 10), G.mat.goldGlow);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.56, 8), G.mat.goldGlow);
       horn.position.set(0, 1.58, 0.48);
       horn.rotation.x = 0.28;
       bobGroup.add(horn);
 
       // Cascading pastel rainbow mane puffs
-      const maneCols = [0xff5a5f, 0xff9f1c, 0xffe047, 0x2ce8b5, 0xa855f7];
+      const maneCols = [0xff5a5f, 0xffe047, 0x2ce8b5];
       maneCols.forEach((mc, idx) => {
         const puff = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 10, 8),
+          new THREE.SphereGeometry(0.18, 8, 6),
           new THREE.MeshStandardMaterial({ color: mc, emissive: mc, emissiveIntensity: 0.5, roughness: 0.28 })
         );
-        puff.position.set(0, 1.38 - idx * 0.16, 0.08 - idx * 0.16);
+        puff.position.set(0, 1.38 - idx * 0.24, 0.08 - idx * 0.24);
         bobGroup.add(puff);
       });
 
       [-0.18, 0.18].forEach((ex) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), eyeMat);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), eyeMat);
         eye.position.set(ex, 1.16, 0.72);
         bobGroup.add(eye);
-        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), whiteMat);
-        glint.position.set(ex + 0.02, 1.19, 0.78);
-        bobGroup.add(glint);
       });
 
       // Radiant prism wings
@@ -1420,7 +1454,7 @@
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const auraRing = createFlatRingSpinner(0.68, 0.92, 24, auraMat, 0.08);
+    const auraRing = createFlatRingSpinner(0.68, 0.92, 16, auraMat, 0.08);
     root.add(auraRing);
     root.userData.spinners.push({ obj: auraRing, speed: isRainbow ? 2.6 : 1.3 });
 
@@ -1453,31 +1487,29 @@
     root.add(bodyPivot);
 
     // Legs / Shoes
+    const shoeGeo = new THREE.SphereGeometry(0.24, 8, 6);
     const leftLeg = new THREE.Group();
     leftLeg.position.set(-0.26, 0.32, 0);
-    const lShoe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), shoeMat);
+    const lShoe = new THREE.Mesh(shoeGeo, shoeMat);
     lShoe.scale.set(0.9, 0.72, 1.32);
     lShoe.position.set(0, -0.14, 0.08);
-    lShoe.castShadow = true;
     leftLeg.add(lShoe);
     bodyPivot.add(leftLeg);
 
     const rightLeg = new THREE.Group();
     rightLeg.position.set(0.26, 0.32, 0);
-    const rShoe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), shoeMat);
+    const rShoe = new THREE.Mesh(shoeGeo, shoeMat);
     rShoe.scale.set(0.9, 0.72, 1.32);
     rShoe.position.set(0, -0.14, 0.08);
-    rShoe.castShadow = true;
     rightLeg.add(rShoe);
     bodyPivot.add(rightLeg);
 
     // Plump Fall Guys torso + resort shorts
-    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.45, 0.34, 16), shortsMat);
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.45, 0.34, 10), shortsMat);
     shorts.position.y = 0.44;
-    shorts.castShadow = true;
     bodyPivot.add(shorts);
 
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.54, 18, 14), shirtMat);
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.54, 12, 10), shirtMat);
     torso.scale.set(1.0, 1.04, 0.92);
     torso.position.y = 0.88;
     torso.castShadow = true;
@@ -1488,7 +1520,7 @@
     head.position.set(0, 1.56, 0);
     bodyPivot.add(head);
 
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 14), skinMat);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), skinMat);
     skull.castShadow = true;
     head.add(skull);
 
@@ -1500,41 +1532,37 @@
     const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15 });
     const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1a1412, roughness: 0.1 });
     [-0.16, 0.16].forEach((ex) => {
-      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), eyeWhite);
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), eyeWhite);
       ew.position.set(ex, 0.05, 0.40);
       head.add(ew);
-      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), pupilMat);
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), pupilMat);
       ep.position.set(ex, 0.05, 0.48);
       head.add(ep);
     });
 
     // Coral resort bandana cap + golden coin emblem
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), bandanaMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.47, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), bandanaMat);
     cap.position.y = 0.05;
-    cap.castShadow = true;
     head.add(cap);
 
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bandanaMat);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), bandanaMat);
     knot.position.set(0, 0.12, -0.45);
     head.add(knot);
 
     const ribbonGroup = new THREE.Group();
     ribbonGroup.position.set(0, 0.12, -0.48);
-    [-0.14, 0.14].forEach((rx) => {
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.44), bandanaMat);
-      tail.position.set(rx, -0.04, -0.20);
-      tail.rotation.y = rx * 1.4;
-      ribbonGroup.add(tail);
-    });
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.44), bandanaMat);
+    tail.position.set(0, -0.04, -0.20);
+    ribbonGroup.add(tail);
     head.add(ribbonGroup);
 
     // Left Arm
     const leftArm = new THREE.Group();
     leftArm.position.set(-0.58, 1.06, 0);
-    const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.48, 10), skinMat);
+    const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.48, 8), skinMat);
     lArmMesh.position.y = -0.18;
     leftArm.add(lArmMesh);
-    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), shoeMat);
+    const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), shoeMat);
     lHand.position.y = -0.42;
     leftArm.add(lHand);
     bodyPivot.add(leftArm);
@@ -1542,32 +1570,31 @@
     // Right Arm w/ GIANT COMIC GOLDEN SLAPPING GLOVE
     const slapArmPivot = new THREE.Group();
     slapArmPivot.position.set(0.58, 1.06, 0);
-    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.42, 10), skinMat);
+    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.42, 8), skinMat);
     rArm.rotation.x = Math.PI / 2;
     rArm.position.set(0.06, 0, 0.22);
     slapArmPivot.add(rArm);
 
     const gloveGroup = new THREE.Group();
     gloveGroup.position.set(0.10, 0.02, 0.56);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.16, 12), bandanaMat);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.16, 8), bandanaMat);
     cuff.rotation.x = Math.PI / 2;
     cuff.position.z = -0.16;
     gloveGroup.add(cuff);
 
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), gloveMat);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), gloveMat);
     palm.scale.set(1.18, 0.56, 1.14);
     palm.castShadow = true;
     gloveGroup.add(palm);
 
-    // Fingers & thumb
-    for (let f = -1.5; f <= 1.5; f += 1) {
-      const finger = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 8), gloveMat);
-      finger.scale.set(0.95, 0.72, 1.65);
-      finger.position.set(f * 0.145, 0.01, 0.36);
-      gloveGroup.add(finger);
-    }
-    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), gloveMat);
-    thumb.scale.set(1.3, 0.75, 1.0);
+    // Stylized plump glove fingers & thumb
+    const fingerGeo = new THREE.SphereGeometry(0.13, 6, 5);
+    const fBlock = new THREE.Mesh(fingerGeo, gloveMat);
+    fBlock.scale.set(2.35, 0.62, 1.45);
+    fBlock.position.set(0, 0.01, 0.34);
+    gloveGroup.add(fBlock);
+    const thumb = new THREE.Mesh(fingerGeo, gloveMat);
+    thumb.scale.set(1.1, 0.68, 0.9);
     thumb.position.set(-0.34, 0.02, 0.12);
     gloveGroup.add(thumb);
 
@@ -1604,15 +1631,13 @@
     const shadesMat = new THREE.MeshStandardMaterial({ color: 0x16161d, roughness: 0.12, metalness: 0.75 });
 
     // Chunky security bouncer body
-    const legGeo = new THREE.CylinderGeometry(0.16, 0.15, 0.52, 10);
+    const legGeo = new THREE.CylinderGeometry(0.16, 0.15, 0.52, 8);
     const lLeg = new THREE.Mesh(legGeo, pantsMat);
     lLeg.position.set(-0.24, 0.28, 0);
-    lLeg.castShadow = true;
     tumblePivot.add(lLeg);
 
     const rLeg = new THREE.Mesh(legGeo, pantsMat);
     rLeg.position.set(0.24, 0.28, 0);
-    rLeg.castShadow = true;
     tumblePivot.add(rLeg);
 
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.86, 0.64), vestMat);
@@ -1629,28 +1654,25 @@
     tumblePivot.add(badge);
 
     // Muscular arms
-    const armGeo = new THREE.CylinderGeometry(0.15, 0.13, 0.68, 10);
+    const armGeo = new THREE.CylinderGeometry(0.15, 0.13, 0.68, 8);
     const lArm = new THREE.Mesh(armGeo, skinMat);
     lArm.position.set(-0.62, 0.96, 0);
-    lArm.castShadow = true;
     tumblePivot.add(lArm);
 
     const rArm = new THREE.Mesh(armGeo, skinMat);
     rArm.position.set(0.62, 0.96, 0);
-    rArm.castShadow = true;
     tumblePivot.add(rArm);
 
     // Head + Aviator Shades + Peaked Guard Cap
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), skinMat);
     head.position.y = 1.66;
-    head.castShadow = true;
     tumblePivot.add(head);
 
     const shades = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.17, 0.24), shadesMat);
     shades.position.set(0, 1.68, 0.34);
     tumblePivot.add(shades);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 0.22, 14), vestMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 0.22, 10), vestMat);
     cap.position.y = 1.98;
     tumblePivot.add(cap);
 
@@ -1707,26 +1729,25 @@
     const suitMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
     const maskMat = new THREE.MeshStandardMaterial({ color: 0x261d24, roughness: 0.35 });
 
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.88, 14), suitMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.88, 10), suitMat);
     body.position.y = 0.66;
     body.castShadow = true;
     tumblePivot.add(body);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), skinMat);
     head.position.y = 1.38;
-    head.castShadow = true;
     tumblePivot.add(head);
 
     const mask = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.32), maskMat);
     mask.position.set(0, 1.40, 0.22);
     tumblePivot.add(mask);
 
-    const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.42, 12), suitMat);
+    const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.42, 8), suitMat);
     beanie.position.set(0, 1.72, -0.05);
     beanie.rotation.x = -0.25;
     tumblePivot.add(beanie);
 
-    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshStandardMaterial({ color: 0xecd5b0, roughness: 0.75 }));
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0xecd5b0, roughness: 0.75 }));
     sack.position.set(0, 0.82, -0.44);
     tumblePivot.add(sack);
 
@@ -1749,169 +1770,146 @@
     return root;
   }
 
-  // ===== TROPICAL RESORT ISLAND WORLD BUILDER =====
+  // ===== TROPICAL RESORT ISLAND WORLD BUILDER (INSTANCED BATCHING FOR <140 DRAWS) =====
   function addObstacle(minX, maxX, minZ, maxZ) {
     S.obstacles.push({ minX, maxX, minZ, maxZ });
   }
 
-  function buildPalmTree(x, z, scale = 1, leanAngle = 0) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-    group.add(createContactAODecal(2.2 * scale, 0, 0, 0.03));
-
-    // Terracotta planter ring around trunk
-    const planter = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95 * scale, 1.05 * scale, 0.42, 12),
-      G.mat.roofTile
-    );
-    planter.position.y = 0.21;
-    planter.castShadow = true;
-    planter.receiveShadow = true;
-    group.add(planter);
-
-    const soil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.84 * scale, 0.84 * scale, 0.44, 12),
-      new THREE.MeshStandardMaterial({ color: 0x6f4b32, roughness: 0.92 })
-    );
-    soil.position.y = 0.22;
-    group.add(soil);
-
-    // Curved segmented trunk
-    const trunkGroup = new THREE.Group();
-    group.add(trunkGroup);
-    let ty = 0.35;
-    let tx = 0;
-    const segs = 6;
-    for (let i = 0; i < segs; i++) {
-      const t = i / (segs - 1);
-      const rBot = (0.34 - t * 0.14) * scale;
-      const rTop = (0.31 - t * 0.14) * scale;
-      const segH = 0.92 * scale;
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH, 8), G.mat.palmBark);
-      seg.position.set(tx, ty + segH * 0.5, 0);
-      seg.rotation.z = -0.09 * (i + 1);
-      seg.castShadow = true;
-      trunkGroup.add(seg);
-      tx += Math.sin(0.09 * (i + 1)) * segH * 0.78;
-      ty += segH * 0.93;
-    }
-
-    // Lush swaying frond crown + coconuts
-    const crown = new THREE.Group();
-    crown.position.set(tx, ty, 0);
-    trunkGroup.add(crown);
-
-    const cocoMat = new THREE.MeshStandardMaterial({ color: 0x6c3e20, roughness: 0.65 });
-    for (let c = 0; c < 3; c++) {
-      const ca = (c / 3) * Math.PI * 2;
-      const coco = new THREE.Mesh(new THREE.SphereGeometry(0.20 * scale, 8, 8), cocoMat);
-      coco.position.set(Math.cos(ca) * 0.24 * scale, -0.18 * scale, Math.sin(ca) * 0.24 * scale);
-      crown.add(coco);
-    }
-
-    const frondCount = 7;
-    for (let f = 0; f < frondCount; f++) {
-      const fa = (f / frondCount) * Math.PI * 2;
-      const fPivot = new THREE.Group();
-      fPivot.rotation.y = fa;
-      const leafBase = new THREE.Mesh(new THREE.BoxGeometry(1.45 * scale, 0.10 * scale, 0.52 * scale), G.mat.palmLeaf);
-      leafBase.position.set(0.68 * scale, 0.14 * scale, 0);
-      leafBase.rotation.z = 0.20;
-      leafBase.castShadow = true;
-      fPivot.add(leafBase);
-
-      const leafMid = new THREE.Mesh(new THREE.ConeGeometry(0.46 * scale, 1.85 * scale, 4), G.mat.palmLeaf);
-      leafMid.scale.set(1.0, 1.0, 0.24);
-      leafMid.rotation.z = -1.68;
-      leafMid.position.set(1.88 * scale, 0.08 * scale, 0);
-      leafMid.castShadow = true;
-      fPivot.add(leafMid);
-
-      crown.add(fPivot);
-    }
-
-    trunkGroup.rotation.y = leanAngle;
-    G.scene.add(group);
-    S.palms.push({ crown, phase: rand(0, Math.PI * 2) });
-    addObstacle(x - 0.9 * scale, x + 0.9 * scale, z - 0.9 * scale, z + 0.9 * scale);
-  }
-
-  function buildSunUmbrella(x, z, stripeTex, yaw = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = yaw;
-    g.add(createContactAODecal(2.0, 0, 0, 0.03));
-
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.18, 12), G.mat.limestone);
-    base.position.y = 0.09;
-    g.add(base);
-
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.0, 8), G.mat.palmBark);
-    pole.position.y = 1.55;
-    pole.castShadow = true;
-    g.add(pole);
-
-    const canopyMat = new THREE.MeshStandardMaterial({
-      map: stripeTex,
-      roughness: 0.58,
-      side: THREE.DoubleSide,
-    });
-    const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.82, 12), canopyMat);
-    canopy.position.y = 3.12;
-    canopy.castShadow = true;
-    g.add(canopy);
-
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), G.mat.gold);
-    finial.position.y = 3.55;
-    g.add(finial);
-
-    // Adjacent wooden sun lounger
-    const lounger = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 2.05), G.mat.limestone);
-    lounger.position.set(1.25, 0.22, 0.1);
-    lounger.castShadow = true;
-    lounger.receiveShadow = true;
-    g.add(lounger);
-
-    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 1.85), canopyMat);
-    cushion.position.set(1.25, 0.39, 0.1);
-    g.add(cushion);
-
-    G.scene.add(g);
-    addObstacle(x - 0.5, x + 0.5, z - 0.5, z + 0.5);
-  }
-
-  function buildPedestalVisual(x, z, isHome, accentHex) {
-    const g = new THREE.Group();
-    g.position.set(x, isHome ? 0.14 : 0.04, z);
-    g.add(createContactAODecal(1.38, 0, 0, 0.01));
-
-    const base = new THREE.Mesh(G.geo.pedestalBase, isHome ? G.mat.vaultMarble : G.mat.limestone);
-    base.position.y = 0.22;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    g.add(base);
-
-    const cap = new THREE.Mesh(G.geo.pedestalCap, isHome ? G.mat.gold : G.mat.makeStucco(accentHex));
-    cap.position.y = 0.50;
-    cap.receiveShadow = true;
-    g.add(cap);
-
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: isHome ? 0x1ee3c2 : accentHex,
-      transparent: true,
-      opacity: 0.62,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const ringSpin = createFlatRingSpinner(1.12, 1.32, 24, ringMat, 0.04);
-    g.add(ringSpin);
-
-    G.scene.add(g);
-    return { group: g, ringSpin, ringMat, petY: (isHome ? 0.14 : 0.04) + 0.58 };
-  }
-
   function buildResortWorld() {
+    // Scratch matrix helpers for static & animated InstancedMesh batching
+    const tmpObj = new THREE.Group();
+    const tmpPMat = new THREE.Matrix4();
+    const tmpLMat = new THREE.Matrix4();
+    const tmpFMat = new THREE.Matrix4();
+    const tmpCol = new THREE.Color();
+
+    function pushTransform(arr, sx, sy, sz, px, py, pz, rx, ry, rz, parentMat) {
+      tmpObj.position.set(px || 0, py || 0, pz || 0);
+      tmpObj.rotation.set(rx || 0, ry || 0, rz || 0);
+      tmpObj.scale.set(sx, sy, sz);
+      tmpObj.updateMatrix();
+      if (parentMat) {
+        tmpLMat.copy(tmpObj.matrix);
+        tmpFMat.multiplyMatrices(parentMat, tmpLMat);
+        arr.push(tmpFMat.clone());
+      } else {
+        arr.push(tmpObj.matrix.clone());
+      }
+    }
+
+    function commitInst(geo, mat, mats, opts = {}) {
+      if (!mats.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, mats.length);
+      for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+      if (opts.colors) {
+        for (let i = 0; i < opts.colors.length; i++) {
+          im.setColorAt(i, tmpCol.setHex(opts.colors[i]));
+        }
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = opts.frustumCulled !== undefined ? opts.frustumCulled : false;
+      im.castShadow = !!opts.castShadow;
+      im.receiveShadow = !!opts.receiveShadow;
+      G.scene.add(im);
+      return im;
+    }
+
+    // Batched static instance buckets (1 draw per geometry+material pair!)
+    const aoMats = [];
+    const limBoxes = [], limCyls = [];
+    const goldBoxes = [], goldSpheres = [];
+    const emeraldSpheres = [], bougBushes = [], glassPanes = [], shutters = [];
+    const palmPlanters = [], palmSoils = [], palmTrunks = [], palmCocos = [];
+    const palmLeafBaseMats = [], palmLeafMidMats = [];
+    const pedHomeBases = [], pedVillaBases = [], pedHomeCaps = [], pedVillaCaps = [], pedVillaCapCols = [];
+    const pedRingData = [];
+    const umbCanopyBuckets = { coral: [], aqua: [], mango: [] };
+    const umbCushionBuckets = { coral: [], aqua: [], mango: [] };
+    const umbPoles = [];
+    const isletMounds = [], isletBushes = [];
+
+    function pushAO(radius, x, z, y = 0.025) {
+      pushTransform(aoMats, radius * 2, radius * 2, 1, x, y, z, -Math.PI / 2, 0, 0);
+    }
+
+    function queuePedestal(x, z, isHome, accentHex) {
+      const baseY = isHome ? 0.14 : 0.04;
+      pushAO(1.38, x, z, baseY + 0.01);
+      if (isHome) {
+        pushTransform(pedHomeBases, 1, 1, 1, x, baseY + 0.22, z);
+        pushTransform(pedHomeCaps, 1, 1, 1, x, baseY + 0.50, z);
+      } else {
+        pushTransform(pedVillaBases, 1, 1, 1, x, baseY + 0.22, z);
+        pushTransform(pedVillaCaps, 1, 1, 1, x, baseY + 0.50, z);
+        pedVillaCapCols.push(accentHex);
+      }
+      const ringIdx = pedRingData.length;
+      pedRingData.push({ x, y: baseY + 0.04, z, angle: ringIdx * 0.4, color: isHome ? 0x1ee3c2 : accentHex });
+      return { ringIdx, petY: baseY + 0.58 };
+    }
+
+    function queuePalm(x, z, scale = 1, leanAngle = 0) {
+      pushAO(2.2 * scale, x, z, 0.03);
+      pushTransform(palmPlanters, scale, 1, scale, x, 0.21, z);
+      pushTransform(palmSoils, scale, 1, scale, x, 0.22, z);
+
+      tmpObj.position.set(x, 0, z);
+      tmpObj.rotation.set(0, leanAngle, 0);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      tmpPMat.copy(tmpObj.matrix);
+
+      let ty = 0.35;
+      let tx = 0;
+      const segs = 6;
+      for (let i = 0; i < segs; i++) {
+        const t = i / (segs - 1);
+        const rMid = (0.325 - t * 0.14) * scale;
+        const segH = 0.92 * scale;
+        pushTransform(palmTrunks, rMid, segH, rMid, tx, ty + segH * 0.5, 0, 0, 0, -0.09 * (i + 1), tmpPMat);
+        tx += Math.sin(0.09 * (i + 1)) * segH * 0.78;
+        ty += segH * 0.93;
+      }
+
+      // World position of palm crown
+      const cosL = Math.cos(leanAngle);
+      const sinL = Math.sin(leanAngle);
+      const crownX = x + tx * cosL;
+      const crownZ = z - tx * sinL;
+      const crownY = ty;
+
+      for (let c = 0; c < 3; c++) {
+        const ca = (c / 3) * Math.PI * 2 + leanAngle;
+        pushTransform(palmCocos, scale, scale, scale, crownX + Math.cos(ca) * 0.24 * scale, crownY - 0.18 * scale, crownZ + Math.sin(ca) * 0.24 * scale);
+      }
+
+      const startLeafIdx = palmLeafBaseMats.length;
+      for (let f = 0; f < 7; f++) {
+        palmLeafBaseMats.push(new THREE.Matrix4());
+        palmLeafMidMats.push(new THREE.Matrix4());
+      }
+      S.palms.push({ x: crownX, y: crownY, z: crownZ, scale, leanAngle, startIdx: startLeafIdx, phase: rand(0, Math.PI * 2) });
+      addObstacle(x - 0.9 * scale, x + 0.9 * scale, z - 0.9 * scale, z + 0.9 * scale);
+    }
+
+    function queueUmbrella(x, z, bucketKey, yaw = 0) {
+      pushAO(2.0, x, z, 0.03);
+      tmpObj.position.set(x, 0, z);
+      tmpObj.rotation.set(0, yaw, 0);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      tmpPMat.copy(tmpObj.matrix);
+
+      pushTransform(limCyls, 0.47, 0.18, 0.47, 0, 0.09, 0, 0, 0, 0, tmpPMat);
+      pushTransform(umbPoles, 0.075, 3.0, 0.075, 0, 1.55, 0, 0, 0, 0, tmpPMat);
+      pushTransform(umbCanopyBuckets[bucketKey], 1, 1, 1, 0, 3.12, 0, 0, 0, 0, tmpPMat);
+      pushTransform(goldSpheres, 0.14, 0.14, 0.14, 0, 3.55, 0, 0, 0, 0, tmpPMat);
+      pushTransform(limBoxes, 0.95, 0.26, 2.05, 1.25, 0.22, 0.1, 0, 0, 0, tmpPMat);
+      pushTransform(umbCushionBuckets[bucketKey], 0.84, 0.12, 1.85, 1.25, 0.39, 0.1, 0, 0, 0, tmpPMat);
+      addObstacle(x - 0.5, x + 0.5, z - 0.5, z + 0.5);
+    }
+
     // 1. Tropical Infinity Pool Water Surround
     G.waterMat = createTropicalWaterMaterial();
     const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), G.waterMat);
@@ -1925,25 +1923,20 @@
     deck.receiveShadow = true;
     G.scene.add(deck);
 
-    // Crisp cream limestone resort seawall rim around island perimeter
+    // Crisp cream limestone resort seawall rim around island perimeter (batched!)
     const rimH = 0.34;
-    const rimPieces = [
+    [
       [0, -23.15, 48.8, 0.8],
       [0,  23.15, 48.8, 0.8],
       [-24.15, 0, 0.8, 46.8],
       [ 24.15, 0, 0.8, 46.8],
-    ];
-    rimPieces.forEach(([rx, rz, rw, rd]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(rw, rimH, rd), G.mat.limestone);
-      m.position.set(rx, rimH * 0.5 - 0.1, rz);
-      m.receiveShadow = true;
-      m.castShadow = true;
-      G.scene.add(m);
+    ].forEach(([rx, rz, rw, rd]) => {
+      pushTransform(limBoxes, rw, rimH, rd, rx, rimH * 0.5 - 0.1, rz);
     });
 
     // Central Sun-Compass Mosaic Plaza Inlay
     const mosaicMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(6.6, 40),
+      new THREE.CircleGeometry(6.6, 28),
       new THREE.MeshStandardMaterial({
         map: G.tex.mosaic,
         roughness: 0.42,
@@ -1962,29 +1955,18 @@
     vaultDeck.receiveShadow = true;
     G.scene.add(vaultDeck);
 
-    // Gold-trim corner bollards & emerald vault archway pillars
+    // Gold-trim corner bollards & emerald vault archway pillars (batched!)
     [-6.5, 6.5].forEach((bx) => {
       [10.8, 19.5].forEach((bz) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.35, 12), G.mat.limestone);
-        post.position.set(bx, 0.68, bz);
-        post.castShadow = true;
-        G.scene.add(post);
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), G.mat.emeraldGlow);
-        orb.position.set(bx, 1.52, bz);
-        G.scene.add(orb);
-        G.scene.add(createContactAODecal(0.85, bx, bz, 0.15));
+        pushTransform(limCyls, 0.35, 1.35, 0.35, bx, 0.68, bz);
+        pushTransform(emeraldSpheres, 0.28, 0.28, 0.28, bx, 1.52, bz);
+        pushAO(0.85, bx, bz, 0.15);
       });
     });
 
-    // Vault Archway Pillars & Overhead Sunlit Beam
     [-4.2, 4.2].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 4.4, 14), G.mat.limestone);
-      pillar.position.set(px, 2.2, 10.7);
-      pillar.castShadow = true;
-      G.scene.add(pillar);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 1.15), G.mat.gold);
-      cap.position.set(px, 4.5, 10.7);
-      G.scene.add(cap);
+      pushTransform(limCyls, 0.48, 4.4, 0.48, px, 2.2, 10.7);
+      pushTransform(goldBoxes, 1.15, 0.36, 1.15, px, 4.5, 10.7);
       addObstacle(px - 0.55, px + 0.55, 10.15, 11.25);
     });
     const archBeam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 0.85), G.mat.vaultMarble);
@@ -1995,7 +1977,7 @@
     archCrest.position.set(0, 5.45, 10.7);
     G.scene.add(archCrest);
 
-    // Vault Energy Lock Shield Barrier (rises when Vault Shield active)
+    // Vault Energy Lock Shield Barrier
     const barrierGroup = new THREE.Group();
     barrierGroup.position.set(0, 0.2, 10.7);
     const barMat = new THREE.MeshStandardMaterial({
@@ -2006,12 +1988,16 @@
       opacity: 0.72,
       roughness: 0.12,
     });
+    const barInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 7.6, 6), barMat, 4);
     for (let i = 0; i < 4; i++) {
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.6, 8), barMat);
-      bar.rotation.z = Math.PI / 2;
-      bar.position.y = 0.75 + i * 0.85;
-      barrierGroup.add(bar);
+      tmpObj.position.set(0, 0.75 + i * 0.85, 0);
+      tmpObj.rotation.set(0, 0, Math.PI / 2);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      barInst.setMatrixAt(i, tmpObj.matrix);
     }
+    barInst.instanceMatrix.needsUpdate = true;
+    barrierGroup.add(barInst);
     const glassShield = new THREE.Mesh(
       new THREE.PlaneGeometry(7.6, 3.6),
       new THREE.MeshBasicMaterial({
@@ -2038,18 +2024,18 @@
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    G.homeDropRing = createFlatRingSpinner(1.5, 2.05, 32, dropMat, 0.17);
+    G.homeDropRing = createFlatRingSpinner(1.5, 2.05, 24, dropMat, 0.17);
     G.homeDropRing.position.set(0, 0.17, 11.4);
     G.scene.add(G.homeDropRing);
 
-    // 6 Home Vault Pedestals (2 rows × 3 cols)
+    // 6 Home Vault Pedestals (batched!)
     S.homePedestals = [];
     const homeCoords = [
       [-3.7, 13.6], [0, 13.6], [3.7, 13.6],
       [-3.7, 17.2], [0, 17.2], [3.7, 17.2],
     ];
     homeCoords.forEach(([px, pz], idx) => {
-      const vis = buildPedestalVisual(px, pz, true, 0x18e0bd);
+      const vis = queuePedestal(px, pz, true, 0x18e0bd);
       S.homePedestals.push({
         idx,
         x: px,
@@ -2107,140 +2093,89 @@
     ];
 
     S.villas = [];
-    villaDefs.forEach((vd) => {
-      const stuccoMat = G.mat.makeStucco(vd.stucco);
-      const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(vd.isVip ? 14.4 : 9.4, 0.16, vd.isVip ? 9.2 : 12.0),
-        G.mat.limestone
-      );
-      pad.position.set(vd.cx, 0.0, vd.cz);
-      pad.receiveShadow = true;
-      G.scene.add(pad);
+    G.villaDetails = [];
+    const villaStuccoBoxes = [], villaStuccoCols = [];
+    const villaRoofBoxes = [];
 
-      // Build sculpted pastel stucco back wall + terracotta pitched roof + bougainvillea planters
-      const villaGroup = new THREE.Group();
+    villaDefs.forEach((vd) => {
+      pushTransform(limBoxes, vd.isVip ? 14.4 : 9.4, 0.16, vd.isVip ? 9.2 : 12.0, vd.cx, 0.0, vd.cz);
+
       if (vd.openDir === 'east') {
-        const backW = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.2, 12.2), stuccoMat);
-        backW.position.set(vd.cx - 4.4, 2.6, vd.cz);
-        backW.castShadow = true;
-        backW.receiveShadow = true;
-        villaGroup.add(backW);
+        pushTransform(villaStuccoBoxes, 1.6, 5.2, 12.2, vd.cx - 4.4, 2.6, vd.cz);
+        villaStuccoCols.push(vd.stucco);
         addObstacle(vd.cx - 5.3, vd.cx - 3.5, vd.cz - 6.2, vd.cz + 6.2);
 
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 13.0), G.mat.roofTile);
-        roof.position.set(vd.cx - 3.4, 5.4, vd.cz);
-        roof.rotation.z = -0.14;
-        roof.castShadow = true;
-        villaGroup.add(roof);
+        pushTransform(villaRoofBoxes, 4.2, 0.65, 13.0, vd.cx - 3.4, 5.4, vd.cz, 0, 0, -0.14);
 
-        // Side wing pillars + arched roof trim
         [-5.6, 5.6].forEach((dz) => {
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 1.2), stuccoMat);
-          wing.position.set(vd.cx - 2.3, 1.9, vd.cz + dz);
-          wing.castShadow = true;
-          villaGroup.add(wing);
+          pushTransform(villaStuccoBoxes, 4.2, 3.8, 1.2, vd.cx - 2.3, 1.9, vd.cz + dz);
+          villaStuccoCols.push(vd.stucco);
           addObstacle(vd.cx - 4.4, vd.cx - 0.1, vd.cz + dz - 0.65, vd.cz + dz + 0.65);
-
-          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), G.mat.bougainvillea);
-          bush.position.set(vd.cx + 0.2, 0.72, vd.cz + dz);
-          villaGroup.add(bush);
+          pushTransform(bougBushes, 0.75, 0.75, 0.75, vd.cx + 0.2, 0.72, vd.cz + dz);
         });
       } else if (vd.openDir === 'west') {
-        const backW = new THREE.Mesh(new THREE.BoxGeometry(1.6, 5.2, 12.2), stuccoMat);
-        backW.position.set(vd.cx + 4.4, 2.6, vd.cz);
-        backW.castShadow = true;
-        backW.receiveShadow = true;
-        villaGroup.add(backW);
+        pushTransform(villaStuccoBoxes, 1.6, 5.2, 12.2, vd.cx + 4.4, 2.6, vd.cz);
+        villaStuccoCols.push(vd.stucco);
         addObstacle(vd.cx + 3.5, vd.cx + 5.3, vd.cz - 6.2, vd.cz + 6.2);
 
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 13.0), G.mat.roofTile);
-        roof.position.set(vd.cx + 3.4, 5.4, vd.cz);
-        roof.rotation.z = 0.14;
-        roof.castShadow = true;
-        villaGroup.add(roof);
+        pushTransform(villaRoofBoxes, 4.2, 0.65, 13.0, vd.cx + 3.4, 5.4, vd.cz, 0, 0, 0.14);
 
         [-5.6, 5.6].forEach((dz) => {
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 1.2), stuccoMat);
-          wing.position.set(vd.cx + 2.3, 1.9, vd.cz + dz);
-          wing.castShadow = true;
-          villaGroup.add(wing);
+          pushTransform(villaStuccoBoxes, 4.2, 3.8, 1.2, vd.cx + 2.3, 1.9, vd.cz + dz);
+          villaStuccoCols.push(vd.stucco);
           addObstacle(vd.cx + 0.1, vd.cx + 4.4, vd.cz + dz - 0.65, vd.cz + dz + 0.65);
-
-          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), G.mat.bougainvillea);
-          bush.position.set(vd.cx - 0.2, 0.72, vd.cz + dz);
-          villaGroup.add(bush);
+          pushTransform(bougBushes, 0.75, 0.75, 0.75, vd.cx - 0.2, 0.72, vd.cz + dz);
         });
       } else {
         // Grand North VIP Mango Sunset Villa
-        const backW = new THREE.Mesh(new THREE.BoxGeometry(14.8, 6.0, 1.8), stuccoMat);
-        backW.position.set(vd.cx, 3.0, vd.cz - 4.4);
-        backW.castShadow = true;
-        backW.receiveShadow = true;
-        villaGroup.add(backW);
+        pushTransform(villaStuccoBoxes, 14.8, 6.0, 1.8, vd.cx, 3.0, vd.cz - 4.4);
+        villaStuccoCols.push(vd.stucco);
         addObstacle(vd.cx - 7.5, vd.cx + 7.5, vd.cz - 5.4, vd.cz - 3.4);
 
-        const roofMain = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.72, 4.6), G.mat.roofTile);
-        roofMain.position.set(vd.cx, 6.2, vd.cz - 3.2);
-        roofMain.rotation.x = 0.14;
-        roofMain.castShadow = true;
-        villaGroup.add(roofMain);
+        pushTransform(villaRoofBoxes, 15.6, 0.72, 4.6, vd.cx, 6.2, vd.cz - 3.2, 0.14, 0, 0);
 
-        // Mediterranean Resort Cupola Dome
-        const cupolaBase = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 1.4, 16), stuccoMat);
+        // Mediterranean Resort Cupola Dome & Carpet (distance-cullable detail group)
+        const vipDetail = new THREE.Group();
+        const stuccoMat = G.mat.makeStucco(vd.stucco);
+        const cupolaBase = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 1.4, 10), stuccoMat);
         cupolaBase.position.set(vd.cx, 6.9, vd.cz - 4.2);
-        villaGroup.add(cupolaBase);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), G.mat.roofTile);
+        vipDetail.add(cupolaBase);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), G.mat.roofTile);
         dome.position.set(vd.cx, 7.5, vd.cz - 4.2);
-        villaGroup.add(dome);
+        vipDetail.add(dome);
         const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), G.mat.goldGlow);
         finial.position.set(vd.cx, 10.2, vd.cz - 4.2);
-        villaGroup.add(finial);
-
-        // VIP Red-Coral Carpet Runner
+        vipDetail.add(finial);
         const carpet = new THREE.Mesh(
           new THREE.PlaneGeometry(3.6, 8.2),
           new THREE.MeshStandardMaterial({ color: 0xff5a5f, roughness: 0.65 })
         );
         carpet.rotation.x = -Math.PI / 2;
         carpet.position.set(0, 0.10, vd.cz + 1.0);
-        villaGroup.add(carpet);
+        vipDetail.add(carpet);
+        G.scene.add(vipDetail);
+        G.villaDetails.push({ group: vipDetail, x: vd.cx, z: vd.cz });
 
-        // Mediterranean Resort Arched Windows & Cream Cornice Trim on Grand Villa Facade
-        const cornice = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.42, 2.15), G.mat.limestone);
-        cornice.position.set(vd.cx, 5.75, vd.cz - 4.35);
-        villaGroup.add(cornice);
+        pushTransform(limBoxes, 15.2, 0.42, 2.15, vd.cx, 5.75, vd.cz - 4.35);
 
-        const shutterMat = new THREE.MeshStandardMaterial({ color: 0x18a89d, roughness: 0.48 });
-        const glassMat = new THREE.MeshStandardMaterial({ color: 0x5be3f0, emissive: 0x1aa4b8, emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.55 });
         [-4.2, 0, 4.2].forEach((wx) => {
-          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.35, 0.26), G.mat.limestone);
-          frame.position.set(vd.cx + wx, 3.65, vd.cz - 3.46);
-          villaGroup.add(frame);
-          const pane = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.9, 0.30), glassMat);
-          pane.position.set(vd.cx + wx, 3.65, vd.cz - 3.44);
-          villaGroup.add(pane);
+          pushTransform(limBoxes, 1.9, 2.35, 0.26, vd.cx + wx, 3.65, vd.cz - 3.46);
+          pushTransform(glassPanes, 1.45, 1.9, 0.30, vd.cx + wx, 3.65, vd.cz - 3.44);
           [-1.08, 1.08].forEach((sx) => {
-            const shut = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.0, 0.28), shutterMat);
-            shut.position.set(vd.cx + wx + sx, 3.65, vd.cz - 3.44);
-            villaGroup.add(shut);
+            pushTransform(shutters, 0.42, 2.0, 0.28, vd.cx + wx + sx, 3.65, vd.cz - 3.44);
           });
         });
 
-        // Flank pillars
         [-6.6, 6.6].forEach((dx) => {
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.4, 4.4), stuccoMat);
-          wing.position.set(dx, 2.2, vd.cz - 2.2);
-          wing.castShadow = true;
-          villaGroup.add(wing);
+          pushTransform(villaStuccoBoxes, 1.4, 4.4, 4.4, dx, 2.2, vd.cz - 2.2);
+          villaStuccoCols.push(vd.stucco);
           addObstacle(dx - 0.75, dx + 0.75, vd.cz - 4.4, vd.cz + 0.1);
         });
       }
 
-      G.scene.add(villaGroup);
-
-      // Villa Pet Pedestals
+      // Villa Pet Pedestals (batched!)
       const pedestals = vd.pedCoords.map(([px, pz], pIdx) => {
-        const vis = buildPedestalVisual(px, pz, false, vd.accent);
+        const vis = queuePedestal(px, pz, false, vd.accent);
         return {
           villaId: vd.id,
           idx: pIdx,
@@ -2256,68 +2191,136 @@
       S.villas.push({ ...vd, pedestals });
     });
 
-    // 5. Lush Swaying Palm Trees & Striped Resort Sun Umbrellas (wide open lanes!)
-    buildPalmTree(-19.5, 15.5, 1.15, 0.6);
-    buildPalmTree( 19.5, 15.5, 1.15, 2.5);
-    buildPalmTree(-19.5, -16.8, 1.2, -0.5);
-    buildPalmTree( 19.5, -16.8, 1.2, 3.6);
-    buildPalmTree(-9.6, 7.6, 0.94, 0.3);
-    buildPalmTree( 9.6, 7.6, 0.94, 2.8);
-    buildPalmTree(-8.4, -10.8, 0.92, -0.4);
-    buildPalmTree( 8.4, -10.8, 0.92, 3.4);
+    // 5. Lush Swaying Palm Trees & Striped Resort Sun Umbrellas (all batched!)
+    queuePalm(-19.5, 15.5, 1.15, 0.6);
+    queuePalm( 19.5, 15.5, 1.15, 2.5);
+    queuePalm(-19.5, -16.8, 1.2, -0.5);
+    queuePalm( 19.5, -16.8, 1.2, 3.6);
+    queuePalm(-9.6, 7.6, 0.94, 0.3);
+    queuePalm( 9.6, 7.6, 0.94, 2.8);
+    queuePalm(-8.4, -10.8, 0.92, -0.4);
+    queuePalm( 8.4, -10.8, 0.92, 3.4);
 
-    buildSunUmbrella(-11.8, -10.4, G.tex.coralStripe, 0.4);
-    buildSunUmbrella( 11.8, -10.4, G.tex.aquaStripe, -0.4);
-    buildSunUmbrella(-14.6, 11.2, G.tex.mangoStripe, 0.9);
-    buildSunUmbrella( 14.6, 11.2, G.tex.coralStripe, -0.9);
+    queueUmbrella(-11.8, -10.4, 'coral', 0.4);
+    queueUmbrella( 11.8, -10.4, 'aqua', -0.4);
+    queueUmbrella(-14.6, 11.2, 'mango', 0.9);
+    queueUmbrella( 14.6, 11.2, 'coral', -0.9);
 
-    // 6. Floating Infinity Pool Resort Props (giant flamingo ring, beach ball, distant lagoon islets)
+    // 6. Floating Infinity Pool Resort Props (distance-cullable!)
     const buildFloatie = (x, z, colorHex, isRing) => {
       const g = new THREE.Group();
       g.position.set(x, -0.95, z);
       if (isRing) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.15, 0.42, 12, 22),
-          new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.24, metalness: 0.08, envMapIntensity: 1.2 })
-        );
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.24, metalness: 0.08, envMapIntensity: 1.2 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.42, 8, 16), mat);
         ring.rotation.x = Math.PI / 2;
         g.add(ring);
-        // Cute flamingo neck & head
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.1, 10), ring.material);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.1, 8), mat);
         neck.position.set(0, 0.65, 1.05);
         g.add(neck);
-        const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), ring.material);
+        const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), mat);
         fHead.position.set(0, 1.22, 1.15);
         g.add(fHead);
       } else {
         const ball = new THREE.Mesh(
-          new THREE.SphereGeometry(0.85, 16, 12),
+          new THREE.SphereGeometry(0.85, 10, 8),
           new THREE.MeshStandardMaterial({ map: G.tex.mangoStripe, roughness: 0.2 })
         );
         g.add(ball);
       }
       G.scene.add(g);
-      S.floaties.push({ group: g, baseY: -0.95, phase: rand(0, Math.PI * 2) });
+      S.floaties.push({ group: g, x, z, baseY: -0.95, phase: rand(0, Math.PI * 2) });
     };
     buildFloatie(-28.5, 7.5, 0xff6fa8, true);
     buildFloatie(29.0, -9.5, 0xff82b2, true);
     buildFloatie(27.5, 10.5, 0xff9f1c, false);
     buildFloatie(-27.8, -12.5, 0x18c4b8, false);
 
-    // Distant sunny lagoon sandbar islets flanking the ocean horizon
-    const sandMat = new THREE.MeshStandardMaterial({ color: 0xf4d29a, roughness: 0.85 });
-    const isletBush = new THREE.MeshStandardMaterial({ color: 0x2fb36c, roughness: 0.65 });
+    // Distant sunny lagoon sandbar islets (batched!)
     [
       [-48, -58, 9], [52, -54, 10], [-66, 12, 10], [66, 16, 11],
     ].forEach(([ix, iz, ir]) => {
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(ir, 16, 10), sandMat);
-      mound.scale.set(1.25, 0.24, 0.85);
-      mound.position.set(ix, -1.65, iz);
-      G.scene.add(mound);
-      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(ir * 0.22, 0), isletBush);
-      bush.position.set(ix, 0.4, iz);
-      G.scene.add(bush);
+      pushTransform(isletMounds, ir * 1.25, ir * 0.24, ir * 0.85, ix, -1.65, iz);
+      pushTransform(isletBushes, ir * 0.22, ir * 0.22, ir * 0.22, ix, 0.4, iz);
     });
+
+    // Commit ALL batched static & semi-static resort props into InstancedMeshes!
+    commitInst(G.geo.aoPlane, G.mat.contactAO, aoMats);
+    commitInst(G.geo.unitBox, G.mat.limestone, limBoxes, { receiveShadow: true });
+    commitInst(G.geo.unitCyl8, G.mat.limestone, limCyls, { castShadow: false, receiveShadow: true });
+    commitInst(G.geo.unitBox, G.mat.gold, goldBoxes);
+    commitInst(G.geo.unitSphere8, G.mat.gold, goldSpheres);
+    commitInst(G.geo.unitSphere8, G.mat.emeraldGlow, emeraldSpheres);
+    commitInst(new THREE.DodecahedronGeometry(1, 0), G.mat.bougainvillea, bougBushes);
+    commitInst(G.geo.unitBox, new THREE.MeshStandardMaterial({ color: 0x5be3f0, emissive: 0x1aa4b8, emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.55 }), glassPanes);
+    commitInst(G.geo.unitBox, new THREE.MeshStandardMaterial({ color: 0x18a89d, roughness: 0.48 }), shutters);
+    commitInst(G.geo.unitBox, G.mat.stuccoNeutral, villaStuccoBoxes, { colors: villaStuccoCols, castShadow: true, receiveShadow: true });
+    commitInst(G.geo.unitBox, G.mat.roofTile, villaRoofBoxes, { castShadow: true, receiveShadow: true });
+    commitInst(new THREE.CylinderGeometry(0.95, 1.05, 0.42, 10), G.mat.roofTile, palmPlanters, { receiveShadow: true });
+    commitInst(new THREE.CylinderGeometry(0.84, 0.84, 0.44, 8), new THREE.MeshStandardMaterial({ color: 0x6f4b32, roughness: 0.92 }), palmSoils);
+    commitInst(G.geo.unitCyl8, G.mat.palmBark, palmTrunks.concat(umbPoles), { castShadow: false });
+    commitInst(new THREE.SphereGeometry(0.20, 6, 5), new THREE.MeshStandardMaterial({ color: 0x6c3e20, roughness: 0.65 }), palmCocos);
+
+    // Animated swaying palm frond InstancedMeshes (2 draws total for all 112 frond segments!)
+    const leafBaseGeo = new THREE.BoxGeometry(1.45, 0.10, 0.52);
+    const leafMidGeo = new THREE.ConeGeometry(0.46, 1.85, 4);
+    G.instPalmLeafBase = new THREE.InstancedMesh(leafBaseGeo, G.mat.palmLeaf, palmLeafBaseMats.length);
+    G.instPalmLeafBase.frustumCulled = false;
+    G.instPalmLeafBase.castShadow = false;
+    G.scene.add(G.instPalmLeafBase);
+    G.instPalmLeafMid = new THREE.InstancedMesh(leafMidGeo, G.mat.palmLeaf, palmLeafMidMats.length);
+    G.instPalmLeafMid.frustumCulled = false;
+    G.instPalmLeafMid.castShadow = false;
+    G.scene.add(G.instPalmLeafMid);
+
+    // Striped Umbrella Canopies & Cushions (1 shared material per stripe pattern!)
+    const canopyGeo = new THREE.ConeGeometry(2.15, 0.82, 10);
+    const stripeMap = { coral: G.tex.coralStripe, aqua: G.tex.aquaStripe, mango: G.tex.mangoStripe };
+    ['coral', 'aqua', 'mango'].forEach((k) => {
+      const mat = new THREE.MeshStandardMaterial({ map: stripeMap[k], roughness: 0.58, side: THREE.DoubleSide });
+      commitInst(canopyGeo, mat, umbCanopyBuckets[k]);
+      commitInst(G.geo.unitBox, mat, umbCushionBuckets[k]);
+    });
+
+    // Vault & Villa Pedestals (4 static draws + 1 animated spinning rings draw!)
+    commitInst(G.geo.pedestalBase, G.mat.vaultMarble, pedHomeBases, { receiveShadow: true });
+    commitInst(G.geo.pedestalBase, G.mat.limestone, pedVillaBases, { receiveShadow: true });
+    commitInst(G.geo.pedestalCap, G.mat.gold, pedHomeCaps, { receiveShadow: true });
+    commitInst(G.geo.pedestalCap, G.mat.stuccoNeutral, pedVillaCaps, { colors: pedVillaCapCols, receiveShadow: true });
+
+    G.pedRingMeta = pedRingData;
+    G.instPedRings = new THREE.InstancedMesh(G.geo.pedRing, G.mat.pedRingInst, pedRingData.length);
+    G.instPedRings.frustumCulled = false;
+    for (let i = 0; i < pedRingData.length; i++) {
+      const r = pedRingData[i];
+      tmpObj.position.set(r.x, r.y, r.z);
+      tmpObj.rotation.set(0, r.angle, 0);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      G.instPedRings.setMatrixAt(i, tmpObj.matrix);
+      G.instPedRings.setColorAt(i, tmpCol.setHex(r.color));
+    }
+    G.instPedRings.instanceMatrix.needsUpdate = true;
+    if (G.instPedRings.instanceColor) G.instPedRings.instanceColor.needsUpdate = true;
+    G.scene.add(G.instPedRings);
+
+    // Distant lagoon islets (2 draws total)
+    commitInst(G.geo.unitSphere8, new THREE.MeshStandardMaterial({ color: 0xf4d29a, roughness: 0.85 }), isletMounds);
+    commitInst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x2fb36c, roughness: 0.65 }), isletBushes);
+
+    // Instanced Coins & Spark Particles Pools (2 draws total!)
+    G.instCoins = new THREE.InstancedMesh(G.geo.coin, G.mat.coin, 120);
+    G.instCoins.count = 0;
+    G.instCoins.frustumCulled = false;
+    G.instCoins.castShadow = false;
+    G.scene.add(G.instCoins);
+
+    G.instParticles = new THREE.InstancedMesh(G.geo.particle, G.mat.particleInst, 140);
+    G.instParticles.count = 0;
+    G.instParticles.frustumCulled = false;
+    G.instParticles.castShadow = false;
+    G.instParticles.setColorAt(0, tmpCol.setHex(0xffffff));
+    G.scene.add(G.instParticles);
 
     // 7. Golden Tropical Raid Chest at Center Plaza
     const chestGroup = new THREE.Group();
@@ -2327,10 +2330,9 @@
     chestBox.position.y = 0.46;
     chestBox.castShadow = true;
     chestGroup.add(chestBox);
-    const chestLid = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.54, 12, 1, false, 0, Math.PI), chestMat);
+    const chestLid = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.54, 8, 1, false, 0, Math.PI), chestMat);
     chestLid.rotation.z = Math.PI / 2;
     chestLid.position.y = 0.92;
-    chestLid.castShadow = true;
     chestGroup.add(chestLid);
     const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 1.14), G.mat.goldGlow);
     clasp.position.y = 0.86;
@@ -2347,7 +2349,7 @@
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const chestBeacon = createFlatRingSpinner(1.25, 1.68, 28, chestBeaconMat, 0.05);
+    const chestBeacon = createFlatRingSpinner(1.25, 1.68, 20, chestBeaconMat, 0.05);
     chestGroup.add(chestBeacon);
     chestGroup.visible = false;
     G.scene.add(chestGroup);
@@ -2529,9 +2531,12 @@
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const ringSpin = createFlatTorusSpinner(1.0, 0.19, 10, 32, mat, 0.92);
+    const ringSpin = new THREE.Group();
     ringSpin.position.set(x, 0.92, z);
     ringSpin.scale.setScalar(0.35);
+    const tMesh = new THREE.Mesh(G.geo.shockTorus, mat);
+    tMesh.rotation.x = Math.PI / 2;
+    ringSpin.add(tMesh);
 
     const discMat = new THREE.MeshBasicMaterial({
       color: 0xffd23f,
@@ -2541,8 +2546,9 @@
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const innerSpin = createFlatRingSpinner(0.58, 0.98, 28, discMat, 0);
-    ringSpin.add(innerSpin);
+    const dMesh = new THREE.Mesh(G.geo.shockRing, discMat);
+    dMesh.rotation.x = -Math.PI / 2;
+    ringSpin.add(dMesh);
     G.scene.add(ringSpin);
 
     S.shockwaves.push({
@@ -2557,18 +2563,15 @@
 
   function spawnCoinBurst(x, y, z, count, cashPerCoin, magnet = true) {
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(G.geo.coin, G.mat.coin);
-      m.position.set(x, y, z);
-      m.rotation.z = Math.PI / 2;
-      G.scene.add(m);
+      if (S.coins.length >= 120) S.coins.shift();
       const a = rand(0, Math.PI * 2);
       const spd = rand(3.5, 8.2);
       S.coins.push({
-        mesh: m,
         x, y, z,
         vx: Math.cos(a) * spd,
         vy: rand(6.2, 11.2),
         vz: Math.sin(a) * spd,
+        rotY: rand(0, Math.PI * 2),
         age: 0,
         cash: cashPerCoin,
         magnet,
@@ -2577,25 +2580,17 @@
   }
 
   function spawnParticles(x, y, z, count, colorHex) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 1,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(G.geo.particle, mat);
-      m.position.set(x, y, z);
-      G.scene.add(m);
+      if (S.particles.length >= 140) S.particles.shift();
       const a = rand(0, Math.PI * 2);
       const spd = rand(2.5, 9.5);
       S.particles.push({
-        mesh: m,
-        mat,
+        x, y, z,
         vx: Math.cos(a) * spd,
         vy: rand(3.0, 9.5),
         vz: Math.sin(a) * spd,
+        rotY: rand(0, Math.PI * 2),
+        colorHex,
         age: 0,
         maxAge: rand(0.32, 0.58),
       });
@@ -3126,20 +3121,87 @@
     if (G.skyMat) G.skyMat.uniforms.uTime.value = S.time;
     if (G.waterMat) G.waterMat.uniforms.uTime.value = S.time;
 
-    for (const pm of S.palms) {
-      pm.crown.rotation.z = Math.sin(S.time * 1.45 + pm.phase) * 0.055;
-      pm.crown.rotation.x = Math.cos(S.time * 1.15 + pm.phase) * 0.04;
+    // Animate swaying instanced palm frond crowns (2 draw calls total!)
+    if (G.instPalmLeafBase && G.instPalmLeafMid && S.palms.length) {
+      const crownObj = G.dummyObj;
+      const pMat = G.dummyMat;
+      const lObj = G.dummyObj2;
+      const fMat = G.dummyMat2;
+      for (let pi = 0; pi < S.palms.length; pi++) {
+        const pm = S.palms[pi];
+        const sc = pm.scale;
+        const swayZ = Math.sin(S.time * 1.45 + pm.phase) * 0.055;
+        const swayX = Math.cos(S.time * 1.15 + pm.phase) * 0.04;
+        for (let f = 0; f < 7; f++) {
+          const fa = (f / 7) * Math.PI * 2 + pm.leanAngle;
+          crownObj.position.set(pm.x, pm.y, pm.z);
+          crownObj.rotation.set(swayX, fa, swayZ);
+          crownObj.scale.set(1, 1, 1);
+          crownObj.updateMatrix();
+          pMat.copy(crownObj.matrix);
+
+          lObj.position.set(0.68 * sc, 0.14 * sc, 0);
+          lObj.rotation.set(0, 0, 0.20);
+          lObj.scale.set(sc, sc, sc);
+          lObj.updateMatrix();
+          fMat.multiplyMatrices(pMat, lObj.matrix);
+          G.instPalmLeafBase.setMatrixAt(pm.startIdx + f, fMat);
+
+          lObj.position.set(1.88 * sc, 0.08 * sc, 0);
+          lObj.rotation.set(0, 0, -1.68);
+          lObj.scale.set(sc, sc, 0.24 * sc);
+          lObj.updateMatrix();
+          fMat.multiplyMatrices(pMat, lObj.matrix);
+          G.instPalmLeafMid.setMatrixAt(pm.startIdx + f, fMat);
+        }
+      }
+      G.instPalmLeafBase.instanceMatrix.needsUpdate = true;
+      G.instPalmLeafMid.instanceMatrix.needsUpdate = true;
     }
 
+    const cullActive = S.phase === 'play';
+    const pxRef = S.player.x;
+    const pzRef = S.player.z;
+    const halfVisX = Math.max(12.2, 22.0 * (G.viewW / Math.max(1, G.viewH)));
+    const inPlayView = (wx, wz, extraX = 0) => !cullActive || (Math.abs(wx - pxRef) < halfVisX + extraX && wz > pzRef - 24 && wz < pzRef + 10.5);
     for (const fl of S.floaties) {
-      fl.group.position.y = fl.baseY + Math.sin(S.time * 1.9 + fl.phase) * 0.14;
-      fl.group.rotation.y += dt * 0.22;
+      const visible = inPlayView(fl.x, fl.z, 2.5);
+      fl.group.visible = visible;
+      if (visible) {
+        fl.group.position.y = fl.baseY + Math.sin(S.time * 1.9 + fl.phase) * 0.14;
+        fl.group.rotation.y += dt * 0.22;
+      }
+    }
+    if (G.villaDetails && G.villaDetails.length) {
+      for (const vd of G.villaDetails) {
+        vd.group.visible = inPlayView(vd.x, vd.z, 6.0);
+      }
     }
 
-    // Animate all pedestal status rings (rotation.y!) & bobblehead pets
+    // Animate all 15 instanced pedestal status rings (1 draw call!) & bobblehead pets (distance-culled!)
+    if (G.instPedRings && G.pedRingMeta.length) {
+      const M = G.dummyMat;
+      const P = G.dummyPos;
+      const Q = G.dummyQuat;
+      const Scl = G.dummyScale;
+      const E = G.dummyEuler;
+      Scl.set(1, 1, 1);
+      for (let i = 0; i < G.pedRingMeta.length; i++) {
+        const r = G.pedRingMeta[i];
+        r.angle += dt * 1.1;
+        P.set(r.x, r.y, r.z);
+        E.set(0, r.angle, 0);
+        Q.setFromEuler(E);
+        M.compose(P, Q, Scl);
+        G.instPedRings.setMatrixAt(i, M);
+      }
+      G.instPedRings.instanceMatrix.needsUpdate = true;
+    }
     const animPet = (ped, phaseOff) => {
-      ped.vis.ringSpin.rotation.y += dt * 1.1;
       if (ped.petMesh) {
+        const vis = inPlayView(ped.x, ped.z, 0.5);
+        ped.petMesh.visible = vis;
+        if (!vis) return;
         const bob = ped.petMesh.userData.bobGroup;
         bob.position.y = Math.sin(S.time * 3.1 + phaseOff) * 0.12;
         bob.rotation.y = Math.sin(S.time * 1.6 + phaseOff) * 0.32;
@@ -3156,6 +3218,12 @@
     };
     S.homePedestals.forEach((ped, i) => animPet(ped, i * 0.9));
     S.villas.forEach((v, vi) => v.pedestals.forEach((ped, pi) => animPet(ped, vi * 3.1 + pi * 1.1)));
+    for (const g of S.guards) {
+      g.mesh.visible = inPlayView(g.x, g.z, 1.5);
+    }
+    for (const th of S.thieves) {
+      th.mesh.visible = inPlayView(th.x, th.z, 1.5);
+    }
 
     if (G.homeDropRing) {
       G.homeDropRing.rotation.y += dt * (S.player.carryPet ? 3.2 : 1.1);
@@ -3706,11 +3774,18 @@
       sw.discMat.opacity = (1 - t) * 0.5;
     }
 
-    // Bouncing & Magnetic 3D Gold Coins
+    // Bouncing & Magnetic 3D Gold Coins (InstancedMesh pool -> 1 draw!)
+    const M = G.dummyMat;
+    const P = G.dummyPos;
+    const Q = G.dummyQuat;
+    const Scl = G.dummyScale;
+    const E = G.dummyEuler;
+    const Col = G.tmpColor;
+
     for (let i = S.coins.length - 1; i >= 0; i--) {
       const c = S.coins[i];
       c.age += dt;
-      c.mesh.rotation.y += dt * 7.5;
+      c.rotY += dt * 7.5;
       if (c.age < 0.34) {
         c.vy -= 26 * dt;
         c.x += c.vx * dt;
@@ -3726,7 +3801,6 @@
             addCash(c.cash, true);
             AudioEngine.playCoinTick(i);
           }
-          G.scene.remove(c.mesh);
           S.coins.splice(i, 1);
           continue;
         }
@@ -3734,26 +3808,58 @@
         c.x += (dx / d) * pull;
         c.y += (dy / d) * pull;
         c.z += (dz / d) * pull;
+      } else if (c.age > 2.2) {
+        S.coins.splice(i, 1);
+        continue;
       }
-      c.mesh.position.set(c.x, c.y, c.z);
+    }
+    if (G.instCoins) {
+      const cn = Math.min(S.coins.length, 120);
+      Scl.set(1, 1, 1);
+      for (let i = 0; i < cn; i++) {
+        const c = S.coins[i];
+        P.set(c.x, c.y, c.z);
+        E.set(0, c.rotY, 0);
+        Q.setFromEuler(E);
+        M.compose(P, Q, Scl);
+        G.instCoins.setMatrixAt(i, M);
+      }
+      G.instCoins.count = cn;
+      if (cn > 0) G.instCoins.instanceMatrix.needsUpdate = true;
     }
 
-    // 3D Spark Particles
+    // 3D Spark Particles (InstancedMesh pool -> 1 draw!)
     for (let i = S.particles.length - 1; i >= 0; i--) {
       const pt = S.particles[i];
       pt.age += dt;
       if (pt.age >= pt.maxAge) {
-        G.scene.remove(pt.mesh);
         S.particles.splice(i, 1);
         continue;
       }
       pt.vy -= 18 * dt;
-      pt.mesh.position.x += pt.vx * dt;
-      pt.mesh.position.y = Math.max(0.1, pt.mesh.position.y + pt.vy * dt);
-      pt.mesh.position.z += pt.vz * dt;
-      pt.mesh.rotation.y += dt * 8;
-      const sc = 1 - pt.age / pt.maxAge;
-      pt.mesh.scale.setScalar(sc);
+      pt.x += pt.vx * dt;
+      pt.y = Math.max(0.1, pt.y + pt.vy * dt);
+      pt.z += pt.vz * dt;
+      pt.rotY += dt * 8;
+    }
+    if (G.instParticles) {
+      const pn = Math.min(S.particles.length, 140);
+      for (let i = 0; i < pn; i++) {
+        const pt = S.particles[i];
+        const sc = Math.max(0.05, 1 - pt.age / pt.maxAge);
+        P.set(pt.x, pt.y, pt.z);
+        E.set(0, pt.rotY, 0);
+        Q.setFromEuler(E);
+        Scl.set(sc, sc, sc);
+        M.compose(P, Q, Scl);
+        G.instParticles.setMatrixAt(i, M);
+        G.instParticles.setColorAt(i, Col.setHex(pt.colorHex));
+      }
+      G.instParticles.count = pn;
+      if (pn > 0) {
+        G.instParticles.instanceMatrix.needsUpdate = true;
+        if (G.instParticles.instanceColor) G.instParticles.instanceColor.needsUpdate = true;
+      }
     }
 
     // World-Space Popups
@@ -3983,60 +4089,76 @@
     }
   }
 
-  // ===== HUD SYNC =====
+  // ===== HUD SYNC (CACHED DOM WRITES) =====
+  function setDomText(key, el, val) {
+    if (!el || S.domCache[key] === val) return;
+    S.domCache[key] = val;
+    el.textContent = val;
+  }
+  function setDomStyle(key, el, prop, val) {
+    if (!el || S.domCache[key] === val) return;
+    S.domCache[key] = val;
+    el.style[prop] = val;
+  }
+  function setDomToggle(key, el, cls, flag) {
+    if (!el || S.domCache[key] === flag) return;
+    S.domCache[key] = flag;
+    el.classList.toggle(cls, flag);
+  }
+  function setDomDisabled(key, el, flag) {
+    if (!el || S.domCache[key] === flag) return;
+    S.domCache[key] = flag;
+    el.disabled = flag;
+  }
+
   function updateHUD(force = false) {
     if (!UI.cashVal) return;
+    if (force) S.domCache = Object.create(null);
 
     const wholeCash = Math.floor(S.cash);
     if (force || wholeCash !== S.lastHudCash) {
       S.lastHudCash = wholeCash;
-      UI.cashVal.textContent = fmtMoney(wholeCash);
+      setDomText('cashVal', UI.cashVal, fmtMoney(wholeCash));
     }
-    UI.rateVal.textContent = '+' + fmtMoney(S.cashRate) + '/s';
+    setDomText('rateVal', UI.rateVal, '+' + fmtMoney(S.cashRate) + '/s');
 
     // Lock chip
-    if (S.vaultLockTimer > 0) {
-      UI.lockChip.classList.remove('hidden');
-      UI.lockVal.textContent = Math.ceil(S.vaultLockTimer) + 's';
-    } else {
-      UI.lockChip.classList.add('hidden');
-    }
+    const isLocked = S.vaultLockTimer > 0;
+    setDomToggle('lockH', UI.lockChip, 'hidden', !isLocked);
+    if (isLocked) setDomText('lockVal', UI.lockVal, Math.ceil(S.vaultLockTimer) + 's');
 
     // Combo chip
-    if (S.combo >= 2 && S.comboTimer > 0) {
-      UI.comboChip.classList.remove('hidden');
-      UI.comboVal.textContent = S.combo + '× SLAP';
-    } else {
-      UI.comboChip.classList.add('hidden');
-    }
+    const showCombo = S.combo >= 2 && S.comboTimer > 0;
+    setDomToggle('comboH', UI.comboChip, 'hidden', !showCombo);
+    if (showCombo) setDomText('comboVal', UI.comboVal, S.combo + '× SLAP');
 
     // Top-Center: Thief Alert OR Carrying Pet OR Slim Micro-Goal Pill
     if (S.thiefAlertTimer > 0) {
-      UI.goalPill.classList.add('hidden');
-      UI.carryPill.classList.remove('hidden');
-      UI.carryPill.classList.add('alert-mode');
-      UI.carryHead.textContent = 'THIEF AT VAULT!';
-      UI.carrySub.textContent = 'RACE BACK & SLAP THEM!';
+      setDomToggle('goalH', UI.goalPill, 'hidden', true);
+      setDomToggle('carryH', UI.carryPill, 'hidden', false);
+      setDomToggle('carryAlert', UI.carryPill, 'alert-mode', true);
+      setDomText('carryHead', UI.carryHead, 'THIEF AT VAULT!');
+      setDomText('carrySub', UI.carrySub, 'RACE BACK & SLAP THEM!');
     } else if (S.player.carryPet) {
-      UI.goalPill.classList.add('hidden');
-      UI.carryPill.classList.remove('hidden');
-      UI.carryPill.classList.remove('alert-mode');
-      UI.carryHead.textContent = 'HAUL TO BASE!';
-      UI.carrySub.textContent = S.player.carryPet.name.toUpperCase() + ' · +' + fmtMoney(S.player.carryPet.rate) + '/s';
+      setDomToggle('goalH', UI.goalPill, 'hidden', true);
+      setDomToggle('carryH', UI.carryPill, 'hidden', false);
+      setDomToggle('carryAlert', UI.carryPill, 'alert-mode', false);
+      setDomText('carryHead', UI.carryHead, 'HAUL TO BASE!');
+      setDomText('carrySub', UI.carrySub, S.player.carryPet.name.toUpperCase() + ' · +' + fmtMoney(S.player.carryPet.rate) + '/s');
     } else {
-      UI.carryPill.classList.add('hidden');
-      UI.goalPill.classList.remove('hidden');
+      setDomToggle('carryH', UI.carryPill, 'hidden', true);
+      setDomToggle('goalH', UI.goalPill, 'hidden', false);
       const g = getCurrentGoal();
       const reward = Math.round(g.reward * (1 + S.microIdx * 0.16));
-      UI.goalText.textContent = g.text + ' · +' + fmtMoney(reward);
-      UI.goalTimer.textContent = Math.ceil(S.microTimer) + 's';
-      UI.goalFill.style.width = clamp((S.microProgress / g.target) * 100, 0, 100).toFixed(0) + '%';
+      setDomText('goalTxt', UI.goalText, g.text + ' · +' + fmtMoney(reward));
+      setDomText('goalTmr', UI.goalTimer, Math.ceil(S.microTimer) + 's');
+      setDomStyle('goalW', UI.goalFill, 'width', clamp((S.microProgress / g.target) * 100, 0, 100).toFixed(0) + '%');
     }
 
     // SLAP SVG circular cooldown ring (circumference 2*pi*39 = 245.04)
     const cdFrac = S.player.slapCdMax > 0 ? clamp(S.player.slapCd / S.player.slapCdMax, 0, 1) : 0;
-    UI.slapCdCircle.style.strokeDashoffset = (245.04 * cdFrac).toFixed(1);
-    UI.slapBtn.classList.toggle('cooldown', cdFrac > 0.04);
+    setDomStyle('slapOff', UI.slapCdCircle, 'strokeDashoffset', (245.04 * cdFrac).toFixed(1));
+    setDomToggle('slapCd', UI.slapBtn, 'cooldown', cdFrac > 0.04);
 
     // Upgrades affordability & drawer labels
     const keys = ['speed', 'slap', 'vault'];
@@ -4051,22 +4173,22 @@
       const lvEl = k === 'speed' ? UI.speedLv : k === 'slap' ? UI.slapLv : UI.vaultLv;
       const costEl = k === 'speed' ? UI.speedCost : k === 'slap' ? UI.slapCost : UI.vaultCost;
 
-      lvEl.textContent = lv >= 10 ? 'MAX' : 'LV ' + lv;
-      costEl.textContent = lv >= 10 ? 'MAX' : fmtMoney(cost);
-      btn.classList.toggle('affordable', canBuy);
-      btn.disabled = lv >= 10;
+      setDomText('uLv_' + k, lvEl, lv >= 10 ? 'MAX' : 'LV ' + lv);
+      setDomText('uCost_' + k, costEl, lv >= 10 ? 'MAX' : fmtMoney(cost));
+      setDomToggle('uAff_' + k, btn, 'affordable', canBuy);
+      setDomDisabled('uDis_' + k, btn, lv >= 10);
     });
-    UI.upgDot.classList.toggle('hidden', !anyAffordable);
+    setDomToggle('upgDotH', UI.upgDot, 'hidden', !anyAffordable);
 
     if (S.vaultLockTimer > 0) {
-      UI.lockNowBtn.disabled = true;
-      UI.lockNowText.textContent = 'LOCKED ' + Math.ceil(S.vaultLockTimer) + 's';
+      setDomDisabled('lockDis', UI.lockNowBtn, true);
+      setDomText('lockBtnTxt', UI.lockNowText, 'LOCKED ' + Math.ceil(S.vaultLockTimer) + 's');
     } else if (S.vaultLockCd > 0) {
-      UI.lockNowBtn.disabled = true;
-      UI.lockNowText.textContent = 'WAIT ' + Math.ceil(S.vaultLockCd) + 's';
+      setDomDisabled('lockDis', UI.lockNowBtn, true);
+      setDomText('lockBtnTxt', UI.lockNowText, 'WAIT ' + Math.ceil(S.vaultLockCd) + 's');
     } else {
-      UI.lockNowBtn.disabled = false;
-      UI.lockNowText.textContent = 'LOCK VAULT';
+      setDomDisabled('lockDis', UI.lockNowBtn, false);
+      setDomText('lockBtnTxt', UI.lockNowText, 'LOCK VAULT');
     }
   }
 
@@ -4194,6 +4316,7 @@
     // Live 3D WebGL Courtyard Snapshot framed cleanly
     if (UI.canvas) {
       try {
+        render3D();
         ctx.save();
         roundRect(ctx, 28, 76, w - 56, 286, 20);
         ctx.clip();
@@ -4274,6 +4397,8 @@
     G.viewH = h;
 
     if (G.renderer && G.camera) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      G.renderer.setPixelRatio(dpr);
       G.renderer.setSize(w, h, false);
       G.camera.aspect = w / h;
       G.camera.updateProjectionMatrix();
@@ -4281,7 +4406,7 @@
     }
 
     if (UI.fxCanvas) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       G.fxDpr = dpr;
       UI.fxCanvas.width = Math.max(1, Math.round(w * dpr));
       UI.fxCanvas.height = Math.max(1, Math.round(h * dpr));
@@ -4296,18 +4421,27 @@
         canvas: UI.canvas,
         antialias: true,
         powerPreference: 'high-performance',
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.89;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       G.renderer = renderer;
       G.webglOk = true;
       G.tmpV = new THREE.Vector3();
       G.tmpV2 = new THREE.Vector3();
+      G.dummyObj = new THREE.Group();
+      G.dummyObj2 = new THREE.Group();
+      G.dummyMat = new THREE.Matrix4();
+      G.dummyMat2 = new THREE.Matrix4();
+      G.dummyPos = new THREE.Vector3();
+      G.dummyQuat = new THREE.Quaternion();
+      G.dummyScale = new THREE.Vector3();
+      G.dummyEuler = new THREE.Euler();
+      G.tmpColor = new THREE.Color();
 
       const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
       initSharedAssets(maxAniso);
@@ -4319,13 +4453,13 @@
 
       // Sky Dome Shader + Bake into PMREMGenerator for Real Sky IBL
       G.skyMat = createSkyDomeMaterial(false);
-      G.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(155, 28, 18), G.skyMat);
+      G.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(155, 18, 12), G.skyMat);
       scene.add(G.skyMesh);
 
       try {
         const envScene = new THREE.Scene();
         const envSkyMat = createSkyDomeMaterial(true);
-        const envDome = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 14), envSkyMat);
+        const envDome = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 10), envSkyMat);
         envScene.add(envDome);
         const pmrem = new THREE.PMREMGenerator(renderer);
         const envRT = pmrem.fromScene(envScene, 0.04);
@@ -4334,7 +4468,7 @@
         envSkyMat.dispose();
       } catch (_) {}
 
-      // 3-Point Tropical Resort Lighting + 2048x2048 PCFSoftShadowMap
+      // 3-Point Tropical Resort Lighting + 1024x1024 PCFSoftShadowMap
       const hemi = new THREE.HemisphereLight(0xfffbf0, 0xc48656, 1.04);
       scene.add(hemi);
       G.hemi = hemi;
@@ -4342,11 +4476,11 @@
       const sun = new THREE.DirectionalLight(0xfff5db, 1.75);
       sun.position.set(22, 34, -20);
       sun.castShadow = true;
-      sun.shadow.mapSize.width = 2048;
-      sun.shadow.mapSize.height = 2048;
+      sun.shadow.mapSize.width = 1024;
+      sun.shadow.mapSize.height = 1024;
       sun.shadow.camera.near = 6;
       sun.shadow.camera.far = 96;
-      const fr = 26;
+      const fr = 15;
       sun.shadow.camera.left = -fr;
       sun.shadow.camera.right = fr;
       sun.shadow.camera.top = fr;
@@ -4384,6 +4518,15 @@
       G.postEnabled = !!G.post;
 
       resizeViewport();
+      // Pre-warm shaders once on init (eliminates first-frame & mid-run stalls!)
+      try {
+        renderer.compile(scene, camera);
+        if (G.post) {
+          renderer.compile(G.post.sceneBright, G.post.postCam);
+          renderer.compile(G.post.sceneBlurV, G.post.postCam);
+          renderer.compile(G.post.sceneComp, G.post.postCam);
+        }
+      } catch (_) {}
     } catch (_) {
       G.webglOk = false;
     }
@@ -4601,14 +4744,31 @@
     });
   }
 
-  // ===== MAIN LOOP =====
+  // ===== MAIN LOOP + ADAPTIVE FPS WATCHDOG =====
   let booted = false;
   let lastMs = 0;
+  let fpsWarmup = 0;
+  let fpsAvgMs = 16.6;
+  let fpsSlowStreak = 0;
 
   function loop(now) {
     if (!lastMs) lastMs = now;
-    const dt = clamp((now - lastMs) / 1000, 0.001, DT_MAX);
+    const dtMs = now - lastMs;
+    const dt = clamp(dtMs / 1000, 0.001, DT_MAX);
     lastMs = now;
+
+    if (G.postEnabled && G.post && !document.hidden && dtMs > 4 && dtMs < 120) {
+      if (fpsWarmup < 10) {
+        fpsWarmup++;
+      } else {
+        fpsAvgMs = fpsAvgMs * 0.88 + dtMs * 0.12;
+        if (fpsAvgMs > 24.0) {
+          if (++fpsSlowStreak >= 25) G.postEnabled = false;
+        } else {
+          fpsSlowStreak = 0;
+        }
+      }
+    }
 
     step(dt);
     render3D();

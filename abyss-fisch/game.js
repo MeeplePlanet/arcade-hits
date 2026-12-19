@@ -808,6 +808,7 @@
     rodTierDecor: null,
     rodMaterials: null,
     lineSegments: [],
+    lineInst: null,
     bobberGroup: null,
     bobberBeaconMat: null,
     biomeGroups: Object.create(null),
@@ -818,13 +819,24 @@
     activeFishHost: null,
     ripples3D: [],
     spray3D: [],
+    sprayInst: null,
     coins3D: [],
+    coinInst: null,
     tmpV1: null,
     tmpV2: null,
     tmpV3: null,
     tmpQ: null,
     tmpUp: null,
+    tmpM4: null,
+    tmpScl: null,
+    tmpEuler: null,
+    tmpCol: null,
   };
+
+  const BLOOM_SCALE = 0.35;
+  const MAX_DPR = 1.5;
+  const perfGuard = { warmup: 10, accumMs: 0, frames: 0, tripped: false };
+  const hudCache = Object.create(null);
 
   let GEO = null;
   let MAT = null;
@@ -1059,23 +1071,26 @@
         'varying vec3 vWorldPos;',
         'varying vec3 vNormal;',
         'varying float vWaveH;',
-        'float waveH(vec2 p, float t, float amp) {',
-        '  float w1 = sin(p.x * 0.28 + p.y * 0.16 + t * 1.45) * 0.24;',
-        '  float w2 = sin(p.x * -0.19 + p.y * 0.34 + t * 1.85 + 1.3) * 0.16;',
-        '  float w3 = sin(p.x * 0.52 + p.y * -0.44 + t * 2.40 + 2.7) * 0.08;',
-        '  float w4 = cos(p.x * 0.85 + p.y * 0.72 - t * 2.95) * 0.045;',
-        '  return (w1 + w2 + w3 + w4) * amp;',
-        '}',
         'void main() {',
         '  vec4 wp = modelMatrix * vec4(position, 1.0);',
-        '  float h = waveH(wp.xz, uTime, uWaveAmp);',
-        '  float eps = 0.22;',
-        '  float hx = waveH(wp.xz + vec2(eps, 0.0), uTime, uWaveAmp) - h;',
-        '  float hz = waveH(wp.xz + vec2(0.0, eps), uTime, uWaveAmp) - h;',
+        '  vec2 p = wp.xz;',
+        '  float t = uTime;',
+        '  float amp = uWaveAmp;',
+        '  float ph1 = p.x * 0.28 + p.y * 0.16 + t * 1.45;',
+        '  float ph2 = p.x * -0.19 + p.y * 0.34 + t * 1.85 + 1.3;',
+        '  float ph3 = p.x * 0.52 + p.y * -0.44 + t * 2.40 + 2.7;',
+        '  float ph4 = p.x * 0.85 + p.y * 0.72 - t * 2.95;',
+        '  float h = (sin(ph1) * 0.24 + sin(ph2) * 0.16 + sin(ph3) * 0.08 + cos(ph4) * 0.045) * amp;',
+        '  float c1 = cos(ph1) * 0.24;',
+        '  float c2 = cos(ph2) * 0.16;',
+        '  float c3 = cos(ph3) * 0.08;',
+        '  float s4 = -sin(ph4) * 0.045;',
+        '  float dhdx = (c1 * 0.28 + c2 * -0.19 + c3 * 0.52 + s4 * 0.85) * amp;',
+        '  float dhdz = (c1 * 0.16 + c2 * 0.34 + c3 * -0.44 + s4 * 0.72) * amp;',
         '  wp.y += h;',
         '  vWorldPos = wp.xyz;',
-        '  vWaveH = h / max(uWaveAmp, 0.01);',
-        '  vNormal = normalize(vec3(-hx / eps, 1.0, -hz / eps));',
+        '  vWaveH = h / max(amp, 0.01);',
+        '  vNormal = normalize(vec3(-dhdx, 1.0, -dhdz));',
         '  gl_Position = projectionMatrix * viewMatrix * wp;',
         '}',
       ].join('\n'),
@@ -1178,8 +1193,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+      const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1189,7 +1204,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: hasFloatFBO ? 2 : 0,
       });
       const bloomOpts = {
         type: THREE.HalfFloatType,
@@ -1343,21 +1358,21 @@
 
     GEO = {
       box: new THREE.BoxGeometry(1, 1, 1),
-      cyl: new THREE.CylinderGeometry(1, 1, 1, 16),
-      cyl8: new THREE.CylinderGeometry(1, 1, 1, 10),
-      cylTaper: new THREE.CylinderGeometry(0.62, 1.0, 1, 16),
-      cone: new THREE.ConeGeometry(1, 1, 20),
-      cone6: new THREE.ConeGeometry(1, 1, 10),
-      sphere: new THREE.SphereGeometry(1, 24, 18),
-      sphereLow: new THREE.SphereGeometry(1, 12, 10),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
+      cyl8: new THREE.CylinderGeometry(1, 1, 1, 8),
+      cylTaper: new THREE.CylinderGeometry(0.62, 1.0, 1, 10),
+      cone: new THREE.ConeGeometry(1, 1, 10),
+      cone6: new THREE.ConeGeometry(1, 1, 8),
+      sphere: new THREE.SphereGeometry(1, 10, 8),
+      sphereLow: new THREE.SphereGeometry(1, 8, 6),
       dodeca: new THREE.DodecahedronGeometry(1, 0),
       octa: new THREE.OctahedronGeometry(1, 0),
-      torus: new THREE.TorusGeometry(1, 0.072, 12, 36),
-      torusXZ: new THREE.TorusGeometry(1, 0.065, 12, 36),
-      ringFlat: new THREE.RingGeometry(0.89, 1.0, 48),
-      wakeRing: new THREE.RingGeometry(0.90, 1.0, 48),
+      torus: new THREE.TorusGeometry(1, 0.072, 8, 20),
+      torusXZ: new THREE.TorusGeometry(1, 0.065, 8, 20),
+      ringFlat: new THREE.RingGeometry(0.89, 1.0, 24),
+      wakeRing: new THREE.RingGeometry(0.90, 1.0, 24),
       aoPlane: new THREE.PlaneGeometry(1, 1),
-      coin: new THREE.CylinderGeometry(0.17, 0.17, 0.048, 16),
+      coin: new THREE.CylinderGeometry(0.17, 0.17, 0.048, 10),
     };
     // STRICT RULE: Pre-orient all flat XZ discs/rings so runtime animation ONLY spins rotation.y!
     GEO.torusXZ.rotateX(Math.PI * 0.5);
@@ -1437,32 +1452,65 @@
     addPart(boat, GEO.cone, MAT.hullTeal, 1.24, 1.72, 0.56, 0, -0.02, -2.84, true, -Math.PI * 0.5, 0, 0);
     // Procedural planked wooden deck
     addPart(boat, GEO.box, MAT.woodDeck, 2.08, 0.14, 3.85, 0, 0.64, 0.12, false);
-    // Brushed maritime brass gunwale trim rails
-    addPart(boat, GEO.box, MAT.brass, 0.12, 0.14, 4.38, -1.16, 0.68, 0.0, true);
-    addPart(boat, GEO.box, MAT.brass, 0.12, 0.14, 4.38, 1.16, 0.68, 0.0, true);
-    addPart(boat, GEO.box, MAT.brass, 2.44, 0.14, 0.16, 0, 0.68, 2.18, true);
-    // Bow brass rail posts & railing
-    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.42, 0.045, -0.78, 0.88, -1.78, true);
-    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.42, 0.045, 0.78, 0.88, -1.78, true);
-    addPart(boat, GEO.cyl8, MAT.brass, 0.045, 0.46, 0.045, 0, 0.90, -2.85, true);
-    addPart(boat, GEO.box, MAT.brass, 0.06, 0.06, 1.42, -0.40, 1.08, -2.32, true, 0, -0.58, 0);
-    addPart(boat, GEO.box, MAT.brass, 0.06, 0.06, 1.42, 0.40, 1.08, -2.32, true, 0, 0.58, 0);
+    // Brushed maritime brass gunwale trim rails & console/stern trim (batched into 1 InstancedMesh!)
+    const brassBoxes = [
+      [-1.16, 0.68, 0.0, 0, 0, 0, 0.12, 0.14, 4.38],
+      [ 1.16, 0.68, 0.0, 0, 0, 0, 0.12, 0.14, 4.38],
+      [ 0.0,  0.68, 2.18, 0, 0, 0, 2.44, 0.14, 0.16],
+      [-0.40, 1.08, -2.32, 0, -0.58, 0, 0.06, 0.06, 1.42],
+      [ 0.40, 1.08, -2.32, 0,  0.58, 0, 0.06, 0.06, 1.42],
+      [ 0.0,  1.24, -0.78, 0, 0, 0, 1.62, 0.07, 0.96],
+      [ 0.0,  1.12,  2.38, 0, 0, 0, 0.56, 0.08, 0.66],
+      [-0.68, 0.94,  0.95, 0, 0, 0, 0.58, 0.06, 0.38],
+    ];
+    const brassBoxInst = new THREE.InstancedMesh(GEO.box, MAT.brass, brassBoxes.length);
+    for (let i = 0; i < brassBoxes.length; i++) {
+      const b = brassBoxes[i];
+      gfx.tmpV1.set(b[0], b[1], b[2]);
+      gfx.tmpEuler.set(b[3], b[4], b[5]);
+      gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+      gfx.tmpScl.set(b[6], b[7], b[8]);
+      gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      brassBoxInst.setMatrixAt(i, gfx.tmpM4);
+    }
+    brassBoxInst.instanceMatrix.needsUpdate = true;
+    brassBoxInst.castShadow = false;
+    brassBoxInst.receiveShadow = true;
+    brassBoxInst.frustumCulled = false;
+    boat.add(brassBoxInst);
+
+    const brassPosts = [
+      [-0.78, 0.88, -1.78, 0.045, 0.42, 0.045],
+      [ 0.78, 0.88, -1.78, 0.045, 0.42, 0.045],
+      [ 0.0,  0.90, -2.85, 0.045, 0.46, 0.045],
+      [ 0.0,  1.08, -2.85, 0.14,  0.08, 0.14],
+    ];
+    const brassPostInst = new THREE.InstancedMesh(GEO.cyl8, MAT.brass, brassPosts.length);
+    for (let i = 0; i < brassPosts.length; i++) {
+      const p = brassPosts[i];
+      gfx.tmpV1.set(p[0], p[1], p[2]);
+      gfx.tmpQ.set(0, 0, 0, 1);
+      gfx.tmpScl.set(p[3], p[4], p[5]);
+      gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      brassPostInst.setMatrixAt(i, gfx.tmpM4);
+    }
+    brassPostInst.instanceMatrix.needsUpdate = true;
+    brassPostInst.castShadow = false;
+    brassPostInst.receiveShadow = true;
+    brassPostInst.frustumCulled = false;
+    boat.add(brassPostInst);
 
     // Console & sky-reflective tinted windshield
     addPart(boat, GEO.box, MAT.hullIvory, 1.56, 0.56, 0.92, 0, 0.94, -0.78, true);
-    addPart(boat, GEO.box, MAT.brass, 1.62, 0.07, 0.96, 0, 1.24, -0.78, true);
     addPart(boat, GEO.box, MAT.glass, 1.52, 0.56, 0.09, 0, 1.46, -1.12, false, 0.46, 0, 0);
     // Helm brass wheel
-    addPart(boat, GEO.torus, MAT.brass, 0.25, 0.25, 0.25, -0.34, 1.28, -0.25, true, 0.4, 0, 0);
+    addPart(boat, GEO.torus, MAT.brass, 0.25, 0.25, 0.25, -0.34, 1.28, -0.25, false, 0.4, 0, 0);
     // Stern bench & outboard engine
-    addPart(boat, GEO.box, MAT.woodDeck, 1.88, 0.22, 0.62, 0, 0.84, 1.65, true);
+    addPart(boat, GEO.box, MAT.woodDeck, 1.88, 0.22, 0.62, 0, 0.84, 1.65, false);
     addPart(boat, GEO.box, MAT.hullNavy, 0.52, 0.82, 0.62, 0, 0.78, 2.38, true);
-    addPart(boat, GEO.box, MAT.brass, 0.56, 0.08, 0.66, 0, 1.12, 2.38, true);
-    // Tackle chest & coiled rope
-    addPart(boat, GEO.box, MAT.scarfCoral, 0.56, 0.34, 0.36, -0.68, 0.86, 0.95, true);
-    addPart(boat, GEO.box, MAT.brass, 0.58, 0.06, 0.38, -0.68, 0.94, 0.95, true);
+    // Tackle chest
+    addPart(boat, GEO.box, MAT.scarfCoral, 0.56, 0.34, 0.36, -0.68, 0.86, 0.95, false);
     // Warm glowing bow brass lantern
-    addPart(boat, GEO.cyl8, MAT.brass, 0.14, 0.08, 0.14, 0, 1.08, -2.85, false);
     addPart(boat, GEO.cyl8, MAT.lanternGlow, 0.11, 0.24, 0.11, 0, 1.22, -2.85, false);
     addPart(boat, GEO.cone, MAT.brass, 0.16, 0.14, 0.16, 0, 1.38, -2.85, false);
 
@@ -1608,18 +1656,19 @@
     }
   }
 
-  // ===== BUILD 3D FISHING LINE & GLOWING BOBBER =====
+    // ===== BUILD 3D FISHING LINE (1 INSTANCED MESH) & GLOWING BOBBER =====
   function buildLineAndBobber(scene) {
     gfx.lineSegments = [];
-    for (let i = 0; i < 12; i++) {
-      const m = new THREE.Mesh(GEO.cyl8, MAT.lineMat);
-      m.visible = false;
-      scene.add(m);
-      gfx.lineSegments.push(m);
-    }
+    const lineInst = new THREE.InstancedMesh(GEO.cyl8, MAT.lineMat, 12);
+    lineInst.castShadow = false;
+    lineInst.receiveShadow = false;
+    lineInst.frustumCulled = false;
+    lineInst.count = 0;
+    scene.add(lineInst);
+    gfx.lineInst = lineInst;
 
     const bob = new THREE.Group();
-    addPart(bob, GEO.sphere, new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.18, metalness: 0.15, envMapIntensity: 1.4 }), 0.26, 0.26, 0.26, 0, 0.10, 0, true);
+    addPart(bob, GEO.sphere, new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.18, metalness: 0.15, envMapIntensity: 1.4 }), 0.26, 0.26, 0.26, 0, 0.10, 0, false);
     addPart(bob, GEO.sphere, MAT.hullIvory, 0.265, 0.14, 0.265, 0, -0.02, 0, false);
     addPart(bob, GEO.cyl8, MAT.brass, 0.035, 0.42, 0.035, 0, 0.32, 0, false);
     const beaconMat = new THREE.MeshStandardMaterial({
@@ -1632,91 +1681,125 @@
     gfx.bobberGroup = bob;
   }
 
-  // ===== BUILD 4 DISTINCT 3D SEA BIOME HORIZONS =====
-  function buildPalmTree(parent, x, y, z, scale, rotY) {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    g.rotation.y = rotY;
-    g.scale.setScalar(scale);
+  // ===== BUILD 4 DISTINCT 3D SEA BIOME HORIZONS (INSTANCED PALMS, CLOUDS, EMBERS) =====
+  function collectPalmTreeMats(trunkMats, frondMats, wx, wy, wz, scale, rotY) {
+    const rootM = new THREE.Matrix4();
+    gfx.tmpV1.set(wx, wy, wz);
+    gfx.tmpEuler.set(0, rotY, 0);
+    gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+    gfx.tmpScl.set(scale, scale, scale);
+    rootM.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+
     let px = 0;
     let py = 0;
     for (let i = 0; i < 5; i++) {
-      const seg = addPart(g, GEO.cylTaper, MAT.palmTrunk, 0.24 - i * 0.022, 0.95, 0.24 - i * 0.022, px, py + 0.45, 0, true, 0, 0, -0.12 * i);
+      const localM = new THREE.Matrix4();
+      const r = 0.24 - i * 0.022;
+      gfx.tmpV1.set(px, py + 0.45, 0);
+      gfx.tmpEuler.set(0, 0, -0.12 * i);
+      gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+      gfx.tmpScl.set(r, 0.95, r);
+      localM.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      trunkMats.push(rootM.clone().multiply(localM));
       px += 0.11 * i;
       py += 0.86;
-      void seg;
     }
     for (let f = 0; f < 6; f++) {
       const a = (f / 6) * Math.PI * 2;
-      const frond = new THREE.Group();
-      frond.position.set(px, py + 0.1, 0);
-      frond.rotation.y = a;
-      addPart(frond, GEO.cone6, MAT.palmLeaf, 0.42, 2.35, 0.12, 0, 0.15, 1.05, false, 1.25, 0, 0);
-      g.add(frond);
+      const pivM = new THREE.Matrix4();
+      gfx.tmpV1.set(px, py + 0.1, 0);
+      gfx.tmpEuler.set(0, a, 0);
+      gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+      gfx.tmpScl.set(1, 1, 1);
+      pivM.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+
+      const leafM = new THREE.Matrix4();
+      gfx.tmpV1.set(0, 0.15, 1.05);
+      gfx.tmpEuler.set(1.25, 0, 0);
+      gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+      gfx.tmpScl.set(0.42, 2.35, 0.12);
+      leafM.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      frondMats.push(rootM.clone().multiply(pivM).multiply(leafM));
     }
-    parent.add(g);
+  }
+
+  function buildInstFromMats(parent, geo, mat, mats) {
+    const im = new THREE.InstancedMesh(geo, mat, mats.length);
+    for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = false;
+    im.receiveShadow = false;
+    im.frustumCulled = false;
+    parent.add(im);
+    return im;
   }
 
   function buildSeaBiomes(scene) {
-    // 1. SUNNY REEF: Turquoise Coral Islets, Palms, Striped Lighthouse, Buoy, Seagulls, Clouds
+    // 1. SUNNY REEF: Turquoise Coral Islets, Instanced Palms, Lighthouse, Buoy, Seagulls, Instanced Clouds
     const reef = new THREE.Group();
-    const reefAnim = { clouds: [], gulls: [], buoy: null, beacon: null };
+    const reefAnim = { clouds: [], cloudInst: null, gulls: [], buoy: null, beacon: null };
+    const palmTrunks = [];
+    const palmFronds = [];
 
-    // Left Coral Islet + Lighthouse (framed heroically inside portrait 9:16 vista!)
     const leftIsle = new THREE.Group();
     leftIsle.position.set(-7.6, -0.55, -24);
     addPart(leftIsle, GEO.cylTaper, MAT.sand, 5.2, 2.2, 4.4, 0, 0.45, 0, false);
     addPart(leftIsle, GEO.dodeca, MAT.sand, 2.4, 1.5, 2.2, -1.4, 1.2, -0.6, false);
     addPart(leftIsle, GEO.dodeca, MAT.coralPink, 0.95, 0.72, 0.9, 3.1, 0.45, 1.8, false);
     addPart(leftIsle, GEO.dodeca, MAT.coralTeal, 0.85, 0.7, 0.8, 3.8, 0.4, 0.8, false);
-    // Striped maritime lighthouse
-    addPart(leftIsle, GEO.cylTaper, MAT.hullIvory, 0.86, 4.8, 0.86, 0.6, 3.8, -0.3, true);
+    addPart(leftIsle, GEO.cylTaper, MAT.hullIvory, 0.86, 4.8, 0.86, 0.6, 3.8, -0.3, false);
     addPart(leftIsle, GEO.cylTaper, MAT.lighthouseRed, 0.83, 1.0, 0.83, 0.6, 2.8, -0.3, false);
     addPart(leftIsle, GEO.cylTaper, MAT.lighthouseRed, 0.72, 0.95, 0.72, 0.6, 4.7, -0.3, false);
     addPart(leftIsle, GEO.cyl, MAT.brass, 0.80, 0.20, 0.80, 0.6, 6.25, -0.3, false);
     const beacon = addPart(leftIsle, GEO.cyl, MAT.lanternGlow, 0.46, 0.75, 0.46, 0.6, 6.70, -0.3, false);
     addPart(leftIsle, GEO.cone, MAT.lighthouseRed, 0.82, 0.92, 0.82, 0.6, 7.45, -0.3, false);
     reefAnim.beacon = beacon;
-    buildPalmTree(leftIsle, -2.0, 1.35, 0.6, 0.88, 0.8);
+    collectPalmTreeMats(palmTrunks, palmFronds, -7.6 - 2.0, -0.55 + 1.35, -24 + 0.6, 0.88, 0.8);
     reef.add(leftIsle);
 
-    // Right Tropical Coral Atoll + Twin Palms (framed cleanly in right horizon!)
     const rightIsle = new THREE.Group();
     rightIsle.position.set(8.2, -0.5, -26);
     addPart(rightIsle, GEO.cylTaper, MAT.sand, 5.8, 2.1, 4.8, 0, 0.4, 0, false);
     addPart(rightIsle, GEO.sphere, MAT.palmLeaf, 2.8, 1.15, 2.2, 0.8, 1.35, -0.5, false);
     addPart(rightIsle, GEO.dodeca, MAT.coralPink, 1.1, 0.78, 1.0, -3.2, 0.42, 1.8, false);
     addPart(rightIsle, GEO.dodeca, MAT.coralTeal, 0.95, 0.68, 0.9, -2.2, 0.38, 2.7, false);
-    buildPalmTree(rightIsle, -1.2, 1.35, 0.3, 1.05, -0.45);
-    buildPalmTree(rightIsle, 1.9, 1.5, -0.9, 0.88, 2.1);
+    collectPalmTreeMats(palmTrunks, palmFronds, 8.2 - 1.2, -0.5 + 1.35, -26 + 0.3, 1.05, -0.45);
+    collectPalmTreeMats(palmTrunks, palmFronds, 8.2 + 1.9, -0.5 + 1.5, -26 - 0.9, 0.88, 2.1);
     reef.add(rightIsle);
 
-    // Distant horizon coral islet with lone palm
     const farIsle = new THREE.Group();
     farIsle.position.set(0.4, -0.75, -46);
     addPart(farIsle, GEO.cylTaper, MAT.sand, 7.2, 1.8, 4.2, 0, 0.3, 0, false);
     addPart(farIsle, GEO.sphere, MAT.palmLeaf, 3.4, 1.1, 2.4, 0, 1.15, 0, false);
-    buildPalmTree(farIsle, 1.2, 1.2, 0.2, 1.0, 0.4);
+    collectPalmTreeMats(palmTrunks, palmFronds, 0.4 + 1.2, -0.75 + 1.2, -46 + 0.2, 1.0, 0.4);
     reef.add(farIsle);
 
-    // Bobbing maritime navigation buoy
+    buildInstFromMats(reef, GEO.cylTaper, MAT.palmTrunk, palmTrunks);
+    buildInstFromMats(reef, GEO.cone6, MAT.palmLeaf, palmFronds);
+
+    // Bobbing maritime navigation buoy (no shadow casting)
     const buoy = new THREE.Group();
     buoy.position.set(5.2, 0, -9.5);
-    addPart(buoy, GEO.cylTaper, MAT.lighthouseRed, 0.42, 0.62, 0.42, 0, 0.18, 0, true);
+    addPart(buoy, GEO.cylTaper, MAT.lighthouseRed, 0.42, 0.62, 0.42, 0, 0.18, 0, false);
     addPart(buoy, GEO.cyl, MAT.brass, 0.11, 0.78, 0.11, 0, 0.82, 0, false);
     addPart(buoy, GEO.sphereLow, MAT.lanternGlow, 0.14, 0.14, 0.14, 0, 1.28, 0, false);
     reef.add(buoy);
     reefAnim.buoy = buoy;
 
-    // Stylized sunlit clouds & circling seagulls
+    // Stylized sunlit clouds batched into 1 InstancedMesh (18 spheres -> 1 draw!)
+    const cloudInst = new THREE.InstancedMesh(GEO.sphereLow, MAT.cloudWhite, 18);
+    cloudInst.castShadow = false;
+    cloudInst.receiveShadow = false;
+    cloudInst.frustumCulled = false;
+    reef.add(cloudInst);
+    reefAnim.cloudInst = cloudInst;
     for (let i = 0; i < 6; i++) {
-      const cl = new THREE.Group();
-      cl.position.set(-22 + i * 9.5, 11.5 + (i % 3) * 2.2, -34 - (i % 2) * 12);
-      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 3.2, 1.25, 1.6, 0, 0, 0, false);
-      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 2.1, 1.05, 1.4, 2.0, -0.18, 0.2, false);
-      addPart(cl, GEO.sphereLow, MAT.cloudWhite, 2.2, 0.98, 1.3, -1.9, -0.22, -0.1, false);
-      reef.add(cl);
-      reefAnim.clouds.push({ g: cl, baseX: cl.position.x, spd: 0.42 + (i % 3) * 0.18 });
+      reefAnim.clouds.push({
+        baseX: -22 + i * 9.5,
+        y: 11.5 + (i % 3) * 2.2,
+        z: -34 - (i % 2) * 12,
+        spd: 0.42 + (i % 3) * 0.18,
+      });
     }
     for (let i = 0; i < 4; i++) {
       const gull = new THREE.Group();
@@ -1728,9 +1811,28 @@
     scene.add(reef);
     gfx.biomeGroups.reef = reef;
     gfx.biomeAnimators.reef = t => {
-      for (let i = 0; i < reefAnim.clouds.length; i++) {
-        const c = reefAnim.clouds[i];
-        c.g.position.x = ((c.baseX + t * c.spd + 36) % 72) - 36;
+      if (reefAnim.cloudInst) {
+        let ci = 0;
+        gfx.tmpQ.set(0, 0, 0, 1);
+        for (let i = 0; i < reefAnim.clouds.length; i++) {
+          const c = reefAnim.clouds[i];
+          const cx = ((c.baseX + t * c.spd + 36) % 72) - 36;
+          gfx.tmpV1.set(cx, c.y, c.z);
+          gfx.tmpScl.set(3.2, 1.25, 1.6);
+          gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+          reefAnim.cloudInst.setMatrixAt(ci++, gfx.tmpM4);
+
+          gfx.tmpV1.set(cx + 2.0, c.y - 0.18, c.z + 0.2);
+          gfx.tmpScl.set(2.1, 1.05, 1.4);
+          gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+          reefAnim.cloudInst.setMatrixAt(ci++, gfx.tmpM4);
+
+          gfx.tmpV1.set(cx - 1.9, c.y - 0.22, c.z - 0.1);
+          gfx.tmpScl.set(2.2, 0.98, 1.3);
+          gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+          reefAnim.cloudInst.setMatrixAt(ci++, gfx.tmpM4);
+        }
+        reefAnim.cloudInst.instanceMatrix.needsUpdate = true;
       }
       for (let i = 0; i < reefAnim.gulls.length; i++) {
         const b = reefAnim.gulls[i];
@@ -1816,9 +1918,13 @@
       addPart(st, GEO.box, MAT.lavaGlow, 0.32 * sc, 5.8 * sc, 0.32 * sc, 0.5 * sc, 3.2 * sc, 1.15 * sc, false, -0.25, 0.2, 0.1);
       caldera.add(st);
     }
+    const emberInst = new THREE.InstancedMesh(GEO.octa, MAT.lavaGlow, 18);
+    emberInst.castShadow = false;
+    emberInst.receiveShadow = false;
+    emberInst.frustumCulled = false;
+    caldera.add(emberInst);
     for (let i = 0; i < 18; i++) {
-      const em = addPart(caldera, GEO.octa, MAT.lavaGlow, 0.14, 0.22, 0.14, randRange(-12, 12), randRange(1, 12), randRange(-32, -8), false);
-      calderaAnim.embers.push({ m: em, bx: em.position.x, spd: randRange(1.2, 2.4), ph: randRange(0, 6.28) });
+      calderaAnim.embers.push({ bx: randRange(-12, 12), bz: randRange(-32, -8), spd: randRange(1.2, 2.4), ph: randRange(0, 6.28) });
     }
     caldera.visible = false;
     scene.add(caldera);
@@ -1826,10 +1932,14 @@
     gfx.biomeAnimators.caldera = t => {
       for (let i = 0; i < calderaAnim.embers.length; i++) {
         const e = calderaAnim.embers[i];
-        e.m.position.y = 0.6 + ((t * e.spd + e.ph * 2) % 14);
-        e.m.position.x = e.bx + Math.sin(t * 1.8 + e.ph) * 0.75;
-        e.m.rotation.y = t * 2.4 + e.ph;
+        gfx.tmpV1.set(e.bx + Math.sin(t * 1.8 + e.ph) * 0.75, 0.6 + ((t * e.spd + e.ph * 2) % 14), e.bz);
+        gfx.tmpEuler.set(0, t * 2.4 + e.ph, 0);
+        gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+        gfx.tmpScl.set(0.14, 0.22, 0.14);
+        gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+        emberInst.setMatrixAt(i, gfx.tmpM4);
       }
+      emberInst.instanceMatrix.needsUpdate = true;
     };
 
     // 4. COSMIC ABYSS: Floating Crystalline Astral Monoliths & Spinning Celestial Astrolabe Rings
@@ -2147,32 +2257,40 @@
     gfx.bossShadow = { g: boss, finMat, finMesh, wakeMesh, x: 6, z: -11, ang: 0.4, tease: false };
   }
 
-  // ===== 3D POOLED RIPPLES, WATER SPRAY & GOLD COINS =====
+  // ===== 3D POOLED RIPPLES & INSTANCED WATER SPRAY + GOLD COINS =====
   function init3DFXPools(scene) {
     gfx.ripples3D = [];
     for (let i = 0; i < 18; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xf0fbff, transparent: true, opacity: 0, depthWrite: false });
-      const m = new THREE.Mesh(GEO.ringFlat, mat); // Already pre-rotated -PI/2 on X!
+      const m = new THREE.Mesh(GEO.ringFlat, mat);
       m.visible = false;
       scene.add(m);
       gfx.ripples3D.push({ m, mat, active: false, x: 0, z: 0, age: 0, maxAge: 1, maxScale: 3.5 });
     }
 
     gfx.spray3D = [];
+    const sprayMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const sprayInst = new THREE.InstancedMesh(GEO.sphereLow, sprayMat, 84);
+    sprayInst.castShadow = false;
+    sprayInst.receiveShadow = false;
+    sprayInst.frustumCulled = false;
+    sprayInst.count = 0;
+    scene.add(sprayInst);
+    gfx.sprayInst = sprayInst;
     for (let i = 0; i < 84; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xecfbff, transparent: true, opacity: 0.92 });
-      const m = new THREE.Mesh(GEO.sphereLow, mat);
-      m.visible = false;
-      scene.add(m);
-      gfx.spray3D.push({ m, mat, active: false, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, sz: 0.12 });
+      gfx.spray3D.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, sz: 0.12, colorHex: 0xf2fcff });
     }
 
     gfx.coins3D = [];
+    const coinInst = new THREE.InstancedMesh(GEO.coin, MAT.coinGold, 36);
+    coinInst.castShadow = false;
+    coinInst.receiveShadow = false;
+    coinInst.frustumCulled = false;
+    coinInst.count = 0;
+    scene.add(coinInst);
+    gfx.coinInst = coinInst;
     for (let i = 0; i < 36; i++) {
-      const m = new THREE.Mesh(GEO.coin, MAT.coinGold);
-      m.visible = false;
-      scene.add(m);
-      gfx.coins3D.push({ m, active: false, vx: 0, vy: 0, vz: 0, life: 0, spin: 0 });
+      gfx.coins3D.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, spin: 0 });
     }
   }
 
@@ -2201,16 +2319,16 @@
         p.active = true;
         const ang = randRange(0, Math.PI * 2);
         const hSpd = randRange(0.8, power * 0.55);
-        p.m.position.set(x + randRange(-0.4, 0.4), y + 0.12, z + randRange(-0.4, 0.4));
+        p.x = x + randRange(-0.4, 0.4);
+        p.y = y + 0.12;
+        p.z = z + randRange(-0.4, 0.4);
         p.vx = Math.cos(ang) * hSpd;
         p.vz = Math.sin(ang) * hSpd;
         p.vy = randRange(power * 0.55, power * 1.15);
         p.life = randRange(0.45, 0.92);
         p.maxLife = p.life;
         p.sz = randRange(0.08, 0.20);
-        p.mat.color.setHex(colorHex || (Math.random() < 0.6 ? 0xf2fcff : 0x7dd3fc));
-        p.m.scale.setScalar(p.sz);
-        p.m.visible = true;
+        p.colorHex = colorHex || (Math.random() < 0.6 ? 0xf2fcff : 0x7dd3fc);
         spawned++;
       }
     }
@@ -2224,13 +2342,14 @@
       if (!c.active) {
         c.active = true;
         const ang = randRange(0, Math.PI * 2);
-        c.m.position.set(x + randRange(-0.5, 0.5), y + 0.4, z + randRange(-0.5, 0.5));
+        c.x = x + randRange(-0.5, 0.5);
+        c.y = y + 0.4;
+        c.z = z + randRange(-0.5, 0.5);
         c.vx = Math.cos(ang) * randRange(1.2, 3.8);
         c.vz = Math.sin(ang) * randRange(1.2, 3.8);
         c.vy = randRange(5.2, 9.6);
         c.life = randRange(0.75, 1.25);
         c.spin = randRange(0, Math.PI * 2);
-        c.m.visible = true;
         spawned++;
       }
     }
@@ -2338,14 +2457,14 @@
         canvas: ui.canvas,
         antialias: true,
         powerPreference: 'high-performance',
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.96;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
       gfx.renderer = renderer;
       gfx.webglOk = true;
 
@@ -2354,6 +2473,10 @@
       gfx.tmpV3 = new THREE.Vector3();
       gfx.tmpQ = new THREE.Quaternion();
       gfx.tmpUp = new THREE.Vector3(0, 1, 0);
+      gfx.tmpM4 = new THREE.Matrix4();
+      gfx.tmpScl = new THREE.Vector3();
+      gfx.tmpEuler = new THREE.Euler();
+      gfx.tmpCol = new THREE.Color();
 
       const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
       initShared3DAssets(maxAniso);
@@ -2365,7 +2488,7 @@
 
       // Procedural Sky Dome
       gfx.skyMat = createSkyDomeMaterial(false);
-      gfx.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(180, 28, 18), gfx.skyMat);
+      gfx.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), gfx.skyMat);
       scene.add(gfx.skyMesh);
 
       // Perspective Camera
@@ -2374,7 +2497,7 @@
       camera.lookAt(1.0, 0.4, -3.8);
       gfx.camera = camera;
 
-      // 3-Point Lighting + 2048x2048 PCFSoftShadowMap
+      // 3-Point Lighting + 1024x1024 PCFSoftShadowMap
       const hemi = new THREE.HemisphereLight(0xdff6ff, 0x2c8c99, 1.18);
       scene.add(hemi);
       gfx.hemi = hemi;
@@ -2382,8 +2505,8 @@
       const sun = new THREE.DirectionalLight(0xfff3d4, 1.65);
       sun.position.set(22, 34, -26);
       sun.castShadow = true;
-      sun.shadow.mapSize.width = 2048;
-      sun.shadow.mapSize.height = 2048;
+      sun.shadow.mapSize.width = 1024;
+      sun.shadow.mapSize.height = 1024;
       sun.shadow.camera.near = 6;
       sun.shadow.camera.far = 110;
       sun.shadow.camera.left = -22;
@@ -2400,8 +2523,8 @@
       scene.add(rim);
       gfx.rim = rim;
 
-      // Custom GLSL Animated 3D Ocean Surface
-      const oceanGeo = new THREE.PlaneGeometry(240, 240, 110, 110);
+      // Custom GLSL Animated 3D Ocean Surface (44x44 analytical-normal grid!)
+      const oceanGeo = new THREE.PlaneGeometry(240, 240, 44, 44);
       oceanGeo.rotateX(-Math.PI * 0.5);
       gfx.oceanMat = createOceanMaterial();
       gfx.oceanMesh = new THREE.Mesh(oceanGeo, gfx.oceanMat);
@@ -2415,13 +2538,22 @@
       buildAmbientFish3D(scene);
       init3DFXPools(scene);
 
-      // Host for the currently hooked / breaching 3D fish
       gfx.activeFishHost = new THREE.Group();
       scene.add(gfx.activeFishHost);
 
       resizeViewport();
       gfx.post = initPostProcessing(renderer);
       applySeaBiome(cloudState.activeWater);
+      try {
+        gfx.tmpCol.setHex(0xffffff);
+        if (gfx.sprayInst) { gfx.sprayInst.setColorAt(0, gfx.tmpCol); gfx.sprayInst.count = 1; }
+        if (gfx.coinInst) gfx.coinInst.count = 1;
+        if (gfx.lineInst) gfx.lineInst.count = 1;
+        renderer.compile(scene, camera);
+        if (gfx.sprayInst) gfx.sprayInst.count = 0;
+        if (gfx.coinInst) gfx.coinInst.count = 0;
+        if (gfx.lineInst) gfx.lineInst.count = 0;
+      } catch (_) {}
     } catch (_) {
       gfx.webglOk = false;
     }
@@ -2433,7 +2565,7 @@
     const h = Math.max(320, document.body.clientHeight || window.innerHeight || 1280);
     viewW = w;
     viewH = h;
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
     if (ui && ui.fxCanvas) {
       ui.fxCanvas.width = Math.round(w * fxDpr);
@@ -2450,8 +2582,8 @@
       if (gfx.post && gfx.post.enabled) {
         const rw = Math.max(2, Math.round(w * fxDpr));
         const rh = Math.max(2, Math.round(h * fxDpr));
-        const bw = Math.max(2, Math.round(rw * 0.45));
-        const bh = Math.max(2, Math.round(rh * 0.45));
+        const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+        const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
         gfx.post.sceneRT.setSize(rw, rh);
         gfx.post.bloomA.setSize(bw, bh);
         gfx.post.bloomB.setSize(bw, bh);
@@ -2509,14 +2641,23 @@
     return MICRO_QUESTS[idx];
   }
 
+  function setCachedText(k, el, val) {
+    if (hudCache[k] !== val) { hudCache[k] = val; el.textContent = val; }
+  }
+  function setCachedClass(k, el, cls, flag) {
+    const b = Boolean(flag);
+    if (hudCache[k] !== b) { hudCache[k] = b; el.classList.toggle(cls, b); }
+  }
+
   function updateQuestHud() {
     if (!ui || !ui.questBar) return;
     const q = getCurrentQuest();
     const prog = clamp(cloudState.questProgress || 0, 0, q.target);
-    ui.questText.textContent = q.label;
-    ui.questProg.textContent = `${prog}/${q.target}`;
-    ui.questFill.style.width = `${Math.round((prog / q.target) * 100)}%`;
-    ui.questBar.classList.toggle('complete', state.questCompleteFlash > 0);
+    setCachedText('qLbl', ui.questText, q.label);
+    setCachedText('qPrg', ui.questProg, `${prog}/${q.target}`);
+    const pctStr = `${Math.round((prog / q.target) * 100)}%`;
+    if (hudCache.qW !== pctStr) { hudCache.qW = pctStr; ui.questFill.style.width = pctStr; }
+    setCachedClass('qCmp', ui.questBar, 'complete', state.questCompleteFlash > 0);
   }
 
   function grantBaitReward(baitId, qty) {
@@ -3554,9 +3695,9 @@
       }
     }
 
-    // 6. Real 3D Segmented Catenary Fishing Line
+    // 6. Real 3D Segmented Catenary Fishing Line (1 InstancedMesh)
     const showLine = (state.bobberVisible || state.phase === 'LEAPING') && state.phase !== 'RECOVER' && state.phase !== 'IDLE' && state.phase !== 'CASTING';
-    if (gfx.rodTipAnchor && gfx.lineSegments.length) {
+    if (gfx.rodTipAnchor && gfx.lineInst) {
       if (showLine) {
         gfx.rodTipAnchor.getWorldPosition(gfx.tmpV1);
         let endX = state.bobberPos.x;
@@ -3569,7 +3710,9 @@
         }
         const taut = state.phase === 'REELING' || state.phase === 'BITE' || state.phase === 'LEAPING';
         const sag = taut ? 0.14 : 0.72;
-        const n = gfx.lineSegments.length;
+        const n = 12;
+        const rad = taut ? 0.018 : 0.013;
+        gfx.lineInst.count = n;
         for (let i = 0; i < n; i++) {
           const u0 = i / n;
           const u1 = (i + 1) / n;
@@ -3579,18 +3722,18 @@
           const x1 = lerp(gfx.tmpV1.x, endX, u1);
           const y1 = lerp(gfx.tmpV1.y, endY, u1) - Math.sin(u1 * Math.PI) * sag;
           const z1 = lerp(gfx.tmpV1.z, endZ, u1);
-          const seg = gfx.lineSegments[i];
-          seg.visible = true;
-          seg.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+          gfx.tmpV3.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
           gfx.tmpV2.set(x1 - x0, y1 - y0, z1 - z0);
           const len = Math.max(0.01, gfx.tmpV2.length());
-          seg.scale.set(taut ? 0.018 : 0.013, len, taut ? 0.018 : 0.013);
+          gfx.tmpScl.set(rad, len, rad);
           gfx.tmpV2.divideScalar(len);
           gfx.tmpQ.setFromUnitVectors(gfx.tmpUp, gfx.tmpV2);
-          seg.quaternion.copy(gfx.tmpQ);
+          gfx.tmpM4.compose(gfx.tmpV3, gfx.tmpQ, gfx.tmpScl);
+          gfx.lineInst.setMatrixAt(i, gfx.tmpM4);
         }
-      } else {
-        for (let i = 0; i < gfx.lineSegments.length; i++) gfx.lineSegments[i].visible = false;
+        gfx.lineInst.instanceMatrix.needsUpdate = true;
+      } else if (gfx.lineInst.count !== 0) {
+        gfx.lineInst.count = 0;
       }
     }
 
@@ -3612,7 +3755,7 @@
       if (sf.x > 11) sf.x = -11;
       if (sf.z < -18) sf.z = 2;
       if (sf.z > 3) sf.z = -17;
-      const wh = sampleWaveHeight(sf.x, sf.z, t, amp);
+      const wh = Math.sin(sf.x * 0.28 + sf.z * 0.16 + t * 1.45) * 0.24 * amp;
       sf.g.position.set(sf.x, wh + sf.depth, sf.z);
       sf.g.rotation.y = sf.ang;
       sf.tail.rotation.y = Math.sin(t * 7.5 + sf.phase) * 0.42;
@@ -3688,43 +3831,71 @@
       r.mat.opacity = (1 - p) * 0.78;
     }
 
+    let sprayActive = 0;
+    gfx.tmpQ.set(0, 0, 0, 1);
     for (let i = 0; i < gfx.spray3D.length; i++) {
       const p = gfx.spray3D[i];
       if (!p.active) continue;
       p.life -= dt;
-      if (p.life <= 0) { p.active = false; p.m.visible = false; continue; }
+      if (p.life <= 0) { p.active = false; continue; }
       p.vy -= 13.5 * dt;
-      p.m.position.x += p.vx * dt;
-      p.m.position.y += p.vy * dt;
-      p.m.position.z += p.vz * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
       const k = clamp(p.life / p.maxLife, 0, 1);
-      p.m.scale.setScalar(p.sz * k);
-      p.mat.opacity = k * 0.9;
+      const s = p.sz * k;
+      gfx.tmpV1.set(p.x, p.y, p.z);
+      gfx.tmpScl.set(s, s, s);
+      gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      gfx.sprayInst.setMatrixAt(sprayActive, gfx.tmpM4);
+      gfx.tmpCol.setHex(p.colorHex);
+      gfx.sprayInst.setColorAt(sprayActive, gfx.tmpCol);
+      sprayActive++;
+    }
+    if (gfx.sprayInst) {
+      gfx.sprayInst.count = sprayActive;
+      if (sprayActive > 0) {
+        gfx.sprayInst.instanceMatrix.needsUpdate = true;
+        if (gfx.sprayInst.instanceColor) gfx.sprayInst.instanceColor.needsUpdate = true;
+      }
     }
 
+    let coinActive = 0;
     for (let i = 0; i < gfx.coins3D.length; i++) {
       const c = gfx.coins3D[i];
       if (!c.active) continue;
       c.life -= dt;
       if (c.life <= 0) {
         c.active = false;
-        c.m.visible = false;
         SFX.coin(state.coinStep++);
         continue;
       }
       c.vy -= 12.8 * dt;
-      c.m.position.x += c.vx * dt;
-      c.m.position.y += c.vy * dt;
-      c.m.position.z += c.vz * dt;
-      c.m.rotation.y += dt * 9.5;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.z += c.vz * dt;
+      c.spin += dt * 9.5;
+      gfx.tmpV1.set(c.x, c.y, c.z);
+      gfx.tmpEuler.set(0, c.spin, 0);
+      gfx.tmpQ.setFromEuler(gfx.tmpEuler);
+      gfx.tmpScl.set(1, 1, 1);
+      gfx.tmpM4.compose(gfx.tmpV1, gfx.tmpQ, gfx.tmpScl);
+      gfx.coinInst.setMatrixAt(coinActive++, gfx.tmpM4);
+    }
+    if (gfx.coinInst) {
+      gfx.coinInst.count = coinActive;
+      if (coinActive > 0) gfx.coinInst.instanceMatrix.needsUpdate = true;
     }
 
     // 10. Dynamic Camera Framing & Smooth Tension Zoom (1.0 -> 1.15)
     if (gfx.camera) {
       const aspect = viewW / Math.max(1, viewH);
       const baseFov = aspect < 0.75 ? 49 : 41;
-      gfx.camera.fov = baseFov / state.camZoom;
-      gfx.camera.updateProjectionMatrix();
+      const targetFov = baseFov / state.camZoom;
+      if (Math.abs(targetFov - gfx.camera.fov) > 0.002) {
+        gfx.camera.fov = targetFov;
+        gfx.camera.updateProjectionMatrix();
+      }
 
       let camX = -0.35;
       let camY = 5.85;
@@ -4234,12 +4405,12 @@
     ui.shareOverlay.classList.remove('hidden');
   }
 
-  // ===== HUD, DOCK & MODAL RENDERERS =====
+  // ===== HUD, DOCK & MODAL RENDERERS (CACHED DOM WRITES) =====
   function updateSurgeHud() {
     if (!ui || !ui.surgeBanner) return;
-    ui.surgeBanner.classList.toggle('hidden', !state.surgeActive);
+    setCachedClass('sHid', ui.surgeBanner, 'hidden', !state.surgeActive);
     if (state.surgeActive) {
-      ui.surgeTimer.textContent = Math.max(1, Math.ceil(state.surgeTimer)) + 's';
+      setCachedText('sTim', ui.surgeTimer, Math.max(1, Math.ceil(state.surgeTimer)) + 's');
     }
   }
 
@@ -4250,40 +4421,40 @@
     const bait = getActiveBaitDef();
     const sm = getStreakMeta(state.catchStreak);
 
-    ui.cashVal.textContent = formatMoney(Math.round(state.displayCash));
-    ui.rodNameText.textContent = rod.name;
-    ui.waterTagText.textContent = water.name.toUpperCase();
-    ui.bestiaryCount.textContent = `${getBestiaryCount()}/${FISH_CATALOG.length}`;
-    ui.muteIcon.innerHTML = cloudState.soundOn ? ICONS.soundOn : ICONS.soundOff;
+    setCachedText('cash', ui.cashVal, formatMoney(Math.round(state.displayCash)));
+    setCachedText('rodN', ui.rodNameText, rod.name);
+    setCachedText('watT', ui.waterTagText, water.name.toUpperCase());
+    setCachedText('bestC', ui.bestiaryCount, `${getBestiaryCount()}/${FISH_CATALOG.length}`);
+    if (hudCache.snd !== cloudState.soundOn) {
+      hudCache.snd = cloudState.soundOn;
+      ui.muteIcon.innerHTML = cloudState.soundOn ? ICONS.soundOn : ICONS.soundOff;
+    }
 
     if (bait) {
-      ui.baitNameText.textContent = `${bait.name} x${cloudState.baits[bait.id]}`;
-      ui.baitPill.classList.remove('hidden');
+      setCachedText('baitT', ui.baitNameText, `${bait.name} x${cloudState.baits[bait.id]}`);
+      setCachedClass('baitH', ui.baitPill, 'hidden', false);
     } else {
-      ui.baitPill.classList.add('hidden');
+      setCachedClass('baitH', ui.baitPill, 'hidden', true);
     }
 
-    if (sm.label) {
-      ui.streakText.textContent = sm.label;
-      ui.streakBadge.className = 'streak-badge' + (sm.tierClass ? ' ' + sm.tierClass : '');
-    } else {
-      ui.streakBadge.className = 'streak-badge hidden';
-    }
+    const strCls = sm.label ? ('streak-badge' + (sm.tierClass ? ' ' + sm.tierClass : '')) : 'streak-badge hidden';
+    if (sm.label) setCachedText('strT', ui.streakText, sm.label);
+    if (hudCache.strCls !== strCls) { hudCache.strCls = strCls; ui.streakBadge.className = strCls; }
 
-    ui.hudBottom.classList.toggle('reeling-dim', state.phase === 'REELING' || state.phase === 'BITE');
+    setCachedClass('reelD', ui.hudBottom, 'reeling-dim', state.phase === 'REELING' || state.phase === 'BITE');
 
     const nextRod = RODS[cloudState.rodIdx + 1];
     if (nextRod) {
-      ui.rodDockSub.textContent = `Next ${formatMoney(nextRod.cost)}`;
-      ui.rodNotifyDot.classList.toggle('hidden', cloudState.cash < nextRod.cost);
+      setCachedText('rodSub', ui.rodDockSub, `Next ${formatMoney(nextRod.cost)}`);
+      setCachedClass('rodDot', ui.rodNotifyDot, 'hidden', cloudState.cash < nextRod.cost);
     } else {
-      ui.rodDockSub.textContent = 'Max Tier';
-      ui.rodNotifyDot.classList.add('hidden');
+      setCachedText('rodSub', ui.rodDockSub, 'Max Tier');
+      setCachedClass('rodDot', ui.rodNotifyDot, 'hidden', true);
     }
 
     const totalBaits = (cloudState.baits.worm || 0) + (cloudState.baits.shrimp || 0) + (cloudState.baits.chum || 0);
-    ui.baitDockSub.textContent = totalBaits > 0 ? `${totalBaits} casts left` : 'From $60';
-    ui.baitNotifyDot.classList.toggle('hidden', !(totalBaits === 0 && cloudState.cash >= BAITS[0].cost));
+    setCachedText('baitSub', ui.baitDockSub, totalBaits > 0 ? `${totalBaits} casts left` : 'From $60');
+    setCachedClass('baitDot', ui.baitNotifyDot, 'hidden', !(totalBaits === 0 && cloudState.cash >= BAITS[0].cost));
 
     renderWaterDock();
     updateSurgeHud();
@@ -4292,6 +4463,15 @@
 
   function renderWaterDock() {
     if (!ui || !ui.waterDock) return;
+    let sig = cloudState.activeWater + '|';
+    for (let i = 0; i < WATERS.length; i++) {
+      const w = WATERS[i];
+      const u = cloudState.unlockedWaters.indexOf(w.id) !== -1;
+      const can = !u && cloudState.cash >= w.unlockCost;
+      sig += (u ? '1' : (can ? '2' : '0'));
+    }
+    if (hudCache.waterDockSig === sig) return;
+    hudCache.waterDockSig = sig;
     ui.waterDock.innerHTML = '';
     for (let i = 0; i < WATERS.length; i++) {
       const w = WATERS[i];
@@ -4754,8 +4934,25 @@
   // ===== FRAME LOOP =====
   let lastTs = 0;
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.67;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (!perfGuard.tripped && gfx.post && gfx.post.enabled && dtMs > 0 && dtMs < 150) {
+      if (perfGuard.warmup > 0) {
+        perfGuard.warmup--;
+      } else {
+        perfGuard.accumMs += dtMs;
+        perfGuard.frames++;
+        if (perfGuard.frames >= 25) {
+          if (perfGuard.accumMs / perfGuard.frames > 24) {
+            gfx.post.enabled = false;
+            perfGuard.tripped = true;
+          }
+          perfGuard.accumMs = 0;
+          perfGuard.frames = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     render3D();
     renderOverlay2D();
@@ -4958,7 +5155,8 @@
       if (ui && ui.chestOverlay) ui.chestOverlay.classList.add('hidden');
       state.modalOpen = null;
       state.floatingTexts = [];
-      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; gfx.coins3D[i].m.visible = false; }
+      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; }
+      if (gfx.coinInst) gfx.coinInst.count = 0;
       for (let i = 0; i < gfx.ripples3D.length; i++) { gfx.ripples3D[i].active = false; gfx.ripples3D[i].m.visible = false; }
       const fish = getFishById(fishId || 'reef_megalodon');
       state.hookedFish = fish;
@@ -4991,7 +5189,8 @@
       if (ui && ui.catchOverlay) ui.catchOverlay.classList.add('hidden');
       state.modalOpen = null;
       state.floatingTexts = [];
-      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; gfx.coins3D[i].m.visible = false; }
+      for (let i = 0; i < gfx.coins3D.length; i++) { gfx.coins3D[i].active = false; }
+      if (gfx.coinInst) gfx.coinInst.count = 0;
       for (let i = 0; i < gfx.ripples3D.length; i++) { gfx.ripples3D[i].active = false; gfx.ripples3D[i].m.visible = false; }
       const fish = getFishById(fishId || (cloudState.activeWater === 'abyss' ? 'galaxy_kraken' : 'reef_megalodon'));
       const mut = MUTATIONS.find(m => m.key === mutationKey) || MUTATIONS[1];

@@ -2,7 +2,7 @@
 :root {
   --font-display: "Arial Black", "Impact", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
   --font-ui: "SF Pro Rounded", "Trebuchet MS", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --concrete: rgba(250, 247, 240, 0.90);
+  --concrete: rgba(250, 247, 240, 0.95);
   --concrete-solid: #faf7f0;
   --concrete-mid: #ebe4d5;
   --concrete-edge: #d2c8b6;
@@ -109,8 +109,6 @@ html, body {
   border-bottom: 3px solid var(--concrete-edge);
   border-radius: 12px;
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 /* ===== TOP BAR ===== */
@@ -455,12 +453,10 @@ html, body {
   text-align: center;
   padding: 12px 22px 11px;
   border-radius: 14px;
-  background: rgba(250, 247, 240, 0.90);
+  background: rgba(250, 247, 240, 0.95);
   border: 1.5px solid rgba(31, 36, 41, 0.2);
   border-bottom: 4px solid var(--amber);
   box-shadow: 0 12px 30px rgba(31, 36, 41, 0.22);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .title-hazard-bar {
@@ -709,9 +705,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(31, 36, 41, 0.44);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(31, 36, 41, 0.66);
 }
 
 .modal-card {

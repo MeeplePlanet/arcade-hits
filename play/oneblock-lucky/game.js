@@ -6,7 +6,7 @@
   // ===== CONFIG & GAMEPLAY DATA =====
   const DEFAULT_CONFIG = {
     mineSpeed: 1.0,
-    voidDurationSec: 45,
+    voidDurationSec: 52,
     hazardIntensity: 1.0,
     luckyJackpotRate: 1.0,
   };
@@ -144,9 +144,9 @@
       return {
         tier: 1,
         bedName: 'RED WOOL BED',
-        bedHp: 100,
+        bedHp: 140,
         cashMult: 1,
-        voidSec: baseVoid,
+        voidSec: Math.max(50, baseVoid),
         stoneKey: 'crimsonStone',
         bedColor: '#dc2626',
         brazierColor: '#ff7b24',
@@ -159,9 +159,9 @@
       return {
         tier: 2,
         bedName: 'CRIMSON FORTRESS',
-        bedHp: 175,
+        bedHp: 230,
         cashMult: 2,
-        voidSec: baseVoid + 3,
+        voidSec: Math.max(54, baseVoid + 4),
         stoneKey: 'netherBrick',
         bedColor: '#ea580c',
         brazierColor: '#f59e0b',
@@ -174,9 +174,9 @@
       return {
         tier: 3,
         bedName: 'ENDSTONE VAULT',
-        bedHp: 280,
+        bedHp: 350,
         cashMult: 3.5,
-        voidSec: baseVoid + 5,
+        voidSec: Math.max(58, baseVoid + 8),
         stoneKey: 'endstone',
         bedColor: '#e11d48',
         brazierColor: '#facc15',
@@ -189,9 +189,9 @@
     return {
       tier: t,
       bedName: t === 4 ? 'OBSIDIAN CITADEL' : `NETHERITE SPIRE ${t}`,
-      bedHp: Math.round(420 * Math.pow(1.4, extra)),
+      bedHp: Math.round(500 * Math.pow(1.42, extra)),
       cashMult: Math.round(5 * Math.pow(1.9, extra)),
-      voidSec: baseVoid + 7 + Math.min(12, extra * 2),
+      voidSec: Math.max(60, baseVoid + 10) + Math.min(15, extra * 2),
       stoneKey: 'obsidianFort',
       bedColor: '#9333ea',
       brazierColor: '#c084fc',
@@ -573,20 +573,44 @@
     bridgeGroup: null,
     bridgeSlabs: [],
     bridgeGuides: [],
+    bridgePlankInst: null,
+    bridgeCurbInst: null,
+    bridgePostInst: null,
+    bridgeGuidesInst: null,
+    bridgeDirty: true,
 
     enemyGroup: null,
     enemyStoneMeshes: [],
+    enemyStoneInst: null,
     enemyBrazierFlames: [],
     bedGroup: null,
     bedBlanketMesh: null,
     bedHaloGroup: null,
 
     clouds: [],
+    cloudInst: null,
     bgIslets: [],
+    bgIsletBatches: [],
+    debrisInst: null,
+    debrisMats: Object.create(null),
     entityGroup: null,
     fxGroup: null,
     projVec: new THREE.Vector3(),
   };
+
+  const _m4 = new THREE.Matrix4();
+  const _vPos = new THREE.Vector3();
+  const _vScl = new THREE.Vector3();
+  const _qId = new THREE.Quaternion();
+  const _qTmp = new THREE.Quaternion();
+  const _eTmp = new THREE.Euler();
+  const _cTmp = new THREE.Color();
+  const DAY_FOG_COL = new THREE.Color('#9cd8ff');
+  const STORM_FOG_COL = new THREE.Color('#270d4a');
+  const BLOOM_SCALE = 0.35;
+  const MAX_DPR = 1.5;
+  const perfGuard = { warmup: 10, accumMs: 0, frames: 0, tripped: false };
+  const hudCache = Object.create(null);
 
   function hash2(x, y, seed) {
     let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
@@ -1228,6 +1252,7 @@
     gfx.geos.box1 = new THREE.BoxGeometry(1, 1, 1);
     gfx.geos.plane1 = new THREE.PlaneGeometry(1, 1);
     gfx.geos.diamond = new THREE.OctahedronGeometry(0.28, 0);
+    gfx.geos.shockRing = new THREE.RingGeometry(0.62, 0.95, 16);
   }
 
   // ===== BSL-SHADER GOLDEN-HOUR VOXEL SKY DOME =====
@@ -1322,8 +1347,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+      const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1333,7 +1358,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: hasFloatFBO ? 2 : 0,
       });
       const bloomOpts = {
         type: THREE.HalfFloatType,
@@ -1495,6 +1520,24 @@
     return m;
   }
 
+  function buildVoxelInstancedBatch(parent, items, mat, castShadow = true, receiveShadow = true) {
+    if (!items.length) return null;
+    const inst = new THREE.InstancedMesh(gfx.geos.box1, mat, items.length);
+    for (let i = 0; i < items.length; i++) {
+      const b = items[i];
+      _vPos.set(b[0], b[1], b[2]);
+      _vScl.set(b[3], b[4], b[5]);
+      _m4.compose(_vPos, _qId, _vScl);
+      inst.setMatrixAt(i, _m4);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = castShadow;
+    inst.receiveShadow = receiveShadow;
+    inst.frustumCulled = false;
+    parent.add(inst);
+    return inst;
+  }
+
   function addContactAO(parent, x, y, z, sx, sz) {
     const m = new THREE.Mesh(gfx.geos.plane1, gfx.mats.contactAO);
     m.rotation.x = -Math.PI * 0.5;
@@ -1507,13 +1550,22 @@
   function buildPlayerIsland() {
     const g = new THREE.Group();
     const M = gfx.mats;
+    const batches = {
+      grassBlock: [],
+      dirt: [],
+      cobble: [],
+      diamondOre: [],
+      obsidian: [],
+      oakLog: [],
+    };
+    const pushB = (key, x, y, z, sx = 1, sy = 1, sz = 1) => batches[key].push([x, y, z, sx, sy, sz]);
 
     // Top grassy platform (y = -0.5 -> top surface at y = 0)
     for (let x = -3; x <= 3; x++) {
       for (let z = 5; z <= 11; z++) {
         const dz = z - HOME_Z;
-        if (Math.abs(x) === 3 && Math.abs(dz) === 3) continue; // Sculpted voxel corners
-        addVoxelBlock(g, x, -0.5, z, M.grassBlock);
+        if (Math.abs(x) === 3 && Math.abs(dz) === 3) continue;
+        pushB('grassBlock', x, -0.5, z);
       }
     }
 
@@ -1521,63 +1573,63 @@
     for (let x = -2; x <= 2; x++) {
       for (let z = 6; z <= 10; z++) {
         const isEdgeOre = (x === 2 && z === 6) || (x === -2 && z === 7);
-        addVoxelBlock(g, x, -1.5, z, isEdgeOre ? M.diamondOre : M.dirt);
+        pushB(isEdgeOre ? 'diamondOre' : 'dirt', x, -1.5, z);
       }
     }
-    // Extra organic hanging dirt blocks
-    addVoxelBlock(g, -3, -1.5, 8, M.dirt);
-    addVoxelBlock(g, 3, -1.5, 8, M.cobble);
-    addVoxelBlock(g, 0, -1.5, 5, M.cobble);
+    pushB('dirt', -3, -1.5, 8);
+    pushB('cobble', 3, -1.5, 8);
+    pushB('cobble', 0, -1.5, 5);
 
     // Cobblestone & Diamond Ore core (y = -2.5)
     for (let x = -1; x <= 1; x++) {
       for (let z = 7; z <= 9; z++) {
         const isOre = (x === 1 && z === 7);
-        addVoxelBlock(g, x, -2.5, z, isOre ? M.diamondOre : M.cobble);
+        pushB(isOre ? 'diamondOre' : 'cobble', x, -2.5, z);
       }
     }
-    addVoxelBlock(g, 0, -2.5, 6, M.cobble);
+    pushB('cobble', 0, -2.5, 6);
 
-    // Tapering Obsidian Bedrock Spire (y = -3.5 .. -4.4)
-    addVoxelBlock(g, 0, -3.5, 8, M.obsidian);
-    addVoxelBlock(g, -1, -3.5, 8, M.cobble, 0.85, 0.8, 0.85);
-    addVoxelBlock(g, 0, -4.35, 8, M.obsidian, 0.72, 0.85, 0.72);
+    // Tapering Obsidian Bedrock Spire
+    pushB('obsidian', 0, -3.5, 8);
+    pushB('cobble', -1, -3.5, 8, 0.85, 0.8, 0.85);
+    pushB('obsidian', 0, -4.35, 8, 0.72, 0.85, 0.72);
 
     // Pedestal under the Lucky OneBlock
-    addVoxelBlock(g, BLOCK_POS.x, 0.08, BLOCK_POS.z, M.obsidian, 2.08, 0.16, 2.08, true, true);
+    pushB('obsidian', BLOCK_POS.x, 0.08, BLOCK_POS.z, 2.08, 0.16, 2.08);
     addContactAO(g, BLOCK_POS.x, 0.17, BLOCK_POS.z, 2.35, 2.35);
 
-    // Swaying Voxel Oak Tree (back-left corner)
+    // Swaying Voxel Oak Tree trunk & canopy
     const tx = -2.55;
     const tz = 9.75;
     addContactAO(g, tx, 0.015, tz, 2.1, 2.1);
-    addVoxelBlock(g, tx, 0.5, tz, M.oakLog, 0.78, 1.0, 0.78);
-    addVoxelBlock(g, tx, 1.5, tz, M.oakLog, 0.78, 1.0, 0.78);
-    addVoxelBlock(g, tx, 2.4, tz, M.oakLog, 0.78, 0.85, 0.78);
+    pushB('oakLog', tx, 0.5, tz, 0.78, 1.0, 0.78);
+    pushB('oakLog', tx, 1.5, tz, 0.78, 1.0, 0.78);
+    pushB('oakLog', tx, 2.4, tz, 0.78, 0.85, 0.78);
 
     const canopy = new THREE.Group();
     canopy.position.set(tx, 2.7, tz);
-    // Layered blocky Minecraft canopy
+    const leafItems = [];
     for (let cx = -1; cx <= 1; cx++) {
       for (let cz = -1; cz <= 1; cz++) {
         if (Math.abs(cx) === 1 && Math.abs(cz) === 1) {
-          addVoxelBlock(canopy, cx * 0.86, 0.35, cz * 0.86, M.oakLeaves, 0.88, 0.82, 0.88);
+          leafItems.push([cx * 0.86, 0.35, cz * 0.86, 0.88, 0.82, 0.88]);
         } else {
-          addVoxelBlock(canopy, cx * 0.86, 0.45, cz * 0.86, M.oakLeaves, 0.94, 0.94, 0.94);
+          leafItems.push([cx * 0.86, 0.45, cz * 0.86, 0.94, 0.94, 0.94]);
         }
       }
     }
-    addVoxelBlock(canopy, 0, 1.25, 0, M.oakLeaves, 1.55, 0.88, 1.55);
-    addVoxelBlock(canopy, 0.15, 1.9, -0.1, M.oakLeaves, 0.92, 0.65, 0.92);
+    leafItems.push([0, 1.25, 0, 1.55, 0.88, 1.55]);
+    leafItems.push([0.15, 1.9, -0.1, 0.92, 0.65, 0.92]);
+    buildVoxelInstancedBatch(canopy, leafItems, M.oakLeaves, true, true);
     g.add(canopy);
     gfx.treeCanopy = canopy;
 
-    // 2 Glowing Voxel Torches flanking the sky bridge entrance (HDR bloom!)
+    // 2 Glowing Voxel Torches flanking bridge entrance
     const torchCoords = [[-2.45, 5.55], [2.45, 5.55]];
     gfx.torchFlames = [];
     for (let i = 0; i < torchCoords.length; i++) {
       const [px, pz] = torchCoords[i];
-      addVoxelBlock(g, px, 0.42, pz, M.oakLog, 0.22, 0.84, 0.22);
+      pushB('oakLog', px, 0.42, pz, 0.22, 0.84, 0.22);
       const flame = new THREE.Mesh(gfx.geos.box1, M.torchFlame);
       flame.position.set(px, 0.96, pz);
       flame.scale.set(0.28, 0.30, 0.28);
@@ -1585,9 +1637,16 @@
       gfx.torchFlames.push(flame);
     }
 
-    // Small decorative grass tufts & corner rock on right side
-    addVoxelBlock(g, 2.55, 0.22, 9.75, M.cobble, 0.68, 0.44, 0.68);
-    addVoxelBlock(g, 2.05, 0.18, 10.15, M.diamondOre, 0.52, 0.36, 0.52);
+    // Corner decorative blocks
+    pushB('cobble', 2.55, 0.22, 9.75, 0.68, 0.44, 0.68);
+    pushB('diamondOre', 2.05, 0.18, 10.15, 0.52, 0.36, 0.52);
+
+    buildVoxelInstancedBatch(g, batches.grassBlock, M.grassBlock, true, true);
+    buildVoxelInstancedBatch(g, batches.dirt, M.dirt, true, true);
+    buildVoxelInstancedBatch(g, batches.cobble, M.cobble, true, true);
+    buildVoxelInstancedBatch(g, batches.diamondOre, M.diamondOre, true, true);
+    buildVoxelInstancedBatch(g, batches.obsidian, M.obsidian, true, true);
+    buildVoxelInstancedBatch(g, batches.oakLog, M.oakLog, true, true);
 
     gfx.scene.add(g);
     gfx.homeGroup = g;
@@ -1672,50 +1731,49 @@
     // Articulated Legs
     const legL = new THREE.Group();
     legL.position.set(-0.18, 0.72, 0);
-    addVoxelBlock(legL, 0, -0.32, 0, pantsMat, 0.30, 0.52, 0.32);
-    addVoxelBlock(legL, 0, -0.62, 0.02, bootMat, 0.32, 0.20, 0.36);
+    addVoxelBlock(legL, 0, -0.32, 0, pantsMat, 0.30, 0.52, 0.32, true, true);
+    addVoxelBlock(legL, 0, -0.62, 0.02, bootMat, 0.32, 0.20, 0.36, false, true);
     root.add(legL);
 
     const legR = new THREE.Group();
     legR.position.set(0.18, 0.72, 0);
-    addVoxelBlock(legR, 0, -0.32, 0, pantsMat, 0.30, 0.52, 0.32);
-    addVoxelBlock(legR, 0, -0.62, 0.02, bootMat, 0.32, 0.20, 0.36);
+    addVoxelBlock(legR, 0, -0.32, 0, pantsMat, 0.30, 0.52, 0.32, true, true);
+    addVoxelBlock(legR, 0, -0.62, 0.02, bootMat, 0.32, 0.20, 0.36, false, true);
     root.add(legR);
 
     // Torso + Armor Chestplate
     const torso = new THREE.Group();
     torso.position.set(0, 1.12, 0);
-    addVoxelBlock(torso, 0, 0, 0, armorMat, 0.72, 0.78, 0.42);
-    addVoxelBlock(torso, 0, 0.08, 0.22, trimMat, 0.54, 0.38, 0.06); // Chest emblem plate
-    addVoxelBlock(torso, 0, -0.32, 0, trimMat, 0.74, 0.12, 0.45); // Belt
+    addVoxelBlock(torso, 0, 0, 0, armorMat, 0.72, 0.78, 0.42, true, true);
+    addVoxelBlock(torso, 0, 0.08, 0.22, trimMat, 0.54, 0.38, 0.06, false, true);
+    addVoxelBlock(torso, 0, -0.32, 0, trimMat, 0.74, 0.12, 0.45, false, true);
     root.add(torso);
 
-    // Head + Helmet
+    // Head + Helmet (single-mat head cube + crisp front face plane -> 3 draws vs 12!)
     const head = new THREE.Group();
     head.position.set(0, 1.82, 0);
-    const headMats = [hairMat, hairMat, hairMat, skinMat, gfx.mats.heroFace, hairMat];
-    const headCube = new THREE.Mesh(gfx.geos.box1, headMats);
-    headCube.scale.set(0.64, 0.64, 0.64);
-    headCube.castShadow = true;
-    head.add(headCube);
-    // Helmet Crown & Side Guards
-    addVoxelBlock(head, 0, 0.28, 0, armorMat, 0.70, 0.18, 0.70);
-    addVoxelBlock(head, 0, 0.12, -0.32, armorMat, 0.70, 0.38, 0.08);
-    addVoxelBlock(head, 0, 0.24, 0.33, trimMat, 0.46, 0.10, 0.08); // Visor brow
+    addVoxelBlock(head, 0, 0, 0, hairMat, 0.64, 0.64, 0.64, true, true);
+    const facePlane = new THREE.Mesh(gfx.geos.plane1, gfx.mats.heroFace);
+    facePlane.position.set(0, 0, 0.325);
+    facePlane.scale.set(0.64, 0.64, 1);
+    head.add(facePlane);
+    addVoxelBlock(head, 0, 0.28, 0, armorMat, 0.70, 0.18, 0.70, false, true);
+    addVoxelBlock(head, 0, 0.12, -0.32, armorMat, 0.70, 0.38, 0.08, false, true);
+    addVoxelBlock(head, 0, 0.24, 0.33, trimMat, 0.46, 0.10, 0.08, false, true);
     root.add(head);
 
     // Left Arm
     const armL = new THREE.Group();
     armL.position.set(-0.52, 1.40, 0);
-    addVoxelBlock(armL, 0, 0.02, 0, armorMat, 0.32, 0.26, 0.36); // Pauldron
-    addVoxelBlock(armL, 0, -0.28, 0, skinMat, 0.26, 0.52, 0.26);
+    addVoxelBlock(armL, 0, 0.02, 0, armorMat, 0.32, 0.26, 0.36, false, true);
+    addVoxelBlock(armL, 0, -0.28, 0, skinMat, 0.26, 0.52, 0.26, true, true);
     root.add(armL);
 
-    // Right Arm + Articulated 3D Voxel Pickaxe!
+    // Right Arm + Articulated 3D Voxel Pickaxe
     const armR = new THREE.Group();
     armR.position.set(0.52, 1.40, 0);
-    addVoxelBlock(armR, 0, 0.02, 0, armorMat, 0.32, 0.26, 0.36); // Pauldron
-    addVoxelBlock(armR, 0, -0.28, 0, skinMat, 0.26, 0.52, 0.26);
+    addVoxelBlock(armR, 0, 0.02, 0, armorMat, 0.32, 0.26, 0.36, false, true);
+    addVoxelBlock(armR, 0, -0.28, 0, skinMat, 0.26, 0.52, 0.26, true, true);
 
     const pick = new THREE.Group();
     pick.position.set(0.02, -0.46, 0.22);
@@ -1731,15 +1789,15 @@
       envMapIntensity: 1.4,
     });
 
-    // Oak Pickaxe Handle
-    addVoxelBlock(pick, 0, 0.44, 0, handleMat, 0.13, 1.18, 0.13);
-    // Curved Multi-Voxel Pickaxe Head (5 crisp blocks!)
-    const hCenter = addVoxelBlock(pick, 0, 1.00, 0, pickHeadMat, 0.18, 0.20, 0.34);
-    const hFront1 = addVoxelBlock(pick, 0, 0.96, 0.28, pickHeadMat, 0.16, 0.18, 0.28);
-    const hFront2 = addVoxelBlock(pick, 0, 0.80, 0.48, pickHeadMat, 0.15, 0.24, 0.18);
-    const hBack1  = addVoxelBlock(pick, 0, 0.96, -0.28, pickHeadMat, 0.16, 0.18, 0.28);
-    const hBack2  = addVoxelBlock(pick, 0, 0.80, -0.48, pickHeadMat, 0.15, 0.24, 0.18);
-    gfx.pickHeadMeshes = [hCenter, hFront1, hFront2, hBack1, hBack2];
+    addVoxelBlock(pick, 0, 0.44, 0, handleMat, 0.13, 1.18, 0.13, false, true);
+    const pickInst = buildVoxelInstancedBatch(pick, [
+      [0, 1.00, 0, 0.18, 0.20, 0.34],
+      [0, 0.96, 0.28, 0.16, 0.18, 0.28],
+      [0, 0.80, 0.48, 0.15, 0.24, 0.18],
+      [0, 0.96, -0.28, 0.16, 0.18, 0.28],
+      [0, 0.80, -0.48, 0.15, 0.24, 0.18],
+    ], pickHeadMat, false, true);
+    gfx.pickHeadMeshes = [pickInst];
     gfx.pickaxeGroup = pick;
 
     armR.add(pick);
@@ -1779,53 +1837,100 @@
     }
   }
 
+  function syncBridgeInstances() {
+    if (!gfx.bridgePlankInst) return;
+    let pCount = 0;
+    let cCount = 0;
+    let oCount = 0;
+    let gCount = 0;
+    for (let i = 0; i < BRIDGE_MAX; i++) {
+      const z = BRIDGE_Z_START - i * BRIDGE_Z_STEP;
+      if (i < state.bridgeTiles) {
+        const pop = state.bridgePops[i] || 0;
+        const u = 1 - pop;
+        const sc = pop > 0 ? (1 + Math.sin(u * Math.PI) * 0.24) : 1;
+        const baseY = -0.22 + (pop > 0 ? (1 - u) * 1.45 : 0);
+
+        _vPos.set(-0.58 * sc, baseY, z);
+        _vScl.set(1.12 * sc, 0.42 * sc, 2.24 * sc);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgePlankInst.setMatrixAt(pCount++, _m4);
+
+        _vPos.set(0.58 * sc, baseY, z);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgePlankInst.setMatrixAt(pCount++, _m4);
+
+        _vPos.set(-1.24 * sc, baseY + 0.16 * sc, z);
+        _vScl.set(0.24 * sc, 0.34 * sc, 2.24 * sc);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeCurbInst.setMatrixAt(cCount++, _m4);
+
+        _vPos.set(1.24 * sc, baseY + 0.16 * sc, z);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeCurbInst.setMatrixAt(cCount++, _m4);
+
+        if (i % 2 === 1) {
+          _vPos.set(-1.24 * sc, baseY + 0.56 * sc, z);
+          _vScl.set(0.22 * sc, 0.52 * sc, 0.22 * sc);
+          _m4.compose(_vPos, _qId, _vScl);
+          gfx.bridgePostInst.setMatrixAt(oCount++, _m4);
+
+          _vPos.set(1.24 * sc, baseY + 0.56 * sc, z);
+          _m4.compose(_vPos, _qId, _vScl);
+          gfx.bridgePostInst.setMatrixAt(oCount++, _m4);
+        }
+      } else {
+        _vScl.set(2.15, 0.06, 0.14);
+        _vPos.set(0, -0.05, z + 0.92);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeGuidesInst.setMatrixAt(gCount++, _m4);
+
+        _vPos.set(0, -0.05, z - 0.92);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeGuidesInst.setMatrixAt(gCount++, _m4);
+
+        _vScl.set(0.14, 0.06, 1.98);
+        _vPos.set(-1.02, -0.05, z);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeGuidesInst.setMatrixAt(gCount++, _m4);
+
+        _vPos.set(1.02, -0.05, z);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.bridgeGuidesInst.setMatrixAt(gCount++, _m4);
+      }
+    }
+    gfx.bridgePlankInst.count = pCount;
+    gfx.bridgeCurbInst.count = cCount;
+    gfx.bridgePostInst.count = oCount;
+    gfx.bridgeGuidesInst.count = gCount;
+    gfx.bridgePlankInst.instanceMatrix.needsUpdate = true;
+    gfx.bridgeCurbInst.instanceMatrix.needsUpdate = true;
+    gfx.bridgePostInst.instanceMatrix.needsUpdate = true;
+    gfx.bridgeGuidesInst.instanceMatrix.needsUpdate = true;
+    gfx.bridgeDirty = false;
+  }
+
   function buildSkyBridge() {
     const g = new THREE.Group();
     const M = gfx.mats;
     gfx.bridgeSlabs = [];
     gfx.bridgeGuides = [];
 
-    for (let i = 0; i < BRIDGE_MAX; i++) {
-      const z = BRIDGE_Z_START - i * BRIDGE_Z_STEP;
+    const mkInst = (mat, cap, cast, recv) => {
+      const im = new THREE.InstancedMesh(gfx.geos.box1, mat, cap);
+      im.castShadow = cast;
+      im.receiveShadow = recv;
+      im.frustumCulled = false;
+      im.count = 0;
+      g.add(im);
+      return im;
+    };
+    gfx.bridgePlankInst = mkInst(M.oakPlank, BRIDGE_MAX * 2, true, true);
+    gfx.bridgeCurbInst = mkInst(M.cobble, BRIDGE_MAX * 2, true, true);
+    gfx.bridgePostInst = mkInst(M.oakLog, BRIDGE_MAX, true, true);
+    gfx.bridgeGuidesInst = mkInst(M.guideFrame, BRIDGE_MAX * 4, false, false);
 
-      // Solid 3D Oak Plank & Cobblestone Bridge Slab
-      const slab = new THREE.Group();
-      slab.position.set(0, -0.22, z);
-      addVoxelBlock(slab, -0.58, 0, 0, M.oakPlank, 1.12, 0.42, 2.24);
-      addVoxelBlock(slab,  0.58, 0, 0, M.oakPlank, 1.12, 0.42, 2.24);
-      // Stone curb rails
-      addVoxelBlock(slab, -1.24, 0.16, 0, M.cobble, 0.24, 0.34, 2.24);
-      addVoxelBlock(slab,  1.24, 0.16, 0, M.cobble, 0.24, 0.34, 2.24);
-      // Corner wooden posts on every other slab
-      if (i % 2 === 1) {
-        addVoxelBlock(slab, -1.24, 0.56, 0, M.oakLog, 0.22, 0.52, 0.22);
-        addVoxelBlock(slab,  1.24, 0.56, 0, M.oakLog, 0.22, 0.52, 0.22);
-      }
-      slab.visible = i < state.bridgeTiles;
-      g.add(slab);
-      gfx.bridgeSlabs.push(slab);
-
-      // Holographic Sky Guide Marker for unbuilt bridge slots
-      const guide = new THREE.Group();
-      guide.position.set(0, -0.05, z);
-      const bar1 = new THREE.Mesh(gfx.geos.box1, M.guideFrame);
-      bar1.scale.set(2.15, 0.06, 0.14);
-      bar1.position.set(0, 0, 0.92);
-      const bar2 = new THREE.Mesh(gfx.geos.box1, M.guideFrame);
-      bar2.scale.set(2.15, 0.06, 0.14);
-      bar2.position.set(0, 0, -0.92);
-      const bar3 = new THREE.Mesh(gfx.geos.box1, M.guideFrame);
-      bar3.scale.set(0.14, 0.06, 1.98);
-      bar3.position.set(-1.02, 0, 0);
-      const bar4 = new THREE.Mesh(gfx.geos.box1, M.guideFrame);
-      bar4.scale.set(0.14, 0.06, 1.98);
-      bar4.position.set(1.02, 0, 0);
-      guide.add(bar1, bar2, bar3, bar4);
-      guide.visible = i >= state.bridgeTiles;
-      g.add(guide);
-      gfx.bridgeGuides.push(guide);
-    }
-
+    syncBridgeInstances();
     gfx.scene.add(g);
     gfx.bridgeGroup = g;
   }
@@ -1835,12 +1940,10 @@
     const M = gfx.mats;
     gfx.enemyStoneMeshes = [];
     gfx.enemyBrazierFlames = [];
+    const stoneItems = [];
+    const obsItems = [];
 
-    const addStone = (x, y, z, sx = 1, sy = 1, sz = 1) => {
-      const m = addVoxelBlock(g, x, y, z, M.crimsonStone, sx, sy, sz);
-      gfx.enemyStoneMeshes.push(m);
-      return m;
-    };
+    const addStone = (x, y, z, sx = 1, sy = 1, sz = 1) => stoneItems.push([x, y, z, sx, sy, sz]);
 
     // Fortress Main Deck (top at y = 0.25)
     for (let x = -3; x <= 3; x++) {
@@ -1858,12 +1961,12 @@
     }
     for (let x = -1; x <= 1; x++) {
       for (let z = ENEMY_ISLAND_Z - 1; z <= ENEMY_ISLAND_Z + 1; z++) {
-        addVoxelBlock(g, x, -2.25, z, M.obsidian);
+        obsItems.push([x, -2.25, z, 1, 1, 1]);
       }
     }
-    addVoxelBlock(g, 0, -3.25, ENEMY_ISLAND_Z, M.obsidian, 1.1, 1.1, 1.1);
+    obsItems.push([0, -3.25, ENEMY_ISLAND_Z, 1.1, 1.1, 1.1]);
 
-    // Fortress Crenellated Battlement Towers (back & flanks framing the Red Bed!)
+    // Fortress Crenellated Battlement Towers
     const towerXs = [-3, -1.5, 1.5, 3];
     for (let i = 0; i < towerXs.length; i++) {
       const tx = towerXs[i];
@@ -1871,9 +1974,7 @@
       addStone(tx, 0.25 + h * 0.5, ENEMY_ISLAND_Z - 2.6, 1.05, h, 1.05);
       addStone(tx, 0.25 + h + 0.22, ENEMY_ISLAND_Z - 2.6, 1.24, 0.34, 1.24);
     }
-    // Connecting back curtain wall
     addStone(0, 0.92, ENEMY_ISLAND_Z - 2.75, 5.8, 1.35, 0.72);
-    // Side parapet blocks
     addStone(-3.0, 0.78, ENEMY_ISLAND_Z - 0.6, 0.85, 1.05, 1.85);
     addStone( 3.0, 0.78, ENEMY_ISLAND_Z - 0.6, 0.85, 1.05, 1.85);
 
@@ -1881,7 +1982,7 @@
     const brazierPos = [[-2.55, ENEMY_ISLAND_Z + 2.2], [2.55, ENEMY_ISLAND_Z + 2.2]];
     for (let i = 0; i < brazierPos.length; i++) {
       const [bx, bz] = brazierPos[i];
-      addVoxelBlock(g, bx, 0.65, bz, M.obsidian, 0.64, 0.8, 0.64);
+      obsItems.push([bx, 0.65, bz, 0.64, 0.8, 0.64]);
       const fl = new THREE.Mesh(
         gfx.geos.box1,
         new THREE.MeshStandardMaterial({
@@ -1897,26 +1998,26 @@
       gfx.enemyBrazierFlames.push(fl);
     }
 
-    // Iconic Big 3D Red Wool Bed!
+    gfx.enemyStoneInst = buildVoxelInstancedBatch(g, stoneItems, M.crimsonStone, true, true);
+    buildVoxelInstancedBatch(g, obsItems, M.obsidian, true, true);
+
+    // Iconic Big 3D Red Wool Bed
     const bed = new THREE.Group();
     bed.position.set(ENEMY_BED_POS.x, ENEMY_BED_POS.y, ENEMY_BED_POS.z);
     addContactAO(bed, 0, 0.02, 0, 3.4, 4.1);
 
-    // Oak Legs & Base Frame
-    addVoxelBlock(bed, -1.02, 0.22, -1.28, M.oakLog, 0.30, 0.44, 0.30);
-    addVoxelBlock(bed,  1.02, 0.22, -1.28, M.oakLog, 0.30, 0.44, 0.30);
-    addVoxelBlock(bed, -1.02, 0.22,  1.28, M.oakLog, 0.30, 0.44, 0.30);
-    addVoxelBlock(bed,  1.02, 0.22,  1.28, M.oakLog, 0.30, 0.44, 0.30);
+    buildVoxelInstancedBatch(bed, [
+      [-1.02, 0.22, -1.28, 0.30, 0.44, 0.30],
+      [ 1.02, 0.22, -1.28, 0.30, 0.44, 0.30],
+      [-1.02, 0.22,  1.28, 0.30, 0.44, 0.30],
+      [ 1.02, 0.22,  1.28, 0.30, 0.44, 0.30],
+      [0, 0.96, -1.36, 2.48, 0.92, 0.26],
+    ], M.oakLog, true, true);
     addVoxelBlock(bed, 0, 0.46, 0, M.oakPlank, 2.38, 0.28, 2.95);
-    // Headboard
-    addVoxelBlock(bed, 0, 0.96, -1.36, M.oakLog, 2.48, 0.92, 0.26);
-    // White Voxel Pillow
     addVoxelBlock(bed, 0, 0.86, -0.82, M.bedPillow, 2.18, 0.56, 0.86);
-    // Vibrant Red Wool Blanket
     const blanket = addVoxelBlock(bed, 0, 0.88, 0.42, M.bedBlanket, 2.26, 0.62, 1.98);
     gfx.bedBlanketMesh = blanket;
 
-    // Flat XZ Target Halo under Bed (spin via Group.rotation.y!)
     const bedHalo = new THREE.Group();
     bedHalo.position.set(0, 0.05, 0);
     const haloRing = new THREE.Mesh(
@@ -1942,9 +2043,7 @@
 
   function applyEnemyTierVisuals(spec) {
     const stoneMat = gfx.mats[spec.stoneKey] || gfx.mats.crimsonStone;
-    for (let i = 0; i < gfx.enemyStoneMeshes.length; i++) {
-      gfx.enemyStoneMeshes[i].material = stoneMat;
-    }
+    if (gfx.enemyStoneInst) gfx.enemyStoneInst.material = stoneMat;
     if (gfx.bedBlanketMesh) {
       gfx.bedBlanketMesh.material.color.set(spec.tier === 1 ? '#ffffff' : spec.bedColor);
     }
@@ -1955,7 +2054,6 @@
 
   function buildScenicSkyArchipelago() {
     const M = gfx.mats;
-    // 8 Floating Background Sky Islets carefully placed inside the portrait golden-hour frame!
     const isletDefs = [
       { x: -10.5, y: 2.2,  z: -24, s: 1.05, tree: true },
       { x:  10.8, y: 3.4,  z: -27, s: 1.15, tree: true },
@@ -1966,29 +2064,36 @@
       { x:  -5.5, y: 7.4,  z: -52, s: 1.65, tree: true },
       { x:   7.5, y: 1.6,  z: -36, s: 1.10, tree: false },
     ];
-    gfx.bgIslets = [];
+    gfx.bgIslets = isletDefs.map((d, i) => ({ x: d.x, baseY: d.y, curY: d.y, z: d.z, s: d.s, phase: i * 1.1 }));
+    const matKeys = ['grassBlock', 'dirt', 'cobble', 'oakLog', 'oakLeaves', 'diamondOre'];
+    const byKey = Object.create(null);
+    for (const k of matKeys) byKey[k] = [];
     for (let i = 0; i < isletDefs.length; i++) {
       const d = isletDefs[i];
-      const ig = new THREE.Group();
-      ig.position.set(d.x, d.y, d.z);
-      ig.scale.setScalar(d.s);
-
-      addVoxelBlock(ig, 0, 0, 0, M.grassBlock, 2.8, 0.85, 2.8, false, false);
-      addVoxelBlock(ig, 0, -0.9, 0, M.dirt, 2.0, 0.95, 2.0, false, false);
-      addVoxelBlock(ig, 0, -1.85, 0, M.cobble, 1.1, 1.0, 1.1, false, false);
+      byKey.grassBlock.push({ i, lx: 0, ly: 0, lz: 0, sx: 2.8, sy: 0.85, sz: 2.8 });
+      byKey.dirt.push({ i, lx: 0, ly: -0.9, lz: 0, sx: 2.0, sy: 0.95, sz: 2.0 });
+      byKey.cobble.push({ i, lx: 0, ly: -1.85, lz: 0, sx: 1.1, sy: 1.0, sz: 1.1 });
       if (d.tree) {
-        addVoxelBlock(ig, 0.3, 1.1, -0.2, M.oakLog, 0.45, 1.35, 0.45, false, false);
-        addVoxelBlock(ig, 0.3, 2.1, -0.2, M.oakLeaves, 1.75, 1.25, 1.75, false, false);
+        byKey.oakLog.push({ i, lx: 0.3, ly: 1.1, lz: -0.2, sx: 0.45, sy: 1.35, sz: 0.45 });
+        byKey.oakLeaves.push({ i, lx: 0.3, ly: 2.1, lz: -0.2, sx: 1.75, sy: 1.25, sz: 1.75 });
       } else {
-        addVoxelBlock(ig, -0.3, 0.8, 0.2, M.diamondOre, 0.8, 0.8, 0.8, false, false);
+        byKey.diamondOre.push({ i, lx: -0.3, ly: 0.8, lz: 0.2, sx: 0.8, sy: 0.8, sz: 0.8 });
       }
-      gfx.scene.add(ig);
-      gfx.bgIslets.push({ group: ig, baseY: d.y, phase: i * 1.1 });
+    }
+    gfx.bgIsletBatches = [];
+    for (const k of matKeys) {
+      const entries = byKey[k];
+      if (!entries.length) continue;
+      const inst = new THREE.InstancedMesh(gfx.geos.box1, M[k], entries.length);
+      inst.castShadow = false;
+      inst.receiveShadow = false;
+      inst.frustumCulled = false;
+      gfx.scene.add(inst);
+      gfx.bgIsletBatches.push({ inst, entries });
     }
 
-    // 20 Layered 3D Volumetric Voxel Clouds drifting beneath the archipelago & across the upper golden sky!
+    // 18 Volumetric Voxel Clouds batched into 1 single InstancedMesh (54 cubes -> 1 draw!)
     const cloudDefs = [
-      // Lower volumetric cloud sea right under the bridge & islands
       { x: -8.5, y: -6.5, z: -12, w: 6.4, d: 3.8 },
       { x:  6.8, y: -7.2, z: -6,  w: 7.2, d: 4.2 },
       { x: -2.0, y: -9.0, z: -24, w: 8.8, d: 4.6 },
@@ -1999,7 +2104,6 @@
       { x:  9.4, y: -9.5, z: -34, w: 8.6, d: 4.4 },
       { x: -18.0,y: -7.5, z: -18, w: 7.4, d: 4.0 },
       { x: 18.5, y: -8.2, z: -14, w: 7.8, d: 4.2 },
-      // Mid-horizon sunlit clouds
       { x: -12.0,y:  4.2, z: -48, w: 9.6, d: 4.2 },
       { x:  14.0,y:  5.8, z: -54, w: 10.2,d: 4.5 },
       { x:  -1.5,y:  8.5, z: -60, w: 11.0,d: 4.6 },
@@ -2009,34 +2113,76 @@
       { x:  24.0,y:  3.2, z: -40, w: 8.6, d: 4.0 },
       { x:   0.0,y: -5.8, z: -14, w: 5.8, d: 3.4 },
     ];
-    gfx.clouds = [];
-    for (let i = 0; i < cloudDefs.length; i++) {
-      const cd = cloudDefs[i];
-      const cg = new THREE.Group();
-      cg.position.set(cd.x, cd.y, cd.z);
+    gfx.clouds = cloudDefs.map(cd => ({
+      x: cd.x, y: cd.y, z: cd.z, w: cd.w, d: cd.d,
+      speed: randRange(0.35, 0.95),
+      wrapX: 34,
+    }));
+    const cloudInst = new THREE.InstancedMesh(gfx.geos.box1, M.cloud, cloudDefs.length * 3);
+    cloudInst.castShadow = false;
+    cloudInst.receiveShadow = false;
+    cloudInst.frustumCulled = false;
+    gfx.scene.add(cloudInst);
+    gfx.cloudInst = cloudInst;
+    syncScenicSkyInstances(0);
+  }
 
-      addVoxelBlock(cg, 0, 0, 0, M.cloud, cd.w, 1.05, cd.d, false, false);
-      addVoxelBlock(cg, cd.w * 0.24, 0.58, cd.d * 0.12, M.cloud, cd.w * 0.54, 0.76, cd.d * 0.62, false, false);
-      addVoxelBlock(cg, -cd.w * 0.26, -0.18, -cd.d * 0.16, M.cloud, cd.w * 0.46, 0.68, cd.d * 0.56, false, false);
+  function syncScenicSkyInstances(t) {
+    for (let i = 0; i < gfx.bgIslets.length; i++) {
+      const bi = gfx.bgIslets[i];
+      bi.curY = bi.baseY + Math.sin(t * 0.75 + bi.phase) * 0.35;
+    }
+    for (let b = 0; b < gfx.bgIsletBatches.length; b++) {
+      const batch = gfx.bgIsletBatches[b];
+      const entries = batch.entries;
+      for (let j = 0; j < entries.length; j++) {
+        const e = entries[j];
+        const bi = gfx.bgIslets[e.i];
+        _vPos.set(bi.x + e.lx * bi.s, bi.curY + e.ly * bi.s, bi.z + e.lz * bi.s);
+        _vScl.set(e.sx * bi.s, e.sy * bi.s, e.sz * bi.s);
+        _m4.compose(_vPos, _qId, _vScl);
+        batch.inst.setMatrixAt(j, _m4);
+      }
+      batch.inst.instanceMatrix.needsUpdate = true;
+    }
+    if (gfx.cloudInst) {
+      let idx = 0;
+      for (let i = 0; i < gfx.clouds.length; i++) {
+        const c = gfx.clouds[i];
+        _vPos.set(c.x, c.y, c.z);
+        _vScl.set(c.w, 1.05, c.d);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.cloudInst.setMatrixAt(idx++, _m4);
 
-      gfx.scene.add(cg);
-      gfx.clouds.push({
-        group: cg,
-        speed: randRange(0.35, 0.95),
-        wrapX: 34,
-      });
+        _vPos.set(c.x + c.w * 0.24, c.y + 0.58, c.z + c.d * 0.12);
+        _vScl.set(c.w * 0.54, 0.76, c.d * 0.62);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.cloudInst.setMatrixAt(idx++, _m4);
+
+        _vPos.set(c.x - c.w * 0.26, c.y - 0.18, c.z - c.d * 0.16);
+        _vScl.set(c.w * 0.46, 0.68, c.d * 0.56);
+        _m4.compose(_vPos, _qId, _vScl);
+        gfx.cloudInst.setMatrixAt(idx++, _m4);
+      }
+      gfx.cloudInst.instanceMatrix.needsUpdate = true;
     }
   }
 
   // ===== DYNAMIC 3D ENTITY MESH FACTORIES =====
   function createTntMesh() {
     const g = new THREE.Group();
-    const bodyMat = gfx.mats.tntBlock.map(m => m.clone());
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.06, 1.06), bodyMat);
+    const sideMat = gfx.mats.tntSide.clone();
+    const topMat = gfx.mats.tntTop.clone();
+    const cube = new THREE.Mesh(gfx.geos.box1, sideMat);
+    cube.scale.set(1.06, 1.06, 1.06);
     cube.castShadow = true;
     g.add(cube);
+    const topCap = new THREE.Mesh(gfx.geos.plane1, topMat);
+    topCap.rotation.x = -Math.PI * 0.5;
+    topCap.position.set(0, 0.535, 0);
+    topCap.scale.set(1.06, 1.06, 1);
+    g.add(topCap);
 
-    // Sparking Fuse Stub on Top
     const fuse = new THREE.Mesh(
       gfx.geos.box1,
       new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#ff7b00', emissiveIntensity: 2.6 })
@@ -2045,7 +2191,7 @@
     fuse.position.set(0, 0.68, 0);
     g.add(fuse);
 
-    return { group: g, cube, fuse, bodyMats: bodyMat };
+    return { group: g, cube, fuse, bodyMats: [sideMat, topMat] };
   }
 
   function createCreeperMesh() {
@@ -2055,20 +2201,16 @@
     const bodyMat = M.creeperBody.clone();
     const faceMat = M.creeperFace.clone();
 
-    // 4 Blocky Creeper Feet
-    const f1 = addVoxelBlock(g, -0.22, 0.24,  0.22, bodyMat, 0.28, 0.48, 0.28);
-    const f2 = addVoxelBlock(g,  0.22, 0.24,  0.22, bodyMat, 0.28, 0.48, 0.28);
-    const f3 = addVoxelBlock(g, -0.22, 0.24, -0.22, bodyMat, 0.28, 0.48, 0.28);
-    const f4 = addVoxelBlock(g,  0.22, 0.24, -0.22, bodyMat, 0.28, 0.48, 0.28);
-    // Tall Green Torso
-    addVoxelBlock(g, 0, 0.90, 0, bodyMat, 0.56, 0.92, 0.38);
-    // Iconic Creeper Head
-    const headMats = [bodyMat, bodyMat, bodyMat, bodyMat, faceMat, bodyMat];
-    const head = new THREE.Mesh(gfx.geos.box1, headMats);
-    head.scale.set(0.62, 0.62, 0.62);
-    head.position.set(0, 1.66, 0);
-    head.castShadow = true;
-    g.add(head);
+    const f1 = addVoxelBlock(g, -0.22, 0.24,  0.22, bodyMat, 0.28, 0.48, 0.28, false, true);
+    const f2 = addVoxelBlock(g,  0.22, 0.24,  0.22, bodyMat, 0.28, 0.48, 0.28, false, true);
+    const f3 = addVoxelBlock(g, -0.22, 0.24, -0.22, bodyMat, 0.28, 0.48, 0.28, false, true);
+    const f4 = addVoxelBlock(g,  0.22, 0.24, -0.22, bodyMat, 0.28, 0.48, 0.28, false, true);
+    addVoxelBlock(g, 0, 0.90, 0, bodyMat, 0.56, 0.92, 0.38, true, true);
+    addVoxelBlock(g, 0, 1.66, 0, bodyMat, 0.62, 0.62, 0.62, false, true);
+    const face = new THREE.Mesh(gfx.geos.plane1, faceMat);
+    face.position.set(0, 1.66, 0.315);
+    face.scale.set(0.62, 0.62, 1);
+    g.add(face);
 
     return { group: g, bodyMat, faceMat, legs: [f1, f2, f3, f4] };
   }
@@ -2082,24 +2224,23 @@
       roughness: isWither ? 0.48 : 0.68,
       metalness: isWither ? 0.35 : 0.08,
     });
-    const legL = addVoxelBlock(g, -0.16, 0.38, 0, boneMat, 0.16, 0.76, 0.16);
-    const legR = addVoxelBlock(g,  0.16, 0.38, 0, boneMat, 0.16, 0.76, 0.16);
-    addVoxelBlock(g, 0, 1.06, 0, boneMat, 0.48, 0.68, 0.26);
-    const armL = addVoxelBlock(g, -0.34, 1.14, 0.16, boneMat, 0.15, 0.15, 0.62);
-    const armR = addVoxelBlock(g,  0.34, 1.14, 0.16, boneMat, 0.15, 0.15, 0.62);
-    // Bow or Wither Stone Sword
+    const legL = addVoxelBlock(g, -0.16, 0.38, 0, boneMat, 0.16, 0.76, 0.16, false, true);
+    const legR = addVoxelBlock(g,  0.16, 0.38, 0, boneMat, 0.16, 0.76, 0.16, false, true);
+    addVoxelBlock(g, 0, 1.06, 0, boneMat, 0.48, 0.68, 0.26, true, true);
+    const armL = addVoxelBlock(g, -0.34, 1.14, 0.16, boneMat, 0.15, 0.15, 0.62, false, true);
+    const armR = addVoxelBlock(g,  0.34, 1.14, 0.16, boneMat, 0.15, 0.15, 0.62, false, true);
     if (isWither) {
       const swordMat = new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#7e22ce', emissiveIntensity: 1.0, metalness: 0.7, roughness: 0.2 });
-      addVoxelBlock(g, 0.36, 1.38, 0.48, swordMat, 0.10, 0.92, 0.14);
+      addVoxelBlock(g, 0.36, 1.38, 0.48, swordMat, 0.10, 0.92, 0.14, false, true);
     } else {
-      addVoxelBlock(g, 0.34, 1.18, 0.52, M.oakLog, 0.10, 0.78, 0.10);
+      addVoxelBlock(g, 0.34, 1.18, 0.52, M.oakLog, 0.10, 0.78, 0.10, false, true);
     }
     const faceMat = isWither ? M.witherFace : M.skeletonFace;
-    const head = new THREE.Mesh(gfx.geos.box1, [boneMat, boneMat, boneMat, boneMat, faceMat, boneMat]);
-    head.scale.set(0.56, 0.56, 0.56);
-    head.position.set(0, 1.68, 0);
-    head.castShadow = true;
-    g.add(head);
+    addVoxelBlock(g, 0, 1.68, 0, boneMat, 0.56, 0.56, 0.56, false, true);
+    const face = new THREE.Mesh(gfx.geos.plane1, faceMat);
+    face.position.set(0, 1.68, 0.285);
+    face.scale.set(0.56, 0.56, 1);
+    g.add(face);
 
     if (isWither) g.scale.setScalar(1.22);
     return { group: g, boneMat, legL, legR, armL, armR };
@@ -2117,34 +2258,35 @@
     });
     const vineMat = new THREE.MeshStandardMaterial({ color: isTitan ? '#38bdf8' : '#22c55e', roughness: 0.65 });
 
-    const legL = addVoxelBlock(g, -0.34, 0.48, 0, bodyMat, 0.36, 0.96, 0.42);
-    const legR = addVoxelBlock(g,  0.34, 0.48, 0, bodyMat, 0.36, 0.96, 0.42);
-    // Broad Chunky Golem Torso + Back Armor Straps & Moss Vines (reads clearly from behind!)
-    addVoxelBlock(g, 0, 1.46, 0, bodyMat, 1.36, 1.08, 0.72);
-    addVoxelBlock(g, 0, 1.02, 0, plateMat, 0.92, 0.28, 0.64); // Waist iron core
-    addVoxelBlock(g, 0, 1.88, -0.34, plateMat, 1.22, 0.22, 0.10); // Shoulder bar
-    addVoxelBlock(g, -0.36, 1.46, -0.37, vineMat, 0.28, 0.56, 0.06); // Back emerald vine 1
-    addVoxelBlock(g,  0.22, 1.60, -0.37, vineMat, 0.36, 0.28, 0.06); // Back emerald vine 2
-    addVoxelBlock(g,  0.28, 1.56,  0.37, vineMat, 0.42, 0.46, 0.06); // Front emerald vine
-    // Heavy Articulated Swinging Arms with Dark Iron Forearm Cuffs
+    const legL = addVoxelBlock(g, -0.34, 0.48, 0, bodyMat, 0.36, 0.96, 0.42, false, true);
+    const legR = addVoxelBlock(g,  0.34, 0.48, 0, bodyMat, 0.36, 0.96, 0.42, false, true);
+    addVoxelBlock(g, 0, 1.46, 0, bodyMat, 1.36, 1.08, 0.72, true, true);
+    buildVoxelInstancedBatch(g, [
+      [0, 1.02, 0, 0.92, 0.28, 0.64],
+      [0, 1.88, -0.34, 1.22, 0.22, 0.10],
+    ], plateMat, false, true);
+    buildVoxelInstancedBatch(g, [
+      [-0.36, 1.46, -0.37, 0.28, 0.56, 0.06],
+      [ 0.22, 1.60, -0.37, 0.36, 0.28, 0.06],
+      [ 0.28, 1.56,  0.37, 0.42, 0.46, 0.06],
+    ], vineMat, false, true);
     const armL = new THREE.Group();
     armL.position.set(-0.90, 1.82, 0);
-    addVoxelBlock(armL, 0, -0.58, 0, bodyMat, 0.38, 1.34, 0.42);
-    addVoxelBlock(armL, 0, -0.96, 0, plateMat, 0.42, 0.32, 0.46);
+    addVoxelBlock(armL, 0, -0.58, 0, bodyMat, 0.38, 1.34, 0.42, false, true);
+    addVoxelBlock(armL, 0, -0.96, 0, plateMat, 0.42, 0.32, 0.46, false, true);
     g.add(armL);
 
     const armR = new THREE.Group();
     armR.position.set(0.90, 1.82, 0);
-    addVoxelBlock(armR, 0, -0.58, 0, bodyMat, 0.38, 1.34, 0.42);
-    addVoxelBlock(armR, 0, -0.96, 0, plateMat, 0.42, 0.32, 0.46);
+    addVoxelBlock(armR, 0, -0.58, 0, bodyMat, 0.38, 1.34, 0.42, false, true);
+    addVoxelBlock(armR, 0, -0.96, 0, plateMat, 0.42, 0.32, 0.46, false, true);
     g.add(armR);
 
-    // Golem Head
-    const head = new THREE.Mesh(gfx.geos.box1, [bodyMat, bodyMat, plateMat, bodyMat, M.golemFace, plateMat]);
-    head.scale.set(0.64, 0.68, 0.62);
-    head.position.set(0, 2.28, 0.14);
-    head.castShadow = true;
-    g.add(head);
+    addVoxelBlock(g, 0, 2.28, 0.14, bodyMat, 0.64, 0.68, 0.62, false, true);
+    const face = new THREE.Mesh(gfx.geos.plane1, M.golemFace);
+    face.position.set(0, 2.28, 0.455);
+    face.scale.set(0.64, 0.68, 1);
+    g.add(face);
 
     if (isTitan) g.scale.setScalar(1.32);
     else g.scale.setScalar(0.95);
@@ -2209,14 +2351,14 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     gfx.renderer = renderer;
 
     const scene = new THREE.Scene();
@@ -2252,8 +2394,8 @@
     sun.position.set(17, 29, 15);
     sun.target.position.set(0, 0, -5);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 6;
     sun.shadow.camera.far = 92;
     sun.shadow.camera.left = -22;
@@ -2295,15 +2437,34 @@
     gfx.fxGroup = new THREE.Group();
     scene.add(gfx.fxGroup);
 
-    // 4. 2-Pass HDR Bloom + ACES Post Pipeline
+    const debrisMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.42 });
+    gfx.debrisInst = new THREE.InstancedMesh(gfx.geos.box1, debrisMat, 72);
+    gfx.debrisInst.castShadow = false;
+    gfx.debrisInst.receiveShadow = false;
+    gfx.debrisInst.frustumCulled = false;
+    gfx.debrisInst.count = 0;
+    gfx.fxGroup.add(gfx.debrisInst);
+
+    // 4. 2-Pass HDR Bloom + ACES Post Pipeline + full shader pre-warm (including instanced color & cracks)
     resizeViewport();
     gfx.post = createPostPipeline(renderer);
+    try {
+      if (gfx.debrisInst) {
+        _cTmp.setHex(0xffffff);
+        gfx.debrisInst.setColorAt(0, _cTmp);
+        gfx.debrisInst.count = 1;
+      }
+      if (gfx.crackMesh) gfx.crackMesh.visible = true;
+      renderer.compile(scene, camera);
+      if (gfx.debrisInst) gfx.debrisInst.count = 0;
+      if (gfx.crackMesh) gfx.crackMesh.visible = false;
+    } catch (_) {}
   }
 
   function resizeViewport() {
     viewW = Math.max(320, document.body.clientWidth || window.innerWidth || 720);
     viewH = Math.max(480, document.body.clientHeight || window.innerHeight || 1280);
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
     if (ui && ui.fxCanvas) {
       ui.fxCanvas.width = Math.round(viewW * fxDpr);
@@ -2315,15 +2476,14 @@
       gfx.renderer.setSize(viewW, viewH, false);
       const aspect = viewW / Math.max(1, viewH);
       gfx.camera.aspect = aspect;
-      // Slightly widen FOV on very narrow screens so both islands fit comfortably
       gfx.camera.fov = aspect < 0.54 ? 48 : (aspect > 0.85 ? 41 : 45);
       gfx.camera.updateProjectionMatrix();
 
       if (gfx.post && gfx.post.enabled) {
         const rw = Math.max(2, Math.round(viewW * fxDpr));
         const rh = Math.max(2, Math.round(viewH * fxDpr));
-        const bw = Math.max(2, Math.round(rw * 0.45));
-        const bh = Math.max(2, Math.round(rh * 0.45));
+        const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+        const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
         gfx.post.sceneRT.setSize(rw, rh);
         gfx.post.bloomA.setSize(bw, bh);
         gfx.post.bloomB.setSize(bw, bh);
@@ -2345,32 +2505,26 @@
   // ===== 3D PARTICLES, SHOCKWAVES, DIAMONDS & FLOATING TEXT =====
   function spawnVoxelDebris(wx, wy, wz, count, colors, speed = 5.5, scale = 0.22) {
     for (let i = 0; i < count; i++) {
-      if (state.debris.length > 90) {
-        const old = state.debris.shift();
-        gfx.fxGroup.remove(old.mesh);
-      }
+      if (state.debris.length >= 72) state.debris.shift();
       const col = colors[i % colors.length];
       const isGlow = col === '#fde047' || col === '#ff7b00' || col === '#38bdf8' || col === '#e879f9';
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: isGlow ? col : '#000000',
-        emissiveIntensity: isGlow ? 1.5 : 0,
-        roughness: 0.45,
-      });
-      const m = new THREE.Mesh(gfx.geos.box1, mat);
       const s = scale * randRange(0.65, 1.35);
-      m.scale.set(s, s, s);
-      m.position.set(wx + randRange(-0.4, 0.4), wy + randRange(-0.2, 0.4), wz + randRange(-0.4, 0.4));
-      gfx.fxGroup.add(m);
       const ang = randRange(0, Math.PI * 2);
       const spd = randRange(speed * 0.45, speed * 1.15);
       state.debris.push({
-        mesh: m,
+        x: wx + randRange(-0.4, 0.4),
+        y: wy + randRange(-0.2, 0.4),
+        z: wz + randRange(-0.4, 0.4),
         vx: Math.cos(ang) * spd,
         vy: randRange(speed * 0.65, speed * 1.4),
         vz: Math.sin(ang) * spd,
+        rotX: 0,
+        rotY: 0,
         rx: randRange(-9, 9),
         ry: randRange(-9, 9),
+        baseScale: s,
+        col,
+        isGlow,
         life: randRange(0.45, 0.92),
         maxLife: 0.92,
       });
@@ -2378,7 +2532,6 @@
   }
 
   function spawnShockwave(wx, wy, wz, color, maxScale = 4.5, dur = 0.42) {
-    // Flat XZ shockwave ring inside parent Group (spins ONLY on Group.rotation.y!)
     const grp = new THREE.Group();
     grp.position.set(wx, wy, wz);
     const mat = new THREE.MeshBasicMaterial({
@@ -2389,7 +2542,7 @@
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.95, 16), mat);
+    const ring = new THREE.Mesh(gfx.geos.shockRing, mat);
     ring.rotation.x = -Math.PI * 0.5;
     grp.add(ring);
     gfx.fxGroup.add(grp);
@@ -2401,7 +2554,7 @@
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(gfx.geos.diamond, gfx.mats.diamondCrystal);
       m.position.set(wx + randRange(-0.3, 0.3), wy + 0.4, wz + randRange(-0.3, 0.3));
-      m.castShadow = true;
+      m.castShadow = false;
       gfx.fxGroup.add(m);
       const ang = randRange(0, Math.PI * 2);
       const spd = randRange(2.4, 5.2);
@@ -2483,13 +2636,11 @@
       const idx = state.bridgeTiles;
       state.bridgeTiles++;
       state.bridgePops[idx] = 1.0;
-      const slab = gfx.bridgeSlabs[idx];
-      const guide = gfx.bridgeGuides[idx];
-      if (slab) slab.visible = true;
-      if (guide) guide.visible = false;
       const z = BRIDGE_Z_START - idx * BRIDGE_Z_STEP;
       spawnVoxelDebris(0, 0.2, z, 8, ['#dca965', '#be8c4b', '#a4aab3'], 3.6, 0.18);
     }
+    gfx.bridgeDirty = true;
+    syncBridgeInstances();
     SFX.bridgeSnap();
     hapticLight();
     state.raidCharge = clamp(state.raidCharge + added * 11, 0, 100);
@@ -2507,12 +2658,13 @@
     for (let k = 0; k < removed; k++) {
       state.bridgeTiles--;
       const idx = state.bridgeTiles;
-      const slab = gfx.bridgeSlabs[idx];
-      const guide = gfx.bridgeGuides[idx];
-      if (slab) slab.visible = false;
-      if (guide) guide.visible = true;
+      state.bridgePops[idx] = 0;
       const z = BRIDGE_Z_START - idx * BRIDGE_Z_STEP;
       spawnVoxelDebris(0, 0.1, z, 10, ['#be8c4b', '#6e4921', '#ef4444'], 5.2, 0.22);
+    }
+    if (removed > 0) {
+      gfx.bridgeDirty = true;
+      syncBridgeInstances();
     }
     state.hudDirty = true;
     return removed;
@@ -2813,9 +2965,9 @@
     state.bridgeTiles = targetSlabs;
     for (let i = 0; i < BRIDGE_MAX; i++) {
       state.bridgePops[i] = 0;
-      if (gfx.bridgeSlabs[i]) gfx.bridgeSlabs[i].visible = i < targetSlabs;
-      if (gfx.bridgeGuides[i]) gfx.bridgeGuides[i].visible = i >= targetSlabs;
     }
+    gfx.bridgeDirty = true;
+    syncBridgeInstances();
 
     // Clear active transient mobs/projectiles
     clearEntities();
@@ -3606,9 +3758,7 @@
       gfx.skyMat.uniforms.uTime.value = t;
     }
     if (gfx.scene && gfx.scene.fog) {
-      const dayFog = new THREE.Color('#9cd8ff');
-      const stormFog = new THREE.Color('#270d4a');
-      gfx.scene.fog.color.copy(dayFog).lerp(stormFog, stormAmt * 0.92);
+      gfx.scene.fog.color.copy(DAY_FOG_COL).lerp(STORM_FOG_COL, stormAmt * 0.92);
       gfx.scene.fog.density = lerp(0.0044, 0.0086, stormAmt);
     }
 
@@ -3631,15 +3781,12 @@
       gfx.torchLight.intensity = 1.25 + Math.sin(t * 13) * 0.2;
     }
 
-    for (let i = 0; i < gfx.bgIslets.length; i++) {
-      const bi = gfx.bgIslets[i];
-      bi.group.position.y = bi.baseY + Math.sin(t * 0.75 + bi.phase) * 0.35;
-    }
     for (let i = 0; i < gfx.clouds.length; i++) {
       const c = gfx.clouds[i];
-      c.group.position.x += c.speed * dt;
-      if (c.group.position.x > c.wrapX) c.group.position.x = -c.wrapX;
+      c.x += c.speed * dt;
+      if (c.x > c.wrapX) c.x = -c.wrapX;
     }
+    syncScenicSkyInstances(t);
 
     // 3. Lucky Block Pulse, Squash-Bounce & XZ Halo Spin (Group.rotation.y!)
     if (gfx.luckyGroup) {
@@ -3658,22 +3805,15 @@
       gfx.rainbowOrbitGroup.rotation.y += dt * 2.2;
     }
 
-    // 4. Bridge Slab Pop-In Spring Animation
+    // 4. Bridge Slab Pop-In Spring Animation (instanced)
+    let bridgeAnim = gfx.bridgeDirty;
     for (let i = 0; i < BRIDGE_MAX; i++) {
       if (state.bridgePops[i] > 0) {
         state.bridgePops[i] = Math.max(0, state.bridgePops[i] - dt * 3.4);
-        const u = 1 - state.bridgePops[i];
-        const overshoot = 1 + Math.sin(u * Math.PI) * 0.24;
-        const slab = gfx.bridgeSlabs[i];
-        if (slab) {
-          slab.position.y = -0.22 + (1 - u) * 1.45;
-          slab.scale.set(overshoot, overshoot, overshoot);
-        }
-      } else if (gfx.bridgeSlabs[i] && gfx.bridgeSlabs[i].visible) {
-        gfx.bridgeSlabs[i].position.y = -0.22;
-        gfx.bridgeSlabs[i].scale.set(1, 1, 1);
+        bridgeAnim = true;
       }
     }
+    if (bridgeAnim) syncBridgeInstances();
 
     // 5. Articulated 3D Hero Animation (Mining Swing / Raid Dash across Bridge!)
     if (gfx.heroGroup && gfx.heroParts) {
@@ -3756,23 +3896,41 @@
       }
     }
 
-    // 8. 3D Voxel Debris Particles
+    // 8. 3D Voxel Debris Particles (1 InstancedMesh!)
+    let dCount = 0;
     for (let i = state.debris.length - 1; i >= 0; i--) {
       const p = state.debris[i];
       p.life -= dt;
       if (p.life <= 0) {
-        gfx.fxGroup.remove(p.mesh);
         state.debris.splice(i, 1);
         continue;
       }
       p.vy -= 19.5 * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      p.mesh.rotation.x += p.rx * dt;
-      p.mesh.rotation.y += p.ry * dt;
-      const sc = clamp(p.life / p.maxLife, 0, 1);
-      p.mesh.scale.setScalar(sc * 0.24);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.rotX += p.rx * dt;
+      p.rotY += p.ry * dt;
+      if (gfx.debrisInst && dCount < 72) {
+        const sc = clamp(p.life / p.maxLife, 0, 1) * p.baseScale;
+        _vPos.set(p.x, p.y, p.z);
+        _eTmp.set(p.rotX, p.rotY, 0);
+        _qTmp.setFromEuler(_eTmp);
+        _vScl.set(sc, sc, sc);
+        _m4.compose(_vPos, _qTmp, _vScl);
+        gfx.debrisInst.setMatrixAt(dCount, _m4);
+        _cTmp.set(p.col);
+        if (p.isGlow) _cTmp.multiplyScalar(1.45);
+        gfx.debrisInst.setColorAt(dCount, _cTmp);
+        dCount++;
+      }
+    }
+    if (gfx.debrisInst) {
+      gfx.debrisInst.count = dCount;
+      if (dCount > 0) {
+        gfx.debrisInst.instanceMatrix.needsUpdate = true;
+        if (gfx.debrisInst.instanceColor) gfx.debrisInst.instanceColor.needsUpdate = true;
+      }
     }
 
     // 9. 3D Shockwave Rings (spin via Group.rotation.y!)
@@ -4009,76 +4167,79 @@
     fxCtx.restore();
   }
 
-  // ===== HUD DOM SYNC =====
+  // ===== HUD DOM SYNC (CACHED WRITES) =====
+  function setCachedText(key, el, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; }
+  }
+  function setCachedStyle(key, el, prop, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.style[prop] = val; }
+  }
+  function setCachedClass(key, el, cls, flag) {
+    const b = Boolean(flag);
+    if (hudCache[key] !== b) { hudCache[key] = b; el.classList.toggle(cls, b); }
+  }
+
   function updateHudDOM() {
     if (!ui) return;
 
-    // Top-Left Cash & Island Tag
-    ui.cashVal.textContent = formatMoney(state.displayCash);
-    ui.cashFloat.classList.toggle('punch', state.cashPunch > 0.02);
-    ui.islandTag.textContent = `ISLAND ${state.islandTier}`;
-    if (state.streak >= 2) {
-      ui.streakTag.classList.remove('hidden');
-      ui.streakTag.textContent = `x${state.streak}`;
-    } else {
-      ui.streakTag.classList.add('hidden');
-    }
+    setCachedText('cash', ui.cashVal, formatMoney(state.displayCash));
+    setCachedClass('cashPunch', ui.cashFloat, 'punch', state.cashPunch > 0.02);
+    setCachedText('island', ui.islandTag, `ISLAND ${state.islandTier}`);
+    const hasStreak = state.streak >= 2;
+    setCachedClass('streakHid', ui.streakTag, 'hidden', !hasStreak);
+    if (hasStreak) setCachedText('streak', ui.streakTag, `x${state.streak}`);
 
-    // Top-Center Enemy Bed HP + Void Timer + Goal Strip
     const bedPct = clamp((state.enemyBedHp / Math.max(1, state.enemyBedMaxHp)) * 100, 0, 100);
     const trailPct = clamp((state.enemyBedTrailHp / Math.max(1, state.enemyBedMaxHp)) * 100, 0, 100);
-    ui.bedFill.style.width = `${bedPct.toFixed(1)}%`;
-    ui.bedTrail.style.width = `${trailPct.toFixed(1)}%`;
-    ui.bedHpLbl.textContent = `BED ${Math.ceil(bedPct)}%`;
-    ui.bedBarFrame.classList.toggle('hit', state.enemyBedFlash > 0.02);
+    setCachedStyle('bedW', ui.bedFill, 'width', `${bedPct.toFixed(1)}%`);
+    setCachedStyle('bedTW', ui.bedTrail, 'width', `${trailPct.toFixed(1)}%`);
+    setCachedText('bedLbl', ui.bedHpLbl, `BED ${Math.ceil(bedPct)}%`);
+    setCachedClass('bedHit', ui.bedBarFrame, 'hit', state.enemyBedFlash > 0.02);
 
     const secs = Math.ceil(state.voidTimer);
-    ui.voidVal.textContent = `${secs}s`;
-    ui.voidBadge.classList.toggle('urgent', state.voidTimer < 12);
+    setCachedText('voidS', ui.voidVal, `${secs}s`);
+    setCachedClass('voidUrg', ui.voidBadge, 'urgent', state.voidTimer < 12);
 
     const q = getActiveQuest();
     const qPct = clamp((state.questProgress / Math.max(1, q.target)) * 100, 0, 100);
-    ui.goalFill.style.width = `${qPct.toFixed(0)}%`;
-    ui.goalText.textContent = `${q.label} · ${Math.min(state.questProgress, q.target)}/${q.target}`;
-    ui.goalReward.textContent = `+${formatMoney(q.reward * getTierSpec(state.islandTier).cashMult)}`;
+    setCachedStyle('goalW', ui.goalFill, 'width', `${qPct.toFixed(0)}%`);
+    setCachedText('goalT', ui.goalText, `${q.label} · ${Math.min(state.questProgress, q.target)}/${q.target}`);
+    setCachedText('goalR', ui.goalReward, `+${formatMoney(q.reward * getTierSpec(state.islandTier).cashMult)}`);
 
-    // Hero HP Mini-Strip above Hotbar
     const hpPct = clamp((state.heroHp / Math.max(1, state.heroMaxHp)) * 100, 0, 100);
-    ui.heroHpFill.style.width = `${hpPct.toFixed(1)}%`;
-    ui.heroHpFill.classList.toggle('low', hpPct < 35);
+    setCachedStyle('hpW', ui.heroHpFill, 'width', `${hpPct.toFixed(1)}%`);
+    setCachedClass('hpLow', ui.heroHpFill, 'low', hpPct < 35);
 
-    // Hotbar Upgrade Slots (PICKAXE, ARMOR, LUCK)
-    syncUpgradeSlot(ui.upgPickBtn, ui.upgPickLv, ui.upgPickCost, state.upgrades.pickaxe, PICKAXE_TIERS);
-    syncUpgradeSlot(ui.upgArmorBtn, ui.upgArmorLv, ui.upgArmorCost, state.upgrades.armor, ARMOR_TIERS);
-    syncUpgradeSlot(ui.upgLuckBtn, ui.upgLuckLv, ui.upgLuckCost, state.upgrades.luck, LUCK_TIERS);
+    syncUpgradeSlot('pick', ui.upgPickBtn, ui.upgPickLv, ui.upgPickCost, state.upgrades.pickaxe, PICKAXE_TIERS);
+    syncUpgradeSlot('armor', ui.upgArmorBtn, ui.upgArmorLv, ui.upgArmorCost, state.upgrades.armor, ARMOR_TIERS);
+    syncUpgradeSlot('luck', ui.upgLuckBtn, ui.upgLuckLv, ui.upgLuckCost, state.upgrades.luck, LUCK_TIERS);
 
-    // Hotbar Action Tiles (RAID & FEVER)
     const raidReady = !state.raidActive && (state.raidCharge >= 100 || state.bridgeTiles >= 6);
     const raidPct = state.raidActive ? clamp((state.raidTimer / 3.2) * 100, 0, 100) : (raidReady ? 100 : clamp(Math.max(state.raidCharge, (state.bridgeTiles / 6) * 100), 0, 100));
-    ui.raidFill.style.height = `${raidPct.toFixed(0)}%`;
-    ui.raidVal.textContent = state.raidActive ? 'RAID!' : (raidReady ? 'GO!' : `${Math.floor(raidPct)}%`);
-    ui.raidBtn.classList.toggle('ready', raidReady);
-    ui.raidBtn.classList.toggle('active', state.raidActive);
+    setCachedStyle('raidH', ui.raidFill, 'height', `${raidPct.toFixed(0)}%`);
+    setCachedText('raidV', ui.raidVal, state.raidActive ? 'RAID!' : (raidReady ? 'GO!' : `${Math.floor(raidPct)}%`));
+    setCachedClass('raidR', ui.raidBtn, 'ready', raidReady);
+    setCachedClass('raidA', ui.raidBtn, 'active', state.raidActive);
 
     const feverReady = state.feverTimer <= 0 && state.feverCharge >= 100;
     const feverPct = state.feverTimer > 0 ? clamp((state.feverTimer / state.feverDuration) * 100, 0, 100) : clamp(state.feverCharge, 0, 100);
-    ui.feverFill.style.height = `${feverPct.toFixed(0)}%`;
-    ui.feverVal.textContent = state.feverTimer > 0 ? `${state.feverTimer.toFixed(0)}s` : (feverReady ? 'GO!' : `${Math.floor(feverPct)}%`);
-    ui.feverBtn.classList.toggle('ready', feverReady);
-    ui.feverBtn.classList.toggle('active', state.feverTimer > 0);
+    setCachedStyle('fevH', ui.feverFill, 'height', `${feverPct.toFixed(0)}%`);
+    setCachedText('fevV', ui.feverVal, state.feverTimer > 0 ? `${state.feverTimer.toFixed(0)}s` : (feverReady ? 'GO!' : `${Math.floor(feverPct)}%`));
+    setCachedClass('fevR', ui.feverBtn, 'ready', feverReady);
+    setCachedClass('fevA', ui.feverBtn, 'active', state.feverTimer > 0);
   }
 
-  function syncUpgradeSlot(btn, lvEl, costEl, lv, tiers) {
-    lvEl.textContent = lv >= 6 ? 'MAX' : `LV ${lv}`;
+  function syncUpgradeSlot(prefix, btn, lvEl, costEl, lv, tiers) {
+    setCachedText(prefix + '_lv', lvEl, lv >= 6 ? 'MAX' : `LV ${lv}`);
     if (lv >= 6) {
-      costEl.textContent = 'MAX';
-      btn.classList.add('maxed');
-      btn.classList.remove('affordable');
+      setCachedText(prefix + '_c', costEl, 'MAX');
+      setCachedClass(prefix + '_m', btn, 'maxed', true);
+      setCachedClass(prefix + '_a', btn, 'affordable', false);
     } else {
       const next = tiers[lv];
-      costEl.textContent = formatMoney(next.cost);
-      btn.classList.remove('maxed');
-      btn.classList.toggle('affordable', state.cash >= next.cost);
+      setCachedText(prefix + '_c', costEl, formatMoney(next.cost));
+      setCachedClass(prefix + '_m', btn, 'maxed', false);
+      setCachedClass(prefix + '_a', btn, 'affordable', state.cash >= next.cost);
     }
   }
 
@@ -4372,8 +4533,25 @@
   }
 
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.67;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (!perfGuard.tripped && gfx.post && gfx.post.enabled && dtMs > 0 && dtMs < 150) {
+      if (perfGuard.warmup > 0) {
+        perfGuard.warmup--;
+      } else {
+        perfGuard.accumMs += dtMs;
+        perfGuard.frames++;
+        if (perfGuard.frames >= 25) {
+          if (perfGuard.accumMs / perfGuard.frames > 24) {
+            gfx.post.enabled = false;
+            perfGuard.tripped = true;
+          }
+          perfGuard.accumMs = 0;
+          perfGuard.frames = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);

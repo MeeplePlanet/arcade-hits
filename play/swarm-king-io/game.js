@@ -6,6 +6,7 @@
   // ===== WORLD & GAMEPLAY CONSTANTS =====
   const ARENA_RADIUS = 56.2;
   const FLOOR_RADIUS = 60.0;
+  const WAVE_DURATION = 30.0;
   const ROUND_DURATION = 120.0;
   const GOLDEN_ANGLE = 2.399963229728653;
   const MAGNET_RING_CIRC = 2 * Math.PI * 44; // 276.46
@@ -898,21 +899,22 @@
       box: new THREE.BoxGeometry(1, 1, 1),
       aoPlane: new THREE.PlaneGeometry(1, 1),
       vortexPlane: new THREE.PlaneGeometry(2, 2),
-      cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
-      cyl16: new THREE.CylinderGeometry(1, 1, 1, 16),
-      unitBody: new THREE.CylinderGeometry(0.27, 0.37, 0.74, 8),
-      unitHead: new THREE.SphereGeometry(0.27, 10, 8),
-      unitShield: new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10),
-      cone: new THREE.ConeGeometry(1, 1, 10),
-      cone6: new THREE.ConeGeometry(1, 1, 6),
-      sphere: new THREE.SphereGeometry(1, 12, 10),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+      cyl16: new THREE.CylinderGeometry(1, 1, 1, 8),
+      unitBody: new THREE.CylinderGeometry(0.27, 0.37, 0.74, 6, 1, true),
+      unitHead: new THREE.SphereGeometry(0.27, 6, 5),
+      unitShield: new THREE.BoxGeometry(0.09, 0.46, 0.42),
+      unitGlow: new THREE.RingGeometry(0.80, 1.02, 8),
+      cone: new THREE.ConeGeometry(1, 1, 6),
+      cone6: new THREE.ConeGeometry(1, 1, 5),
+      sphere: new THREE.SphereGeometry(1, 6, 5),
       octa: new THREE.OctahedronGeometry(1, 0),
       dodeca: new THREE.DodecahedronGeometry(1, 0),
-      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 12),
-      torusThin: new THREE.TorusGeometry(1, 0.042, 8, 36),
-      torusThick: new THREE.TorusGeometry(1, 0.095, 10, 32),
-      ringFlat: new THREE.RingGeometry(0.84, 1.0, 36),
-      columnShaft: new THREE.CylinderGeometry(1.18, 1.38, 17.5, 16),
+      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 6),
+      torusThin: new THREE.TorusGeometry(1, 0.042, 5, 16),
+      torusThick: new THREE.TorusGeometry(1, 0.095, 4, 10),
+      ringFlat: new THREE.RingGeometry(0.84, 1.0, 18),
+      columnShaft: new THREE.CylinderGeometry(1.18, 1.38, 17.5, 8, 1, true),
     };
 
     // Align ALL flat XZ shapes into XZ so they spin strictly on rotation.y (NEVER rotation.z!)
@@ -921,7 +923,7 @@
     GEO.torusThin.rotateX(-Math.PI * 0.5);
     GEO.torusThick.rotateX(-Math.PI * 0.5);
     GEO.ringFlat.rotateX(-Math.PI * 0.5);
-    GEO.unitShield.rotateZ(Math.PI * 0.5);
+    GEO.unitGlow.rotateX(-Math.PI * 0.5);
     GEO.coin.rotateX(Math.PI * 0.5);
 
     const std = (color, roughness, metalness, extra) => new THREE.MeshStandardMaterial(Object.assign({
@@ -978,6 +980,8 @@
         color: '#ffffff',
         transparent: true,
         opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
         toneMapped: false,
       }),
       coinInst: new THREE.MeshStandardMaterial({
@@ -1065,13 +1069,13 @@
     return m;
   }
 
-  // ===== 3D COLOSSEUM ARCHITECTURE BUILDER =====
+  // ===== 3D COLOSSEUM ARCHITECTURE BUILDER (INSTANCED FOR 60 FPS) =====
   function buildColosseumWorld(worldGroup, maxAniso) {
     const floorPBR = createColosseumFloorPBR(maxAniso);
 
     // 1. Circular Ivory-Marble & Terracotta Colosseum Arena Floor
     const floorTop = new THREE.Mesh(
-      new THREE.CircleGeometry(FLOOR_RADIUS, 72),
+      new THREE.CircleGeometry(FLOOR_RADIUS, 40),
       new THREE.MeshStandardMaterial({
         map: floorPBR.map,
         roughnessMap: floorPBR.roughnessMap,
@@ -1087,18 +1091,45 @@
     floorTop.receiveShadow = true;
     worldGroup.add(floorTop);
 
-    // Physical polished bronze concentric rings inlaid flush on marble
-    const ringScales = [9.3, 21.9, 37.5, 51.9];
-    for (let i = 0; i < ringScales.length; i++) {
-      const ring = new THREE.Mesh(GEO.torusThin, MAT.bronze);
-      ring.scale.set(ringScales[i], 0.22, ringScales[i]);
-      ring.position.y = 0.02;
-      ring.receiveShadow = true;
-      worldGroup.add(ring);
+    const tmpObj = new THREE.Group();
+    const tmpPMat = new THREE.Matrix4();
+    const tmpLMat = new THREE.Matrix4();
+    const tmpFMat = new THREE.Matrix4();
+    function pushM(arr, sx, sy, sz, px, py, pz, rx, ry, rz, parentMat) {
+      tmpObj.position.set(px || 0, py || 0, pz || 0);
+      tmpObj.rotation.set(rx || 0, ry || 0, rz || 0);
+      tmpObj.scale.set(sx, sy, sz);
+      tmpObj.updateMatrix();
+      if (parentMat) {
+        tmpLMat.copy(tmpObj.matrix);
+        tmpFMat.multiplyMatrices(parentMat, tmpLMat);
+        arr.push(tmpFMat.clone());
+      } else {
+        arr.push(tmpObj.matrix.clone());
+      }
+    }
+    function commitInst(geo, mat, mats, recvShadow) {
+      if (!mats.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, mats.length);
+      for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      im.castShadow = false;
+      im.receiveShadow = !!recvShadow;
+      worldGroup.add(im);
+      return im;
     }
 
+    // Physical polished bronze concentric rings inlaid flush on marble (batched)
+    const floorRings = [];
+    const ringScales = [9.3, 21.9, 37.5, 51.9];
+    for (let i = 0; i < ringScales.length; i++) {
+      pushM(floorRings, ringScales[i], 0.22, ringScales[i], 0, 0.02, 0);
+    }
+    commitInst(GEO.torusThin, MAT.bronze, floorRings, true);
+
     // Monumental stepped marble plinth beneath arena + outer Aegean sea horizon plane
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_RADIUS + 0.8, FLOOR_RADIUS + 3.2, 4.2, 64), MAT.marbleMid);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(FLOOR_RADIUS + 0.8, FLOOR_RADIUS + 3.2, 4.2, 40), MAT.marbleMid);
     plinth.position.y = -2.14;
     plinth.receiveShadow = true;
     worldGroup.add(plinth);
@@ -1109,14 +1140,13 @@
     worldGroup.add(seaPlane);
 
     // Low sculpted travertine inner arena coping wall (radius 58.6)
-    const curbWall = new THREE.Mesh(new THREE.TorusGeometry(58.8, 0.95, 10, 72), MAT.marbleLight);
+    const curbWall = new THREE.Mesh(new THREE.TorusGeometry(58.8, 0.95, 6, 40), MAT.marbleLight);
     curbWall.rotation.x = -Math.PI * 0.5;
     curbWall.position.y = 0.65;
-    curbWall.castShadow = true;
     curbWall.receiveShadow = true;
     worldGroup.add(curbWall);
 
-    // Solid Stepped Colosseum Spectator Amphitheater Terraces (no gaps!)
+    // Solid Stepped Colosseum Spectator Amphitheater Terraces
     const tiers = [
       { rIn: 59.2, rOut: 64.5, h: 1.8, mat: MAT.marbleMid },
       { rIn: 64.2, rOut: 69.5, h: 3.6, mat: MAT.marbleLight },
@@ -1125,182 +1155,150 @@
     ];
     for (let t = 0; t < tiers.length; t++) {
       const td = tiers[t];
-      // Solid inner vertical riser wall facing the arena
-      const riser = new THREE.Mesh(
-        new THREE.CylinderGeometry(td.rIn, td.rIn, td.h, 56, 1, true),
-        td.mat
-      );
-      riser.material = td.mat.clone();
-      riser.material.side = THREE.DoubleSide;
+      const riserMat = td.mat.clone();
+      riserMat.side = THREE.DoubleSide;
+      const riser = new THREE.Mesh(new THREE.CylinderGeometry(td.rIn, td.rIn, td.h, 36, 1, true), riserMat);
       riser.position.y = td.h * 0.5;
       worldGroup.add(riser);
 
-      // Solid outer backing wall
-      const outer = new THREE.Mesh(
-        new THREE.CylinderGeometry(td.rOut, td.rOut + 0.6, td.h, 56, 1, true),
-        td.mat
-      );
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(td.rOut, td.rOut + 0.6, td.h, 36, 1, true), td.mat);
       outer.position.y = td.h * 0.5;
       worldGroup.add(outer);
 
-      // Horizontal marble/terracotta terrace step
-      const cap = new THREE.Mesh(new THREE.RingGeometry(td.rIn, td.rOut, 56), td.mat);
+      const cap = new THREE.Mesh(new THREE.RingGeometry(td.rIn, td.rOut, 36), td.mat);
       cap.rotation.x = -Math.PI * 0.5;
       cap.position.y = td.h;
       cap.receiveShadow = true;
       worldGroup.add(cap);
     }
 
-    // 2. 24 Towering 3D Fluted Classical Marble Columns + Grand Entablature Ring
+    // Collect batched transforms for columns, braziers, flagpoles, statues & cypresses
+    const aoMats = [];
+    const mLightBoxes = [], mMidBoxes = [], mLightCyls = [], mMidCyls = [], mLightSpheres = [], mLightShields = [];
+    const colShafts = [], mMidToruses = [], bronzeToruses = [], goldToruses = [];
+    const bronzeCyls = [], bronzeDarkCyls = [], bronzeBoxes = [], goldSpheres = [];
+    const cypressCones = [];
+
+    // 2. 24 Towering 3D Fluted Classical Marble Columns
     const COL_COUNT = 24;
     const COL_R = 61.5;
     for (let i = 0; i < COL_COUNT; i++) {
       const a = (i / COL_COUNT) * Math.PI * 2;
-      const cx = Math.cos(a) * COL_R;
-      const cz = Math.sin(a) * COL_R;
-      const colGrp = new THREE.Group();
-      colGrp.position.set(cx, 1.8, cz);
-      colGrp.rotation.y = -a;
+      tmpObj.position.set(Math.cos(a) * COL_R, 1.8, Math.sin(a) * COL_R);
+      tmpObj.rotation.set(0, -a, 0);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      tmpPMat.copy(tmpObj.matrix);
 
-      // Grounded Contact AO
-      const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
-      ao.scale.set(5.2, 1, 5.2);
-      ao.position.y = 0.04;
-      colGrp.add(ao);
-
-      // Stepped Plinth + Attic Base
-      addPart(colGrp, GEO.box, MAT.marbleLight, 3.4, 1.15, 3.4, 0, 0.58, 0, true);
-      addPart(colGrp, GEO.torusThick, MAT.marbleMid, 1.48, 1.6, 1.48, 0, 1.28, 0, false);
-
-      // Towering Fluted Marble Shaft
-      const shaft = new THREE.Mesh(GEO.columnShaft, MAT.marbleFluted);
-      shaft.position.y = 10.1;
-      shaft.castShadow = true;
-      shaft.receiveShadow = true;
-      colGrp.add(shaft);
-
-      // Layered Doric/Ionic Capital + Bronze Accent Collar
-      addPart(colGrp, GEO.torusThick, MAT.bronze, 1.28, 0.95, 1.28, 0, 18.85, 0, false);
-      addPart(colGrp, GEO.cyl, MAT.marbleLight, 1.56, 0.78, 1.56, 0, 19.4, 0, true);
-      addPart(colGrp, GEO.box, MAT.marbleLight, 3.5, 0.88, 3.5, 0, 20.1, 0, true);
-
-      worldGroup.add(colGrp);
+      pushM(aoMats, 5.2, 1, 5.2, 0, 0.04, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightBoxes, 3.4, 1.15, 3.4, 0, 0.58, 0, 0, 0, 0, tmpPMat);
+      pushM(mMidToruses, 1.48, 1.6, 1.48, 0, 1.28, 0, 0, 0, 0, tmpPMat);
+      pushM(colShafts, 1, 1, 1, 0, 10.1, 0, 0, 0, 0, tmpPMat);
+      pushM(bronzeToruses, 1.28, 0.95, 1.28, 0, 18.85, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightCyls, 1.56, 0.78, 1.56, 0, 19.4, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightBoxes, 3.5, 0.88, 3.5, 0, 20.1, 0, 0, 0, 0, tmpPMat);
     }
 
     // Grand Marble Entablature / Architrave Ring atop columns
-    const architrave = new THREE.Mesh(new THREE.TorusGeometry(COL_R, 1.55, 10, 72), MAT.marbleLight);
+    const architrave = new THREE.Mesh(new THREE.TorusGeometry(COL_R, 1.55, 6, 40), MAT.marbleLight);
     architrave.rotation.x = -Math.PI * 0.5;
     architrave.position.y = 22.8;
-    architrave.castShadow = true;
     worldGroup.add(architrave);
 
-    const bronzeFrieze = new THREE.Mesh(new THREE.TorusGeometry(COL_R - 1.15, 0.36, 8, 72), MAT.bronze);
+    const bronzeFrieze = new THREE.Mesh(new THREE.TorusGeometry(COL_R - 1.15, 0.36, 6, 40), MAT.bronze);
     bronzeFrieze.rotation.x = -Math.PI * 0.5;
     bronzeFrieze.position.y = 22.85;
     worldGroup.add(bronzeFrieze);
 
-    // 3. 12 Fluttering Cerulean & Olympic-Gold Pennants + 12 Glowing Olympic Fire Braziers
+    // 3. 12 Fluttering Cerulean & Olympic-Gold Pennants + 12 Glowing Olympic Fire Braziers (Instanced!)
     gfx.pennants = [];
     gfx.braziers = [];
+    const flagGeo = new THREE.PlaneGeometry(4.4, 2.1, 1, 1);
+    const trimGeo = new THREE.PlaneGeometry(4.4, 0.32, 1, 1);
+    gfx.instBrazierOut = new THREE.InstancedMesh(GEO.cone6, MAT.flameOuter, 36);
+    gfx.instBrazierOut.frustumCulled = false;
+    gfx.instBrazierIn = new THREE.InstancedMesh(GEO.cone6, MAT.flameCore, 12);
+    gfx.instBrazierIn.frustumCulled = false;
+    worldGroup.add(gfx.instBrazierOut);
+    worldGroup.add(gfx.instBrazierIn);
+
     for (let i = 0; i < 12; i++) {
       const a = ((i + 0.5) / 12) * Math.PI * 2;
       const bx = Math.cos(a) * 58.2;
       const bz = Math.sin(a) * 58.2;
 
-      // Glowing Olympic Fire Brazier (HDR Bloom target!)
-      const brazier = new THREE.Group();
-      brazier.position.set(bx, 0.95, bz);
-      addPart(brazier, GEO.cyl, MAT.marbleMid, 1.45, 2.2, 1.45, 0, 1.1, 0, true);
-      addPart(brazier, GEO.cyl, MAT.bronzeDark, 0.82, 1.6, 0.82, 0, 2.85, 0, true);
-      addPart(brazier, GEO.cyl, MAT.bronze, 1.65, 0.68, 1.65, 0, 3.85, 0, true);
-      addPart(brazier, GEO.torusThick, MAT.gold, 1.55, 0.85, 1.55, 0, 4.22, 0, false);
+      pushM(mMidCyls, 1.45, 2.2, 1.45, bx, 0.95 + 1.1, bz);
+      pushM(bronzeDarkCyls, 0.82, 1.6, 0.82, bx, 0.95 + 2.85, bz);
+      pushM(bronzeCyls, 1.65, 0.68, 1.65, bx, 0.95 + 3.85, bz);
+      pushM(goldToruses, 1.55, 0.85, 1.55, bx, 0.95 + 4.22, bz);
+      gfx.braziers.push({ x: bx, y: 0.95, z: bz, phase: i * 0.9, rotY: i * 0.5 });
 
-      const flameOut = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
-      flameOut.scale.set(1.25, 3.4, 1.25);
-      flameOut.position.y = 5.75;
-      brazier.add(flameOut);
-
-      const flameSideA = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
-      flameSideA.scale.set(0.72, 2.35, 0.72);
-      flameSideA.position.set(-0.46, 5.25, 0.15);
-      flameSideA.rotation.z = 0.18;
-      brazier.add(flameSideA);
-
-      const flameSideB = new THREE.Mesh(GEO.cone6, MAT.flameOuter);
-      flameSideB.scale.set(0.68, 2.15, 0.68);
-      flameSideB.position.set(0.44, 5.15, -0.18);
-      flameSideB.rotation.z = -0.18;
-      brazier.add(flameSideB);
-
-      const flameIn = new THREE.Mesh(GEO.cone6, MAT.flameCore);
-      flameIn.scale.set(0.68, 2.35, 0.68);
-      flameIn.position.y = 5.35;
-      brazier.add(flameIn);
-
-      worldGroup.add(brazier);
-      gfx.braziers.push({ flameOut, flameIn, phase: i * 0.9 });
-
-      // Grand Hanging Cerulean & Gold Temple Banner between columns
       const pa = (i / 12) * Math.PI * 2 + Math.PI / 24;
       const px = Math.cos(pa) * 59.8;
       const pz = Math.sin(pa) * 59.8;
+      const pRotY = -pa + Math.PI * 0.5;
+      pushM(bronzeCyls, 0.16, 15.5, 0.16, px, 1.6 + 7.75, pz);
+      pushM(goldSpheres, 0.36, 0.36, 0.36, px, 1.6 + 15.65, pz);
+
       const poleGrp = new THREE.Group();
       poleGrp.position.set(px, 1.6, pz);
-      poleGrp.rotation.y = -pa + Math.PI * 0.5;
-      addPart(poleGrp, GEO.cyl, MAT.bronze, 0.16, 15.5, 0.16, 0, 7.75, 0, true);
-      addPart(poleGrp, GEO.sphere, MAT.gold, 0.36, 0.36, 0.36, 0, 15.65, 0, false);
-
-      const flagMat = (i % 2 === 0) ? MAT.pennantBlue : MAT.pennantGold;
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.1, 1, 1), flagMat);
+      poleGrp.rotation.y = pRotY;
+      const flag = new THREE.Mesh(flagGeo, (i % 2 === 0) ? MAT.pennantBlue : MAT.pennantGold);
       flag.position.set(2.25, 13.6, 0);
       poleGrp.add(flag);
-
-      const trim = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.32), i % 2 === 0 ? MAT.pennantGold : MAT.pennantBlue);
+      const trim = new THREE.Mesh(trimGeo, i % 2 === 0 ? MAT.pennantGold : MAT.pennantBlue);
       trim.position.set(2.25, 12.75, 0.04);
       poleGrp.add(trim);
-
       worldGroup.add(poleGrp);
       gfx.pennants.push({ flag, trim, phase: i * 1.15 });
     }
 
-    // 4. 8 Sculpted Classical Marble Hero Statues on Stepped Plinths
+    // 4. 8 Sculpted Classical Marble Hero Statues (batched into InstancedMeshes!)
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const sx = Math.cos(a) * 65.8;
-      const sz = Math.sin(a) * 65.8;
-      const st = new THREE.Group();
-      st.position.set(sx, 4.2, sz);
-      st.rotation.y = -a - Math.PI * 0.5;
+      tmpObj.position.set(Math.cos(a) * 65.8, 4.2, Math.sin(a) * 65.8);
+      tmpObj.rotation.set(0, -a - Math.PI * 0.5, 0);
+      tmpObj.scale.set(1, 1, 1);
+      tmpObj.updateMatrix();
+      tmpPMat.copy(tmpObj.matrix);
 
-      // Pedestal + Contact AO
-      const ao = new THREE.Mesh(GEO.aoPlane, MAT.contactAO);
-      ao.scale.set(5.4, 1, 5.4);
-      ao.position.y = 0.04;
-      st.add(ao);
-      addPart(st, GEO.box, MAT.marbleMid, 3.8, 2.8, 3.8, 0, 1.4, 0, true);
-      addPart(st, GEO.box, MAT.marbleLight, 3.0, 0.7, 3.0, 0, 3.1, 0, true);
-
-      // Stylized Sculpted Marble Hero Guardian (Monument Valley × Clash Mini silhouette)
-      addPart(st, GEO.cyl, MAT.marbleLight, 1.35, 4.8, 1.2, 0, 5.8, 0, true);
-      addPart(st, GEO.box, MAT.marbleMid, 2.8, 1.2, 1.35, 0, 7.6, 0, true);
-      addPart(st, GEO.sphere, MAT.marbleLight, 1.0, 1.06, 1.0, 0, 9.35, 0, true);
-      addPart(st, GEO.box, MAT.bronze, 0.30, 0.95, 1.45, 0, 10.35, 0, true);
-      addPart(st, GEO.cyl, MAT.bronze, 0.14, 9.5, 0.14, 1.85, 8.2, 0.3, true);
-      addPart(st, GEO.unitShield, MAT.marbleLight, 1.65, 4.5, 4.5, -1.65, 6.7, 0.35, true);
-
-      worldGroup.add(st);
+      pushM(aoMats, 5.4, 1, 5.4, 0, 0.04, 0, 0, 0, 0, tmpPMat);
+      pushM(mMidBoxes, 3.8, 2.8, 3.8, 0, 1.4, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightBoxes, 3.0, 0.7, 3.0, 0, 3.1, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightCyls, 1.35, 4.8, 1.2, 0, 5.8, 0, 0, 0, 0, tmpPMat);
+      pushM(mMidBoxes, 2.8, 1.2, 1.35, 0, 7.6, 0, 0, 0, 0, tmpPMat);
+      pushM(mLightSpheres, 1.0, 1.06, 1.0, 0, 9.35, 0, 0, 0, 0, tmpPMat);
+      pushM(bronzeBoxes, 0.30, 0.95, 1.45, 0, 10.35, 0, 0, 0, 0, tmpPMat);
+      pushM(bronzeCyls, 0.14, 9.5, 0.14, 1.85, 8.2, 0.3, 0, 0, 0, tmpPMat);
+      pushM(mLightShields, 1.65, 4.5, 4.5, -1.65, 6.7, 0.35, 0, 0, 0, tmpPMat);
     }
 
-    // 5. Distant Sunlit Mediterranean Cypress Trees beyond the Colosseum
+    // 5. Distant Sunlit Mediterranean Cypress Trees (batched!)
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + 0.12;
       const dist = 85 + (i % 3) * 8;
-      const tree = new THREE.Group();
-      tree.position.set(Math.cos(a) * dist, 1.5, Math.sin(a) * dist);
-      addPart(tree, GEO.cyl, MAT.bronzeDark, 0.6, 5.0, 0.6, 0, 2.5, 0, false);
-      addPart(tree, GEO.cone, MAT.cypress, 2.8, 16.5, 2.8, 0, 12.2, 0, false);
-      worldGroup.add(tree);
+      const tx = Math.cos(a) * dist;
+      const tz = Math.sin(a) * dist;
+      pushM(bronzeDarkCyls, 0.6, 5.0, 0.6, tx, 1.5 + 2.5, tz);
+      pushM(cypressCones, 2.8, 16.5, 2.8, tx, 1.5 + 12.2, tz);
     }
+
+    commitInst(GEO.aoPlane, MAT.contactAO, aoMats, false);
+    commitInst(GEO.box, MAT.marbleLight, mLightBoxes, true);
+    commitInst(GEO.box, MAT.marbleMid, mMidBoxes, true);
+    commitInst(GEO.cyl, MAT.marbleLight, mLightCyls, false);
+    commitInst(GEO.cyl, MAT.marbleMid, mMidCyls, false);
+    commitInst(GEO.sphere, MAT.marbleLight, mLightSpheres, false);
+    commitInst(GEO.unitShield, MAT.marbleLight, mLightShields, false);
+    commitInst(GEO.columnShaft, MAT.marbleFluted, colShafts, true);
+    commitInst(GEO.torusThick, MAT.marbleMid, mMidToruses, false);
+    commitInst(GEO.torusThick, MAT.bronze, bronzeToruses, false);
+    commitInst(GEO.torusThick, MAT.gold, goldToruses, false);
+    commitInst(GEO.cyl, MAT.bronze, bronzeCyls, false);
+    commitInst(GEO.cyl, MAT.bronzeDark, bronzeDarkCyls, false);
+    commitInst(GEO.box, MAT.bronze, bronzeBoxes, false);
+    commitInst(GEO.sphere, MAT.gold, goldSpheres, false);
+    commitInst(GEO.cone, MAT.cypress, cypressCones, false);
   }
 
   // ===== ARTICULATED 3D COMMANDER BUILDERS (PLAYER / RIVAL / APEX MINOTAUR TITAN) =====
@@ -1332,38 +1330,46 @@
     const rig = new THREE.Group();
     root.add(rig);
 
-    const tunicMat = new THREE.MeshStandardMaterial({
-      color: spec.tunic,
-      roughness: 0.44,
-      metalness: 0.18,
-      envMapIntensity: 1.15,
-    });
-    const armorMat = new THREE.MeshStandardMaterial({
-      color: spec.armor,
-      roughness: 0.22,
-      metalness: 0.68,
-      envMapIntensity: 1.45,
-    });
-    const crestMat = new THREE.MeshStandardMaterial({
-      color: spec.crest,
-      roughness: 0.28,
-      metalness: 0.36,
-      envMapIntensity: 1.3,
-    });
-    const weaponMat = new THREE.MeshStandardMaterial({
-      color: isBoss ? '#e0a23b' : '#f2f6fc',
-      roughness: 0.16,
-      metalness: 0.88,
-      emissive: '#000000',
-      emissiveIntensity: 0,
-      envMapIntensity: 1.55,
-    });
-    const shieldMat = new THREE.MeshStandardMaterial({
-      color: spec.shield,
-      roughness: 0.24,
-      metalness: 0.62,
-      envMapIntensity: 1.4,
-    });
+    const cacheKey = isPlayer ? '__player' : (isBoss ? '__boss' : spec.name);
+    let mats = !isPlayer ? gfx.commanderMatCache[cacheKey] : null;
+    if (!mats) {
+      mats = {
+        tunicMat: new THREE.MeshStandardMaterial({
+          color: spec.tunic,
+          roughness: 0.44,
+          metalness: 0.18,
+          envMapIntensity: 1.15,
+        }),
+        armorMat: new THREE.MeshStandardMaterial({
+          color: spec.armor,
+          roughness: 0.22,
+          metalness: 0.68,
+          envMapIntensity: 1.45,
+        }),
+        crestMat: new THREE.MeshStandardMaterial({
+          color: spec.crest,
+          roughness: 0.28,
+          metalness: 0.36,
+          envMapIntensity: 1.3,
+        }),
+        weaponMat: new THREE.MeshStandardMaterial({
+          color: isBoss ? '#e0a23b' : '#f2f6fc',
+          roughness: 0.16,
+          metalness: 0.88,
+          emissive: '#000000',
+          emissiveIntensity: 0,
+          envMapIntensity: 1.55,
+        }),
+        shieldMat: new THREE.MeshStandardMaterial({
+          color: spec.shield,
+          roughness: 0.24,
+          metalness: 0.62,
+          envMapIntensity: 1.4,
+        }),
+      };
+      if (!isPlayer) gfx.commanderMatCache[cacheKey] = mats;
+    }
+    const { tunicMat, armorMat, crestMat, weaponMat, shieldMat } = mats;
 
     const parts = {
       root, rig, ao, cmdRing,
@@ -1384,23 +1390,23 @@
       rig.scale.set(s, s, s);
       addPart(rig, GEO.cyl, tunicMat, 0.68, 1.18, 0.62, 0, 0.72, 0, true); // Massive torso
       addPart(rig, GEO.box, armorMat, 1.42, 0.56, 0.88, 0, 1.18, 0, true); // Armored chest & pauldrons
-      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, -0.78, 1.24, 0, true);
-      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, 0.78, 1.24, 0, true);
+      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, -0.78, 1.24, 0, false);
+      addPart(rig, GEO.sphere, MAT.bronze, 0.36, 0.34, 0.36, 0.78, 1.24, 0, false);
       // Minotaur horned head
-      addPart(rig, GEO.box, armorMat, 0.72, 0.64, 0.76, 0, 1.72, 0.08, true);
-      addPart(rig, GEO.box, tunicMat, 0.52, 0.34, 0.42, 0, 1.54, 0.44, true); // Snout
+      addPart(rig, GEO.box, armorMat, 0.72, 0.64, 0.76, 0, 1.72, 0.08, false);
+      addPart(rig, GEO.box, tunicMat, 0.52, 0.34, 0.42, 0, 1.54, 0.44, false); // Snout
       // Glowing HDR crimson eyes
       addPart(rig, GEO.sphere, MAT.bossCrimsonHDR, 0.11, 0.09, 0.09, -0.19, 1.76, 0.46, false);
       addPart(rig, GEO.sphere, MAT.bossCrimsonHDR, 0.11, 0.09, 0.09, 0.19, 1.76, 0.46, false);
       // Twin massive curved ivory-gold horns
-      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, -0.58, 2.08, 0.05, true, 0.12, 0, 0.72);
-      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, 0.58, 2.08, 0.05, true, 0.12, 0, -0.72);
+      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, -0.58, 2.08, 0.05, false, 0.12, 0, 0.72);
+      addPart(rig, GEO.cone, MAT.hornIvory, 0.18, 0.92, 0.18, 0.58, 2.08, 0.05, false, 0.12, 0, -0.72);
       // Flowing crimson war cape
-      parts.cape = addPart(rig, GEO.box, tunicMat, 1.05, 1.15, 0.12, 0, 0.86, -0.54, true, 0.24, 0, 0);
+      parts.cape = addPart(rig, GEO.box, tunicMat, 1.05, 1.15, 0.12, 0, 0.86, -0.54, false, 0.24, 0, 0);
       // Giant double-headed bronze battle axe
       const wp = new THREE.Group();
       wp.position.set(0.88, 1.0, 0.22);
-      addPart(wp, GEO.cyl, MAT.bronzeDark, 0.08, 2.2, 0.08, 0, 0.55, 0.1, true, 0.22, 0, 0);
+      addPart(wp, GEO.cyl, MAT.bronzeDark, 0.08, 2.2, 0.08, 0, 0.55, 0.1, false, 0.22, 0, 0);
       addPart(wp, GEO.box, weaponMat, 0.14, 0.68, 0.96, 0, 1.38, 0.28, true, 0.22, 0, 0);
       addPart(wp, GEO.box, MAT.bossCrimsonHDR, 0.16, 0.56, 0.14, 0, 1.38, 0.74, false, 0.22, 0, 0);
       rig.add(wp);
@@ -1412,23 +1418,23 @@
       // Torso + cuirass + shoulder pauldrons
       addPart(rig, GEO.cyl, tunicMat, 0.48, 0.92, 0.46, 0, 0.54, 0, true);
       addPart(rig, GEO.box, armorMat, 0.92, 0.44, 0.62, 0, 0.86, 0, true);
-      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, -0.54, 0.96, 0, true);
-      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, 0.54, 0.96, 0, true);
+      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, -0.54, 0.96, 0, false);
+      addPart(rig, GEO.sphere, armorMat, 0.26, 0.24, 0.26, 0.54, 0.96, 0, false);
 
       // Helmeted head + articulated crest
-      addPart(rig, GEO.sphere, armorMat, 0.44, 0.45, 0.44, 0, 1.44, 0, true);
-      parts.crest = addPart(rig, GEO.box, crestMat, 0.15, 0.42, 0.74, 0, 1.88, -0.04, true);
+      addPart(rig, GEO.sphere, armorMat, 0.44, 0.45, 0.44, 0, 1.44, 0, false);
+      parts.crest = addPart(rig, GEO.box, crestMat, 0.15, 0.42, 0.74, 0, 1.88, -0.04, false);
 
       // Heraldic cape
-      parts.cape = addPart(rig, GEO.box, tunicMat, 0.78, 0.92, 0.10, 0, 0.68, -0.44, true, 0.22, 0, 0);
+      parts.cape = addPart(rig, GEO.box, tunicMat, 0.78, 0.92, 0.10, 0, 0.68, -0.44, false, 0.22, 0, 0);
 
       // Left shield
-      addPart(rig, GEO.unitShield, shieldMat, 1.3, 1.45, 1.45, -0.62, 0.78, 0.26, true, 0, 0.35, 0);
+      addPart(rig, GEO.unitShield, shieldMat, 1.3, 1.45, 1.45, -0.62, 0.78, 0.26, false, 0, 0.35, 0);
 
       // Right weapon pivot (swings on march & clash!)
       const wp = new THREE.Group();
       wp.position.set(0.62, 0.82, 0.16);
-      addPart(wp, GEO.box, weaponMat, 0.11, 1.35, 0.18, 0, 0.56, 0.18, true, 0.35, 0, 0);
+      addPart(wp, GEO.box, weaponMat, 0.11, 1.35, 0.18, 0, 0.56, 0.18, false, 0.35, 0, 0);
       addPart(wp, GEO.box, MAT.gold, 0.34, 0.10, 0.16, 0, 0.08, 0.08, false, 0.35, 0, 0);
       rig.add(wp);
       parts.weaponPivot = wp;
@@ -1524,7 +1530,7 @@
     root.add(ring);
 
     // Radiant upward HDR light shaft
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.45, 7.5, 12, 1, true), MAT.chestBeam);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.45, 7.5, 8, 1, true), MAT.chestBeam);
     beam.position.y = 3.8;
     root.add(beam);
 
@@ -1554,8 +1560,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1565,7 +1571,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: 0,
       });
 
       const bloomOpts = {
@@ -1735,12 +1741,15 @@
     instGlow: null,
     instCoins: null,
     instSparks: null,
+    instBrazierOut: null,
+    instBrazierIn: null,
     pennants: [],
     braziers: [],
     post: null,
     dummyMat: new THREE.Matrix4(),
     dummyPos: new THREE.Vector3(),
     dummyQuat: new THREE.Quaternion(),
+    identityQuat: new THREE.Quaternion(),
     dummyScale: new THREE.Vector3(),
     dummyEuler: new THREE.Euler(),
     tmpColor: new THREE.Color(),
@@ -1748,12 +1757,13 @@
     camPos: new THREE.Vector3(0, 22, 26),
     camLook: new THREE.Vector3(0, 1, 0),
     instancedWarriors: 0,
+    commanderMatCache: Object.create(null),
   };
 
   function resizeViewport() {
     viewW = document.body.clientWidth || window.innerWidth || 720;
     viewH = document.body.clientHeight || window.innerHeight || 1280;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     fxDpr = dpr;
 
     if (ui && ui.fxCanvas) {
@@ -1770,8 +1780,8 @@
       if (gfx.post && gfx.post.enabled) {
         const rw = Math.max(2, Math.round(viewW * dpr));
         const rh = Math.max(2, Math.round(viewH * dpr));
-        const bw = Math.max(2, Math.round(rw * 0.45));
-        const bh = Math.max(2, Math.round(rh * 0.45));
+        const bw = Math.max(2, Math.round(rw * 0.35));
+        const bh = Math.max(2, Math.round(rh * 0.35));
         gfx.post.sceneRT.setSize(rw, rh);
         gfx.post.bloomA.setSize(bw, bh);
         gfx.post.bloomB.setSize(bw, bh);
@@ -1786,7 +1796,7 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1809,7 +1819,7 @@
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
       envScene.add(new THREE.Mesh(
-        new THREE.SphereGeometry(20, 24, 16),
+        new THREE.SphereGeometry(20, 18, 12),
         createMediterraneanSkyMaterial(true)
       ));
       const envRT = pmrem.fromScene(envScene, 0.04);
@@ -1818,7 +1828,7 @@
     } catch (_) {}
 
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(280, 28, 18),
+      new THREE.SphereGeometry(280, 18, 12),
       createMediterraneanSkyMaterial(false)
     );
     scene.add(skyDome);
@@ -1834,14 +1844,14 @@
     const sun = new THREE.DirectionalLight('#fff2d6', 1.7);
     sun.position.set(28, 46, -34);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 6;
     sun.shadow.camera.far = 160;
-    sun.shadow.camera.left = -38;
-    sun.shadow.camera.right = 38;
-    sun.shadow.camera.top = 38;
-    sun.shadow.camera.bottom = -38;
+    sun.shadow.camera.left = -30;
+    sun.shadow.camera.right = 30;
+    sun.shadow.camera.top = 30;
+    sun.shadow.camera.bottom = -30;
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
     scene.add(sun);
@@ -1881,14 +1891,18 @@
       return m;
     };
 
-    gfx.instAO = makeInst(GEO.aoPlane, MAT.instAO, MAX_INST_UNITS, false, false);
+    gfx.instAO = new THREE.InstancedMesh(GEO.aoPlane, MAT.instAO, MAX_INST_UNITS);
+    gfx.instAO.count = 0;
+    gfx.instAO.frustumCulled = false;
+    scene.add(gfx.instAO);
+
     gfx.instBody = makeInst(GEO.unitBody, MAT.instBody, MAX_INST_UNITS, true, true);
-    gfx.instHead = makeInst(GEO.unitHead, MAT.instHead, MAX_INST_UNITS, true, true);
+    gfx.instHead = makeInst(GEO.unitHead, MAT.instHead, MAX_INST_UNITS, false, true);
     gfx.instCrest = makeInst(GEO.box, MAT.instCrest, MAX_INST_UNITS, false, true);
     gfx.instWeapon = makeInst(GEO.box, MAT.instWeapon, MAX_INST_UNITS, false, false);
     gfx.instShield = makeInst(GEO.unitShield, MAT.instShield, MAX_INST_UNITS, false, true);
-    gfx.instGlow = makeInst(GEO.torusThin, MAT.instGlow, MAX_INST_UNITS, false, false);
-    gfx.instCoins = makeInst(GEO.coin, MAT.coinInst, MAX_COINS, true, false);
+    gfx.instGlow = makeInst(GEO.unitGlow, MAT.instGlow, MAX_INST_UNITS, false, false);
+    gfx.instCoins = makeInst(GEO.coin, MAT.coinInst, MAX_COINS, false, false);
     gfx.instSparks = makeInst(GEO.octa, MAT.sparkInst, MAX_SPARKS, false, false);
 
     resizeViewport();
@@ -1901,8 +1915,10 @@
     phase: 'PLAYING', // PLAYING | DYING | RESULT
     started: false,
     runTime: 0,
-    timeLeft: ROUND_DURATION,
+    timeLeft: WAVE_DURATION,
+    waveDur: WAVE_DURATION,
     wave: 1,
+    domCache: Object.create(null),
     hitStopTimer: 0,
     shakeMag: 0,
     deathDelayTimer: 0,
@@ -2141,7 +2157,7 @@
         side: THREE.DoubleSide,
         toneMapped: false,
       });
-      pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.75, 14, 14, 1, true), pMat);
+      pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.75, 14, 8, 1, true), pMat);
       pillar.position.set(x, 7.0, z);
       gfx.fx3dGroup.add(pillar);
     }
@@ -2344,7 +2360,7 @@
       bx = Math.cos(ang) * (ARENA_RADIUS - 12);
       bz = Math.sin(ang) * (ARENA_RADIUS - 12);
     }
-    const baseSize = p ? clamp(Math.round(p.armyCount * 1.18 + 8), 22, 68) : 28;
+    const baseSize = p ? clamp(Math.round(p.armyCount * (1.12 + state.wave * 0.04) + 6 + state.wave * 2), 20, 96) : 28;
     const boss = createSquad(BOSS_SPEC, bx, bz, baseSize, false, true);
     state.squads.push(boss);
     spawnShockwave(bx, bz, 12.0, '#ff4b36', 0.8, true);
@@ -2381,8 +2397,10 @@
     state.phase = 'PLAYING';
     state.started = !!immediatePlay;
     state.runTime = 0;
-    state.timeLeft = ROUND_DURATION;
     state.wave = 1;
+    state.waveDur = WAVE_DURATION;
+    state.timeLeft = WAVE_DURATION;
+    state.domCache = Object.create(null);
     state.hitStopTimer = 0;
     state.shakeMag = 0;
     state.deathDelayTimer = 0;
@@ -2935,10 +2953,10 @@
       }
 
       const isRevenge = state.revengeTarget && loser.name.toLowerCase() === state.revengeTarget.toLowerCase();
-      const baseGold = loser.isBoss ? 680 : 185;
+      const baseGold = loser.isBoss ? (680 + state.wave * 180) : (185 + state.wave * 20);
       const comboMult = 1 + state.comboCount * 0.22;
       const totalGold = Math.round(baseGold * comboMult * (isRevenge ? 2.0 : 1.0));
-      const bonusUnits = loser.isBoss ? 12 : 3;
+      const bonusUnits = loser.isBoss ? (12 + Math.min(8, state.wave * 2)) : 3;
 
       addUnitsToSquad(winner, bonusUnits);
       awardCash(totalGold, true);
@@ -2978,34 +2996,54 @@
       if (sq.respawnTimer <= 0) {
         const pt = randomArenaPoint(18, ARENA_RADIUS - 8);
         const pSize = state.player ? state.player.armyCount : 12;
-        const freshUnits = clamp(Math.round(pSize * (0.48 + Math.random() * 0.58)), 6, 48);
+        const waveCap = 48 + Math.min(48, (state.wave - 1) * 12);
+        const waveScale = 0.48 + Math.min(0.18, (state.wave - 1) * 0.04) + Math.random() * 0.52;
+        const freshUnits = clamp(Math.round(pSize * waveScale), 6 + state.wave * 2, waveCap);
         const fresh = createSquad(sq.spec, pt.x, pt.z, freshUnits, false, false);
         state.squads[i] = fresh;
       }
     }
 
-    // Round countdown & Wave escalation
+    // Endless Wave 1 -> Wave 2 -> Wave 3+ Colosseum Boss Escalation (never ends at a dead-end timer!)
     if (state.started) {
       state.timeLeft = Math.max(0, state.timeLeft - dt);
-      const nextWave = Math.min(4, 1 + Math.floor((ROUND_DURATION - state.timeLeft) / 30));
-      if (nextWave > state.wave) {
-        state.wave = nextWave;
-        showToast(`OLYMPIC WAVE ${state.wave}`, 'evo');
+
+      if (state.timeLeft <= 0 && state.player && state.player.alive) {
+        const clearedWave = state.wave;
+        state.wave++;
+        state.waveDur = Math.min(40.0, WAVE_DURATION + Math.max(0, state.wave - 2) * 2.5);
+        state.timeLeft = state.waveDur;
+
+        const waveBonus = 220 + clearedWave * 140;
+        awardCash(waveBonus, true);
+        spawnCoinFountain(state.player.x, state.player.z, 14, Math.max(15, Math.round(waveBonus / 14)));
+        spawnShockwave(state.player.x, state.player.z, 12.0, '#ffd654', 0.65, true);
+        SFX.evolve();
+        hapticHeavy();
+
+        const waveTitle = state.wave >= 4
+          ? `NEXT WAVE · ENDLESS WAVE ${state.wave}!`
+          : `NEXT WAVE · OLYMPIC WAVE ${state.wave}!`;
+        showToast(`${waveTitle} +$${waveBonus}`, 'evo');
+        addFloatText(state.player.x, 3.4, state.player.z, `WAVE ${state.wave}!`, '#b57310', 1.28);
+
         spawnBossChest();
+        for (let k = 0; k < 3; k++) {
+          const pt = randomArenaPoint(12, ARENA_RADIUS - 8);
+          spawnNeutralCluster(pt.x, pt.z, 5);
+        }
+        // Unleash escalating Apex Boss on Wave 2, Wave 3, and every endless wave after!
+        if (state.wave >= 2) {
+          spawnApexBoss(false);
+          state.bossSpawnTimer = state.waveDur * 0.9;
+        }
       }
 
-      // Apex Minotaur Boss cadence
+      // Mid-wave Apex Minotaur Boss cadence
       state.bossSpawnTimer -= dt;
       if (state.bossSpawnTimer <= 0) {
-        state.bossSpawnTimer = 36.0;
+        state.bossSpawnTimer = 34.0;
         spawnApexBoss(false);
-      }
-
-      // Victory at 0:00!
-      if (state.timeLeft <= 0 && state.player && state.player.alive) {
-        state.victory = true;
-        state.deathCause = 'Crowned Champion of the Olympic Colosseum!';
-        showResultScreen();
       }
     }
   }
@@ -3096,19 +3134,53 @@
       if (ft.age >= ft.dur) state.floatTexts.splice(i, 1);
     }
 
-    // Animate fluttering Colosseum pennants & Olympic fire braziers
+    // Animate fluttering Colosseum pennants & Instanced Olympic fire braziers
     for (let i = 0; i < gfx.pennants.length; i++) {
       const pn = gfx.pennants[i];
       const sway = Math.sin(state.runTime * 3.4 + pn.phase) * 0.16;
       pn.flag.rotation.y = sway;
       pn.trim.rotation.y = sway;
     }
-    for (let i = 0; i < gfx.braziers.length; i++) {
-      const br = gfx.braziers[i];
-      const f = 0.88 + Math.sin(state.runTime * 10.5 + br.phase) * 0.16 + Math.cos(state.runTime * 17.0 + br.phase) * 0.08;
-      br.flameOut.scale.set(1.22, 3.35 * f, 1.22);
-      br.flameOut.rotation.y += dt * 2.4;
-      br.flameIn.scale.set(0.66, 2.30 * (0.95 + (f - 0.88) * 0.7), 0.66);
+    if (gfx.instBrazierOut && gfx.instBrazierIn && gfx.braziers.length > 0) {
+      const M = gfx.dummyMat;
+      const P = gfx.dummyPos;
+      const Q = gfx.dummyQuat;
+      const S = gfx.dummyScale;
+      const E = gfx.dummyEuler;
+      let oIdx = 0;
+      for (let i = 0; i < gfx.braziers.length; i++) {
+        const br = gfx.braziers[i];
+        br.rotY += dt * 2.4;
+        const f = 0.88 + Math.sin(state.runTime * 10.5 + br.phase) * 0.16 + Math.cos(state.runTime * 17.0 + br.phase) * 0.08;
+
+        P.set(br.x, br.y + 5.75, br.z);
+        E.set(0, br.rotY, 0);
+        Q.setFromEuler(E);
+        S.set(1.22, 3.35 * f, 1.22);
+        M.compose(P, Q, S);
+        gfx.instBrazierOut.setMatrixAt(oIdx++, M);
+
+        P.set(br.x - 0.46, br.y + 5.25, br.z + 0.15);
+        E.set(0, 0, 0.18);
+        Q.setFromEuler(E);
+        S.set(0.72, 2.35 * f, 0.72);
+        M.compose(P, Q, S);
+        gfx.instBrazierOut.setMatrixAt(oIdx++, M);
+
+        P.set(br.x + 0.44, br.y + 5.15, br.z - 0.18);
+        E.set(0, 0, -0.18);
+        Q.setFromEuler(E);
+        S.set(0.68, 2.15 * f, 0.68);
+        M.compose(P, Q, S);
+        gfx.instBrazierOut.setMatrixAt(oIdx++, M);
+
+        P.set(br.x, br.y + 5.35, br.z);
+        S.set(0.66, 2.30 * (0.95 + (f - 0.88) * 0.7), 0.66);
+        M.compose(P, gfx.identityQuat, S);
+        gfx.instBrazierIn.setMatrixAt(i, M);
+      }
+      gfx.instBrazierOut.instanceMatrix.needsUpdate = true;
+      gfx.instBrazierIn.instanceMatrix.needsUpdate = true;
     }
 
     // Smooth cash counter roll-up
@@ -3226,10 +3298,20 @@
     let uIdx = 0;
     let glowIdx = 0;
 
-    // 1. All Active Squad Mini-Warriors
+    // 1. All Active Squad Mini-Warriors (frustum-culled to visible Colosseum viewport!)
+    const viewCx = gfx.camLook.x;
+    const viewCz = gfx.camLook.z;
+    const maxCamZ = gfx.camPos.z - 2.0;
+
     for (let s = 0; s < state.squads.length; s++) {
       const sq = state.squads[s];
       if (!sq || !sq.alive) continue;
+      const sqDx = sq.x - viewCx;
+      const sqDz = sq.z - viewCz;
+      const sqVis = sq.isPlayer || (Math.abs(sqDx) < 34 && sq.z < maxCamZ + 6 && sqDz > -42 && sqDz < 36);
+      if (sq.mesh && sq.mesh.root) sq.mesh.root.visible = sqVis;
+      if (!sqVis) continue;
+
       const tier = sq.isPlayer ? TIERS[sq.tierIdx] : null;
       const scBase = sq.isBoss ? 1.15 : (tier ? tier.scale : 1.0);
       const facingY = Math.atan2(Math.cos(sq.angle), Math.sin(sq.angle));
@@ -3244,6 +3326,7 @@
       const units = sq.units;
       for (let i = 0; i < units.length && uIdx < MAX_INST_UNITS; i++) {
         const u = units[i];
+        if (!sq.isPlayer && (Math.abs(u.x - viewCx) > 30 || u.z > maxCamZ || u.z < viewCz - 40)) continue;
         const sc = scBase * u.popScale;
         const hop = Math.abs(Math.sin(u.phase)) * 0.22 * sc;
         const sinF = Math.sin(facingY);
@@ -3251,12 +3334,9 @@
 
         // Contact AO
         P.set(u.x, 0.03, u.z);
-        E.set(0, 0, 0);
-        Q.setFromEuler(E);
         S.set(1.15 * sc, 1, 1.15 * sc);
-        M.compose(P, Q, S);
+        M.compose(P, gfx.identityQuat, S);
         gfx.instAO.setMatrixAt(uIdx, M);
-        gfx.instAO.setColorAt(uIdx, C.set('#ffffff'));
 
         // Armored Body
         P.set(u.x, 0.37 * sc + hop, u.z);
@@ -3333,19 +3413,17 @@
       }
     }
 
-    // 2. Neutral Recruits (Warm Aegean-Trimmed Ivory Tunics popping cleanly off sunlit marble!)
+    // 2. Neutral Recruits (view-culled to visible Colosseum arena!)
     for (let i = 0; i < state.neutrals.length && uIdx < MAX_INST_UNITS; i++) {
       const nu = state.neutrals[i];
+      if (Math.abs(nu.x - viewCx) > 30 || nu.z > maxCamZ || nu.z < viewCz - 40) continue;
       const bob = Math.abs(Math.sin(nu.phase)) * 0.14;
       const sc = nu.pulling ? 1.08 : 0.96;
 
       P.set(nu.x, 0.03, nu.z);
-      E.set(0, 0, 0);
-      Q.setFromEuler(E);
       S.set(1.15, 1, 1.15);
-      M.compose(P, Q, S);
+      M.compose(P, gfx.identityQuat, S);
       gfx.instAO.setMatrixAt(uIdx, M);
-      gfx.instAO.setColorAt(uIdx, C.set('#ffffff'));
 
       P.set(nu.x, 0.35 * sc + bob, nu.z);
       E.set(0, nu.phase * 0.5, 0);
@@ -3651,12 +3729,33 @@
     renderFxOverlay();
   }
 
-  // ===== HUD & MODAL UPDATES =====
+  // ===== HUD & MODAL UPDATES (CACHED DOM WRITES) =====
+  function setDomText(key, el, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.textContent = val;
+  }
+  function setDomStyle(key, el, prop, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.style[prop] = val;
+  }
+  function setDomClass(key, el, val) {
+    if (!el || state.domCache[key] === val) return;
+    state.domCache[key] = val;
+    el.className = val;
+  }
+  function setDomToggle(key, el, cls, flag) {
+    if (!el || state.domCache[key] === flag) return;
+    state.domCache[key] = flag;
+    el.classList.toggle(cls, flag);
+  }
+
   function updateGoalUI() {
     if (!ui || !state.goalObj) return;
-    ui.goalText.textContent = state.goalObj.label;
-    ui.goalFill.style.width = `${Math.round(state.goalProgress * 100)}%`;
-    ui.goalChip.classList.toggle('done', state.goalProgress >= 1);
+    setDomText('goalTxt', ui.goalText, state.goalObj.label);
+    setDomStyle('goalW', ui.goalFill, 'width', `${Math.round(state.goalProgress * 100)}%`);
+    setDomToggle('goalDone', ui.goalChip, 'done', state.goalProgress >= 1);
   }
 
   function updateHudUI() {
@@ -3665,43 +3764,44 @@
     const tier = TIERS[p.tierIdx] || TIERS[0];
     const nextTier = TIERS[p.tierIdx + 1] || null;
 
-    ui.armyVal.textContent = String(p.armyCount);
-    ui.tierName.textContent = tier.name;
-    ui.tierBadge.className = `tier-badge ${tier.cssClass}`;
+    setDomText('armyVal', ui.armyVal, String(p.armyCount));
+    setDomText('tierName', ui.tierName, tier.name);
+    setDomClass('tierCls', ui.tierBadge, `tier-badge ${tier.cssClass}`);
 
     if (nextTier) {
-      ui.tierNext.textContent = `NEXT ${nextTier.minUnits}`;
+      setDomText('tierNext', ui.tierNext, `NEXT ${nextTier.minUnits}`);
       const span = Math.max(1, nextTier.minUnits - tier.minUnits);
       const pct = clamp(((p.armyCount - tier.minUnits) / span) * 100, 0, 100);
-      ui.tierBarFill.style.width = `${pct.toFixed(1)}%`;
+      setDomStyle('tierBarW', ui.tierBarFill, 'width', `${pct.toFixed(1)}%`);
     } else {
-      ui.tierNext.textContent = 'MAX TIER';
-      ui.tierBarFill.style.width = '100%';
+      setDomText('tierNext', ui.tierNext, 'MAX TIER');
+      setDomStyle('tierBarW', ui.tierBarFill, 'width', '100%');
     }
 
-    ui.cashVal.textContent = `$${state.displayCash.toLocaleString()}`;
+    setDomText('cashVal', ui.cashVal, `$${state.displayCash.toLocaleString()}`);
 
-    // Top-Center Timer & Wave Progress
+    // Top-Center Wave Countdown & Endless Colosseum Progression
     const secs = Math.ceil(state.timeLeft);
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
-    ui.waveTimer.textContent = `${mm}:${ss}`;
-    ui.waveLbl.textContent = `WAVE ${state.wave}`;
-    ui.waveFill.style.width = `${clamp(((ROUND_DURATION - state.timeLeft) / ROUND_DURATION) * 100, 0, 100).toFixed(1)}%`;
+    setDomText('waveTimer', ui.waveTimer, `${mm}:${ss}`);
+    setDomText('waveLbl', ui.waveLbl, state.wave >= 4 ? `ENDLESS W${state.wave}` : `WAVE ${state.wave}`);
+    const wDur = Math.max(1, state.waveDur || WAVE_DURATION);
+    setDomStyle('waveW', ui.waveFill, 'width', `${clamp(((wDur - state.timeLeft) / wDur) * 100, 0, 100).toFixed(1)}%`);
 
     // Combo Rampage Chip
     if (state.comboCount >= 2 && state.comboTimer > 0 && state.phase === 'PLAYING') {
-      ui.comboChip.classList.remove('hidden');
-      ui.comboChip.classList.toggle('rampage', state.comboCount >= 5);
-      ui.comboText.textContent = `×${state.comboCount} SWARM RAMPAGE`;
-      ui.comboFill.style.width = `${clamp((state.comboTimer / COMBO_DECAY) * 100, 0, 100).toFixed(1)}%`;
+      setDomToggle('comboH', ui.comboChip, 'hidden', false);
+      setDomToggle('comboR', ui.comboChip, 'rampage', state.comboCount >= 5);
+      setDomText('comboT', ui.comboText, `×${state.comboCount} SWARM RAMPAGE`);
+      setDomStyle('comboW', ui.comboFill, 'width', `${clamp((state.comboTimer / COMBO_DECAY) * 100, 0, 100).toFixed(1)}%`);
     } else {
-      ui.comboChip.classList.add('hidden');
+      setDomToggle('comboH', ui.comboChip, 'hidden', true);
     }
 
     updateGoalUI();
 
-    // Compact Frosted Ivory Top-4 Squad List
+    // Compact Frosted Ivory Top-4 Squad List (cached innerHTML!)
     const list = [];
     for (let i = 0; i < state.squads.length; i++) {
       const sq = state.squads[i];
@@ -3720,29 +3820,32 @@
         `<span class="lb-name">${escapeHtml(row.name)}</span></span>` +
         `<span class="lb-val">${row.count}</span></div>`;
     }
-    ui.liveLbRows.innerHTML = html;
+    if (state.domCache.lbHtml !== html) {
+      state.domCache.lbHtml = html;
+      ui.liveLbRows.innerHTML = html;
+    }
   }
 
   function updateMagnetButtonUI() {
     if (!ui || !ui.magnetBtn) return;
     const baseCd = getBaseMagnetCd();
     if (state.magnetTimer > 0) {
-      ui.magnetBtn.className = 'magnet-btn active';
-      ui.magnetLbl.textContent = 'ACTIVE';
-      ui.magnetSub.textContent = `${state.magnetTimer.toFixed(1)}s`;
+      setDomClass('magCls', ui.magnetBtn, 'magnet-btn active');
+      setDomText('magLbl', ui.magnetLbl, 'ACTIVE');
+      setDomText('magSub', ui.magnetSub, `${state.magnetTimer.toFixed(1)}s`);
       const frac = clamp(state.magnetTimer / MAGNET_DURATION, 0, 1);
-      ui.magnetRingFg.style.strokeDashoffset = (MAGNET_RING_CIRC * (1 - frac)).toFixed(1);
+      setDomStyle('magOff', ui.magnetRingFg, 'strokeDashoffset', (MAGNET_RING_CIRC * (1 - frac)).toFixed(1));
     } else if (state.magnetCooldown > 0) {
-      ui.magnetBtn.className = 'magnet-btn cooling';
-      ui.magnetLbl.textContent = 'MAGNET';
-      ui.magnetSub.textContent = `${state.magnetCooldown.toFixed(1)}s`;
+      setDomClass('magCls', ui.magnetBtn, 'magnet-btn cooling');
+      setDomText('magLbl', ui.magnetLbl, 'MAGNET');
+      setDomText('magSub', ui.magnetSub, `${state.magnetCooldown.toFixed(1)}s`);
       const frac = clamp(1 - state.magnetCooldown / baseCd, 0, 1);
-      ui.magnetRingFg.style.strokeDashoffset = (MAGNET_RING_CIRC * (1 - frac)).toFixed(1);
+      setDomStyle('magOff', ui.magnetRingFg, 'strokeDashoffset', (MAGNET_RING_CIRC * (1 - frac)).toFixed(1));
     } else {
-      ui.magnetBtn.className = 'magnet-btn ready';
-      ui.magnetLbl.textContent = 'MAGNET';
-      ui.magnetSub.textContent = 'READY';
-      ui.magnetRingFg.style.strokeDashoffset = '0';
+      setDomClass('magCls', ui.magnetBtn, 'magnet-btn ready');
+      setDomText('magLbl', ui.magnetLbl, 'MAGNET');
+      setDomText('magSub', ui.magnetSub, 'READY');
+      setDomStyle('magOff', ui.magnetRingFg, 'strokeDashoffset', '0');
     }
   }
 
@@ -3979,6 +4082,7 @@
     roundRectPath(g, 58, 246, 604, 460, 24);
     g.clip();
     try {
+      renderFrame();
       const src = ui.canvas;
       const arSrc = src.width / Math.max(1, src.height);
       const arDst = 604 / 460;
@@ -4197,9 +4301,27 @@
     fxCtx = ui.fxCanvas.getContext('2d');
   }
 
+  // Lightweight Adaptive FPS Watchdog
+  let fpsWarmup = 0;
+  let fpsAvgMs = 16.6;
+  let fpsSlowStreak = 0;
+
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.6;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (gfx.post && gfx.post.enabled && !document.hidden && dtMs > 4 && dtMs < 120) {
+      if (fpsWarmup < 10) {
+        fpsWarmup++;
+      } else {
+        fpsAvgMs = fpsAvgMs * 0.88 + dtMs * 0.12;
+        if (fpsAvgMs > 24.0) {
+          if (++fpsSlowStreak >= 25) gfx.post.enabled = false;
+        } else {
+          fpsSlowStreak = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);
@@ -4282,6 +4404,15 @@
       preloadAudioAssets();
       bindInputEvents();
       startNewRun(false);
+      syncInstancedMeshes();
+      try {
+        gfx.renderer.compile(gfx.scene, gfx.camera);
+        if (gfx.post) {
+          gfx.renderer.compile(gfx.post.sceneBright, gfx.post.postCam);
+          gfx.renderer.compile(gfx.post.sceneBlurV, gfx.post.postCam);
+          gfx.renderer.compile(gfx.post.sceneComp, gfx.post.postCam);
+        }
+      } catch (_) {}
       requestAnimationFrame(frame);
       await loadCloudAndLeaderboard();
 

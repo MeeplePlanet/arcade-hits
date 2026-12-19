@@ -35,13 +35,16 @@
         </div>
       </div>
 
-      <!-- Top-Center: Big Pure-White Countdown + Frosted Level Progress + 1 Subtle Micro-Goal -->
+      <!-- Top-Center: Big Pure-White Countdown + City Chip + Frosted Level Progress + 1 Subtle Micro-Goal -->
       <div class="hud-top-center">
-        <div class="timer-display" id="timerDisplay">1:00</div>
+        <div class="timer-display" id="timerDisplay">1:30</div>
 
-        <div class="lv-pill" id="lvPill">
-          <div class="lv-pill-fill" id="lvPillFill"></div>
-          <span class="lv-pill-text" id="lvPillText">LV 1 · 3.3m</span>
+        <div class="lv-row">
+          <div class="city-chip" id="cityChip">CITY 1</div>
+          <div class="lv-pill" id="lvPill">
+            <div class="lv-pill-fill" id="lvPillFill"></div>
+            <span class="lv-pill-text" id="lvPillText">LV 1 · 3.3m</span>
+          </div>
         </div>
 
         <div class="goal-pill" id="goalPill">
@@ -62,7 +65,7 @@
 
         <div class="boss-hud hidden" id="bossHud">
           <div class="boss-hud-row">
-            <span class="boss-hud-title">MECH BOSS</span>
+            <span class="boss-hud-title" id="bossHudTitle">CRIMSON MECH</span>
             <span class="boss-hud-pct" id="bossHpPct">100% HP</span>
           </div>
           <div class="boss-hp-track">
@@ -129,7 +132,7 @@
     <div id="startOverlay" class="start-overlay">
       <div class="start-title-wrap">
         <div class="start-title">BLACK HOLE</div>
-        <div class="start-subtitle-pill">CITY SWALLOW</div>
+        <div class="start-subtitle-pill" id="startCityPill">CITY 1 · SUNNY SUBURBS</div>
       </div>
 
       <div class="drag-prompt" id="dragPrompt">
@@ -206,6 +209,7 @@
             </svg>
           </button>
         </div>
+        <button class="btn-replay-city hidden" id="replayCityBtn" type="button">REPLAY CITY 1</button>
         <div class="share-note" id="shareNote"></div>
       </div>
     </div>

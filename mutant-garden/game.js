@@ -743,6 +743,11 @@
   const TMP_QUAT = new THREE.Quaternion();
   const TMP_SCALE = new THREE.Vector3();
   const TMP_COLOR = new THREE.Color();
+  const TMP_EULER = new THREE.Euler();
+  const BLOOM_SCALE = 0.35;
+  const MAX_DPR = 1.5;
+  const perfGuard = { warmup: 10, accumMs: 0, frames: 0, tripped: false };
+  const hudCache = Object.create(null);
   const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
   // ===== ECONOMY & UPGRADE HELPERS =====
@@ -1222,20 +1227,21 @@
 
     gfx.geos = {
       box: new THREE.BoxGeometry(1, 1, 1),
-      sphere: new THREE.SphereGeometry(0.5, 16, 12),
-      sphereLow: new THREE.SphereGeometry(0.5, 10, 8),
-      cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+      sphere: new THREE.SphereGeometry(0.5, 10, 8),
+      sphereLow: new THREE.SphereGeometry(0.5, 8, 6),
+      cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 10),
       cyl6: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
-      cone: new THREE.ConeGeometry(0.5, 1, 12),
+      cone: new THREE.ConeGeometry(0.5, 1, 10),
       cone5: new THREE.ConeGeometry(0.5, 1, 5),
-      torus: new THREE.TorusGeometry(0.5, 0.08, 10, 28),
-      torusThin: new THREE.TorusGeometry(0.5, 0.045, 8, 28),
+      torus: new THREE.TorusGeometry(0.5, 0.08, 8, 20),
+      torusThin: new THREE.TorusGeometry(0.5, 0.045, 6, 20),
       octa: new THREE.OctahedronGeometry(0.5, 0),
       dodeca: new THREE.DodecahedronGeometry(0.5, 0),
       plane: new THREE.PlaneGeometry(1, 1),
-      circle: new THREE.CircleGeometry(0.5, 24),
-      ring: new THREE.RingGeometry(0.38, 0.5, 32),
-      coin: new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14),
+      circle: new THREE.CircleGeometry(0.5, 18),
+      ring: new THREE.RingGeometry(0.38, 0.5, 24),
+      coin: new THREE.CylinderGeometry(0.22, 0.22, 0.06, 10),
+      galaxyRing: new THREE.TorusGeometry(1.04, 0.052, 6, 28),
     };
 
     const std = (color, roughness, metalness, extra) => new THREE.MeshStandardMaterial(Object.assign({
@@ -1272,6 +1278,14 @@
       }),
       water: std('#46c2d6', 0.12, 0.22, { emissive: '#166e85', emissiveIntensity: 0.45, envMapIntensity: 1.6, transparent: true, opacity: 0.88 }),
       contactAO: new THREE.MeshBasicMaterial({ map: contactAO, transparent: true, depthWrite: false, opacity: 0.85 }),
+      contactAOBatch: new THREE.MeshBasicMaterial({ map: contactAO, transparent: true, depthWrite: false, opacity: 0.62 }),
+      mutCrystalInst: new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        roughness: 0.16,
+        metalness: 0.35,
+        envMapIntensity: 1.5,
+        flatShading: true,
+      }),
       // Crop materials
       carrotRoot: std('#f97316', 0.48, 0.04),
       carrotLeaf: std('#2ea85a', 0.62, 0.02),
@@ -1437,8 +1451,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+      const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1448,7 +1462,7 @@
         wrapS: THREE.ClampToEdgeWrapping,
         wrapT: THREE.ClampToEdgeWrapping,
         depthBuffer: true,
-        samples: hasFloatFBO ? 4 : 0,
+        samples: hasFloatFBO ? 2 : 0,
       });
       const bloomOpts = {
         type: THREE.HalfFloatType,
@@ -1628,7 +1642,6 @@
     return m;
   }
 
-  // Flat XZ ring inside a parent Group so spinning ALWAYS rotates parentGroup.rotation.y (NEVER rotation.z)
   function createFlatXZRing(innerScale, outerScale, colorHex, opacity = 0.85, additive = false) {
     const g = new THREE.Group();
     const matOpts = {
@@ -1640,7 +1653,7 @@
     };
     if (additive) matOpts.blending = THREE.AdditiveBlending;
     const mat = new THREE.MeshBasicMaterial(matOpts);
-    const geo = new THREE.RingGeometry(innerScale, outerScale, 36);
+    const geo = new THREE.RingGeometry(innerScale, outerScale, 24);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = -Math.PI / 2;
     g.add(mesh);
@@ -1648,19 +1661,64 @@
     return g;
   }
 
-  // ===== 3D BOTANICAL CONSERVATORY WORLD =====
-  function buildGardenWorld(parent) {
+  function createInstBatcher() {
+    const map = new Map();
+    return {
+      add(geo, mat, sx, sy, sz, px, py, pz, castShadow, rx = 0, ry = 0, rz = 0, receiveShadow = true) {
+        let byGeo = map.get(geo);
+        if (!byGeo) { byGeo = new Map(); map.set(geo, byGeo); }
+        const k = (castShadow ? 2 : 0) | (receiveShadow ? 1 : 0);
+        let byMat = byGeo.get(mat);
+        if (!byMat) { byMat = [null, null, null, null]; byGeo.set(mat, byMat); }
+        let list = byMat[k];
+        if (!list) { list = []; byMat[k] = list; }
+        list.push([sx, sy, sz, px, py, pz, rx, ry, rz]);
+      },
+      flush(parent) {
+        for (const [geo, byMat] of map.entries()) {
+          for (const [mat, buckets] of byMat.entries()) {
+            for (let k = 0; k < 4; k++) {
+              const list = buckets[k];
+              if (!list || !list.length) continue;
+              const cast = Boolean(k & 2);
+              const recv = Boolean(k & 1);
+              const im = new THREE.InstancedMesh(geo, mat, list.length);
+              for (let i = 0; i < list.length; i++) {
+                const it = list[i];
+                TMP_VEC3.set(it[3], it[4], it[5]);
+                TMP_EULER.set(it[6], it[7], it[8]);
+                TMP_QUAT.setFromEuler(TMP_EULER);
+                TMP_SCALE.set(it[0], it[1], it[2]);
+                TMP_MAT4.compose(TMP_VEC3, TMP_QUAT, TMP_SCALE);
+                im.setMatrixAt(i, TMP_MAT4);
+              }
+              im.instanceMatrix.needsUpdate = true;
+              im.castShadow = cast;
+              im.receiveShadow = recv;
+              im.frustumCulled = false;
+              parent.add(im);
+            }
+          }
+        }
+      },
+    };
+  }
+
+  // ===== 3D BOTANICAL CONSERVATORY WORLD (INSTANCED STATIC BATCHING) =====
+  function buildGardenWorld(parent, worldBatch) {
     const G = gfx.geos;
     const M = gfx.mats;
+    const B = worldBatch;
+    const pushAO = (sx, sz, px, py, pz) => B.add(G.plane, M.contactAOBatch, sx, sz, 1, px, py, pz, false, -Math.PI / 2, 0, 0, false);
 
     // 1. Lush botanical rolling meadow plane
-    const meadow = new THREE.Mesh(new THREE.CircleGeometry(46, 36), M.grass);
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(46, 24), M.grass);
     meadow.rotation.x = -Math.PI / 2;
     meadow.position.set(0, -0.42, -4);
     meadow.receiveShadow = true;
     parent.add(meadow);
 
-    // Distant rolling botanical hill mounds framing the horizon
+    // Distant rolling botanical hill mounds (no shadow casting)
     const hillSpecs = [
       [-17, -20, 12, 3.6, 8, M.foliageDark],
       [18, -22, 14, 4.2, 9, M.foliageDark],
@@ -1670,17 +1728,16 @@
     ];
     for (let i = 0; i < hillSpecs.length; i++) {
       const [hx, hz, sx, sy, sz, mat] = hillSpecs[i];
-      addPart(parent, G.sphere, mat, sx * 2, sy * 2, sz * 2, hx, -0.5, hz, false);
+      B.add(G.sphere, mat, sx * 2, sy * 2, sz * 2, hx, -0.5, hz, false, 0, 0, 0, false);
     }
 
     // 2. Stepped Limestone Courtyard Terrace (2 tiers)
-    addPart(parent, G.box, M.stoneTrim, 13.8, 0.36, 13.6, 0, -0.24, 0.25, false);
-    addPart(parent, G.box, M.flagstone, 12.6, 0.26, 12.4, 0, -0.04, 0.25, false);
-    // Front limestone entry steps
-    addPart(parent, G.box, M.stoneTrim, 5.2, 0.16, 1.2, 0, -0.20, 6.75, false);
-    addPart(parent, G.box, M.flagstone, 4.6, 0.14, 0.9, 0, -0.32, 7.55, false);
+    B.add(G.box, M.stoneTrim, 13.8, 0.36, 13.6, 0, -0.24, 0.25, false);
+    B.add(G.box, M.flagstone, 12.6, 0.26, 12.4, 0, -0.04, 0.25, false);
+    B.add(G.box, M.stoneTrim, 5.2, 0.16, 1.2, 0, -0.20, 6.75, false);
+    B.add(G.box, M.flagstone, 4.6, 0.14, 0.9, 0, -0.32, 7.55, false);
 
-    // 3. Wooden Cedar Perimeter Fence (back & sides)
+    // 3. Wooden Cedar Perimeter Fence (batched into shared world InstancedMeshes!)
     const buildFenceRun = (x1, z1, x2, z2, posts) => {
       const dx = x2 - x1;
       const dz = z2 - z1;
@@ -1689,23 +1746,31 @@
       const mx = (x1 + x2) * 0.5;
       const mz = (z1 + z2) * 0.5;
 
-      addPart(parent, G.box, M.cedar, 0.14, 0.14, len, mx, 0.52, mz, true, 0, ang, 0);
-      addPart(parent, G.box, M.cedar, 0.14, 0.14, len, mx, 1.02, mz, true, 0, ang, 0);
+      B.add(G.box, M.cedar, 0.14, 0.14, len, mx, 0.52, mz, true, 0, ang, 0);
+      B.add(G.box, M.cedar, 0.14, 0.14, len, mx, 1.02, mz, true, 0, ang, 0);
 
       for (let i = 0; i <= posts; i++) {
         const t = i / posts;
         const px = lerp(x1, x2, t);
         const pz = lerp(z1, z2, t);
-        addPart(parent, G.box, M.cedarDark, 0.24, 1.32, 0.24, px, 0.66, pz, true);
-        addPart(parent, G.cone, M.copper, 0.32, 0.18, 0.32, px, 1.38, pz, false, 0, Math.PI * 0.25, 0);
-        addContactAO(parent, 0.8, 0.8, px, 0.095, pz, 0.45);
+        B.add(G.box, M.cedarDark, 0.24, 1.32, 0.24, px, 0.66, pz, true);
+        B.add(G.cone, M.copper, 0.32, 0.18, 0.32, px, 1.38, pz, false, 0, Math.PI * 0.25, 0);
+        pushAO(0.8, 0.8, px, 0.095, pz);
       }
     };
     buildFenceRun(-5.8, -5.8, 5.8, -5.8, 6);
     buildFenceRun(-5.9, -5.8, -5.9, 5.2, 5);
     buildFenceRun(5.9, -5.8, 5.9, 5.2, 5);
 
-    // 4. Four Glowing Wrought-Iron Greenhouse Lanterns (HDR Bloom + Warm PointLights)
+    // 4. Four Glowing Wrought-Iron Greenhouse Lanterns (shared glowing material + batched parts!)
+    const lanternCoreMat = new THREE.MeshStandardMaterial({
+      color: '#fff4c2',
+      emissive: '#ffae34',
+      emissiveIntensity: 2.3,
+      roughness: 0.2,
+      metalness: 0.05,
+    });
+    gfx.lanternCores.push(lanternCoreMat);
     const lanternCoords = [
       [-5.35, -5.15, true],
       [5.35, -5.15, true],
@@ -1714,28 +1779,15 @@
     ];
     for (let i = 0; i < lanternCoords.length; i++) {
       const [lx, lz, hasLight] = lanternCoords[i];
-      const lg = new THREE.Group();
-      lg.position.set(lx, 0.08, lz);
-      addContactAO(parent, 1.3, 1.3, lx, 0.10, lz, 0.55);
-      // Stone plinth & iron column
-      addPart(lg, G.box, M.stoneTrim, 0.56, 0.34, 0.56, 0, 0.17, 0, true);
-      addPart(lg, G.cyl, M.iron, 0.13, 2.35, 0.13, 0, 1.48, 0, true);
-      // Scroll bracket toward garden center
+      const ly = 0.08;
       const dirX = lx < 0 ? 1 : -1;
-      addPart(lg, G.box, M.iron, 0.62, 0.09, 0.09, dirX * 0.26, 2.62, 0, true);
-      // Lantern hood + HDR glowing amber glass core
-      addPart(lg, G.cone, M.iron, 0.54, 0.28, 0.54, dirX * 0.52, 2.48, 0, true);
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: '#fff4c2',
-        emissive: '#ffae34',
-        emissiveIntensity: 2.3,
-        roughness: 0.2,
-        metalness: 0.05,
-      });
-      const core = addPart(lg, G.cyl6, coreMat, 0.32, 0.44, 0.32, dirX * 0.52, 2.15, 0, false);
-      addPart(lg, G.cyl6, M.iron, 0.38, 0.08, 0.38, dirX * 0.52, 1.92, 0, false);
-      gfx.lanternCores.push(coreMat);
-      void core;
+      pushAO(1.3, 1.3, lx, 0.10, lz);
+      B.add(G.box, M.stoneTrim, 0.56, 0.34, 0.56, lx, ly + 0.17, lz, true);
+      B.add(G.cyl, M.iron, 0.13, 2.35, 0.13, lx, ly + 1.48, lz, true);
+      B.add(G.box, M.iron, 0.62, 0.09, 0.09, lx + dirX * 0.26, ly + 2.62, lz, false);
+      B.add(G.cone, M.iron, 0.54, 0.28, 0.54, lx + dirX * 0.52, ly + 2.48, lz, false);
+      B.add(G.cyl6, lanternCoreMat, 0.32, 0.44, 0.32, lx + dirX * 0.52, ly + 2.15, lz, false, 0, 0, 0, false);
+      B.add(G.cyl6, M.iron, 0.38, 0.08, 0.38, lx + dirX * 0.52, ly + 1.92, lz, false);
 
       if (hasLight) {
         const pt = new THREE.PointLight('#ffbe66', 2.0, 16, 1.5);
@@ -1743,46 +1795,47 @@
         parent.add(pt);
         gfx.lanternLights.push(pt);
       }
-      parent.add(lg);
     }
 
-    // 5. Cozy Arched Botanical Glasshouse Conservatory (back-right)
+    // 5. Cozy Arched Botanical Glasshouse Conservatory (back-right, locally batched!)
     const gh = new THREE.Group();
     gh.position.set(4.35, -0.35, -10.8);
     gh.rotation.y = -0.26;
-    addContactAO(parent, 7.6, 6.2, 4.35, -0.38, -10.8, 0.65);
-    // Stone foundation wall
-    addPart(gh, G.box, M.stoneTrim, 5.6, 1.15, 4.2, 0, 0.58, 0, true);
-    // Glasshouse walls with warm golden interior glow
-    addPart(gh, G.box, M.glassHouse, 5.2, 2.45, 3.85, 0, 2.35, 0, true);
-    // Wrought-iron corner columns & eaves
+    pushAO(7.6, 6.2, 4.35, -0.38, -10.8);
+    const ghB = createInstBatcher();
+    ghB.add(G.box, M.stoneTrim, 5.6, 1.15, 4.2, 0, 0.58, 0, false);
+    ghB.add(G.box, M.glassHouse, 5.2, 2.45, 3.85, 0, 2.35, 0, false);
     for (const cx of [-2.65, 0, 2.65]) {
       for (const cz of [-1.96, 1.96]) {
-        addPart(gh, G.box, M.iron, 0.18, 2.6, 0.18, cx, 2.35, cz, true);
+        ghB.add(G.box, M.iron, 0.18, 2.6, 0.18, cx, 2.35, cz, false);
       }
     }
-    // Pitched Victorian glass conservatory roof + ridge beam + ornate finials
-    addPart(gh, G.box, M.glassHouse, 5.35, 0.16, 2.55, 0, 4.22, -0.96, true, -0.58, 0, 0);
-    addPart(gh, G.box, M.glassHouse, 5.35, 0.16, 2.55, 0, 4.22, 0.96, true, 0.58, 0, 0);
-    addPart(gh, G.box, M.iron, 5.55, 0.22, 0.22, 0, 4.94, 0, true);
-    addPart(gh, G.box, M.iron, 5.55, 0.16, 0.16, 0, 3.55, 2.02, true);
-    addPart(gh, G.box, M.iron, 5.55, 0.16, 0.16, 0, 3.55, -2.02, true);
-    addPart(gh, G.cone, M.copper, 0.24, 0.55, 0.24, -2.55, 5.30, 0, false);
-    addPart(gh, G.cone, M.copper, 0.24, 0.55, 0.24, 2.55, 5.30, 0, false);
-    // Terracotta flower pots beside conservatory door
-    addPart(gh, G.cyl, M.terracotta, 0.52, 0.55, 0.52, -1.8, 0.28, 2.45, true);
-    addPart(gh, G.sphere, M.foliageLight, 0.78, 0.68, 0.78, -1.8, 0.78, 2.45, true);
-    addPart(gh, G.cyl, M.terracotta, 0.52, 0.55, 0.52, 1.8, 0.28, 2.45, true);
-    addPart(gh, G.sphere, M.foliageLight, 0.78, 0.68, 0.78, 1.8, 0.78, 2.45, true);
+    ghB.add(G.box, M.glassHouse, 5.35, 0.16, 2.55, 0, 4.22, -0.96, false, -0.58, 0, 0);
+    ghB.add(G.box, M.glassHouse, 5.35, 0.16, 2.55, 0, 4.22, 0.96, false, 0.58, 0, 0);
+    ghB.add(G.box, M.iron, 5.55, 0.22, 0.22, 0, 4.94, 0, false);
+    ghB.add(G.box, M.iron, 5.55, 0.16, 0.16, 0, 3.55, 2.02, false);
+    ghB.add(G.box, M.iron, 5.55, 0.16, 0.16, 0, 3.55, -2.02, false);
+    ghB.add(G.cone, M.copper, 0.24, 0.55, 0.24, -2.55, 5.30, 0, false);
+    ghB.add(G.cone, M.copper, 0.24, 0.55, 0.24, 2.55, 5.30, 0, false);
+    ghB.add(G.cyl, M.terracotta, 0.52, 0.55, 0.52, -1.8, 0.28, 2.45, false);
+    ghB.add(G.sphere, M.foliageLight, 0.78, 0.68, 0.78, -1.8, 0.78, 2.45, false);
+    ghB.add(G.cyl, M.terracotta, 0.52, 0.55, 0.52, 1.8, 0.28, 2.45, false);
+    ghB.add(G.sphere, M.foliageLight, 0.78, 0.68, 0.78, 1.8, 0.78, 2.45, false);
+    ghB.flush(gh);
     parent.add(gh);
 
     // 6. Stone Garden Fountain & Cozy Potting Shed Silhouette (back-left)
     const fnt = new THREE.Group();
     fnt.position.set(-4.35, -0.35, -9.6);
-    addContactAO(parent, 4.6, 4.6, -4.35, -0.38, -9.6, 0.6);
-    addPart(fnt, G.cyl, M.stoneTrim, 3.2, 0.65, 3.2, 0, 0.34, 0, true);
-    addPart(fnt, G.cyl, M.stoneDark, 2.6, 0.55, 2.6, 0, 0.44, 0, false);
-    // Shimmering fountain water disc (flat XZ spinning on rotation.y!)
+    pushAO(4.6, 4.6, -4.35, -0.38, -9.6);
+    const fntB = createInstBatcher();
+    fntB.add(G.cyl, M.stoneTrim, 3.2, 0.65, 3.2, 0, 0.34, 0, false);
+    fntB.add(G.cyl, M.stoneDark, 2.6, 0.55, 2.6, 0, 0.44, 0, false);
+    fntB.add(G.cyl, M.stoneTrim, 0.62, 1.65, 0.62, 0, 1.35, 0, false);
+    fntB.add(G.cyl, M.stoneTrim, 1.55, 0.32, 1.55, 0, 2.15, 0, false);
+    fntB.add(G.cyl, M.water, 1.28, 0.08, 1.28, 0, 2.32, 0, false);
+    fntB.add(G.sphere, M.copper, 0.42, 0.48, 0.42, 0, 2.68, 0, false);
+    fntB.flush(fnt);
     const waterSpin = new THREE.Group();
     waterSpin.position.set(0, 0.74, 0);
     const waterDisc = new THREE.Mesh(G.circle, M.water);
@@ -1794,26 +1847,19 @@
     waterSpin.add(rippleRing);
     fnt.add(waterSpin);
     gfx.fountainWaterGroup = waterSpin;
-
-    // Tiered stone fountain spire
-    addPart(fnt, G.cyl, M.stoneTrim, 0.62, 1.65, 0.62, 0, 1.35, 0, true);
-    addPart(fnt, G.cyl, M.stoneTrim, 1.55, 0.32, 1.55, 0, 2.15, 0, true);
-    addPart(fnt, G.cyl, M.water, 1.28, 0.08, 1.28, 0, 2.32, 0, false);
-    addPart(fnt, G.sphere, M.copper, 0.42, 0.48, 0.42, 0, 2.68, 0, true);
     parent.add(fnt);
 
     // Potting shed silhouette tucked behind fountain
     const shed = new THREE.Group();
     shed.position.set(-7.8, -0.38, -13.0);
     shed.rotation.y = 0.35;
-    addPart(shed, G.box, M.cedarDark, 3.4, 2.4, 2.8, 0, 1.2, 0, true);
-    addPart(shed, G.cone, M.stoneDark, 4.6, 1.55, 4.2, 0, 3.15, 0, true, 0, Math.PI * 0.25, 0);
-    // Warm cozy shed window
+    addPart(shed, G.box, M.cedarDark, 3.4, 2.4, 2.8, 0, 1.2, 0, false);
+    addPart(shed, G.cone, M.stoneDark, 4.6, 1.55, 4.2, 0, 3.15, 0, false, 0, Math.PI * 0.25, 0);
     const winMat = new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 1.5 });
     addPart(shed, G.box, winMat, 0.9, 0.85, 0.08, 0, 1.45, 1.42, false);
     parent.add(shed);
 
-    // 7. Botanical Trees, Cypresses & Flowering Shrubs Framing the Courtyard
+    // 7. Botanical Trees, Cypresses & Flowering Shrubs Framing Courtyard (batched, no shadow!)
     const shrubClusters = [
       [-7.4, -5.8, 1.35], [-7.9, -2.0, 1.15], [-7.5, 2.8, 1.25],
       [7.4, -5.6, 1.30],  [7.8, -1.6, 1.10],  [7.6, 3.0, 1.25],
@@ -1821,24 +1867,19 @@
     ];
     for (let i = 0; i < shrubClusters.length; i++) {
       const [sx, sz, sc] = shrubClusters[i];
-      const sg = new THREE.Group();
-      sg.position.set(sx, -0.35, sz);
+      const sy = -0.35;
       if (i % 2 === 0) {
-        // Tall sculpted botanical cypress tree
-        addPart(sg, G.cyl, M.cedarDark, 0.34 * sc, 1.2 * sc, 0.34 * sc, 0, 0.6 * sc, 0, true);
-        addPart(sg, G.cone, M.foliageDark, 1.65 * sc, 2.8 * sc, 1.65 * sc, 0, 2.35 * sc, 0, true);
-        addPart(sg, G.cone, M.foliageMid, 1.25 * sc, 2.2 * sc, 1.25 * sc, 0, 3.35 * sc, 0, true);
+        B.add(G.cyl, M.cedarDark, 0.34 * sc, 1.2 * sc, 0.34 * sc, sx, sy + 0.6 * sc, sz, false);
+        B.add(G.cone, M.foliageDark, 1.65 * sc, 2.8 * sc, 1.65 * sc, sx, sy + 2.35 * sc, sz, false);
+        B.add(G.cone, M.foliageMid, 1.25 * sc, 2.2 * sc, 1.25 * sc, sx, sy + 3.35 * sc, sz, false);
       } else {
-        // Lush multi-puff flowering garden bush
-        addPart(sg, G.sphere, M.foliageDark, 1.75 * sc, 1.3 * sc, 1.65 * sc, 0, 0.65 * sc, 0, true);
-        addPart(sg, G.sphere, M.foliageMid, 1.3 * sc, 1.15 * sc, 1.3 * sc, 0.55 * sc, 0.85 * sc, 0.35 * sc, true);
-        addPart(sg, G.sphere, M.foliageLight, 1.05 * sc, 0.9 * sc, 1.05 * sc, -0.45 * sc, 0.95 * sc, -0.25 * sc, true);
+        B.add(G.sphere, M.foliageDark, 1.75 * sc, 1.3 * sc, 1.65 * sc, sx, sy + 0.65 * sc, sz, false);
+        B.add(G.sphere, M.foliageMid, 1.3 * sc, 1.15 * sc, 1.3 * sc, sx + 0.55 * sc, sy + 0.85 * sc, sz + 0.35 * sc, false);
+        B.add(G.sphere, M.foliageLight, 1.05 * sc, 0.9 * sc, 1.05 * sc, sx - 0.45 * sc, sy + 0.95 * sc, sz - 0.25 * sc, false);
       }
-      parent.add(sg);
     }
 
     // 8. 3D Weather Celestial Spectacle Props in the Upper Skyline
-    // 8a. Golden Sun Orb (visible in SUNNY BLOOM)
     const sunOrb = new THREE.Group();
     sunOrb.position.set(2.8, 6.4, -34);
     const sunCore = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: '#fff3c4' }));
@@ -1856,7 +1897,6 @@
     parent.add(sunOrb);
     gfx.sunOrbObj = sunOrb;
 
-    // 8b. Huge Glowing Crimson Blood Moon (rises cleanly into view during BLOOD MOON!)
     const bloodMoon = new THREE.Group();
     bloodMoon.position.set(-1.1, 6.2, -33);
     const bmMat = new THREE.MeshStandardMaterial({
@@ -1882,14 +1922,13 @@
     parent.add(bloodMoon);
     gfx.bloodMoonObj = bloodMoon;
 
-    // 8c. Luminous 3D Prismatic Rainbow Arch (arches directly above conservatory during RAINBOW RAIN!)
     const rainbowArch = new THREE.Group();
     rainbowArch.position.set(0, -0.4, -22);
     const rbColors = [0xf43f5e, 0xf97316, 0xfacc15, 0x34d399, 0x38bdf8, 0xa855f7];
     const rbMats = [];
     for (let i = 0; i < rbColors.length; i++) {
       const r = 8.9 - i * 0.34;
-      const geo = new THREE.TorusGeometry(r, 0.19, 8, 44, Math.PI);
+      const geo = new THREE.TorusGeometry(r, 0.19, 6, 28, Math.PI);
       const mat = new THREE.MeshBasicMaterial({
         color: rbColors[i],
         transparent: true,
@@ -1905,7 +1944,6 @@
     parent.add(rainbowArch);
     gfx.rainbowArchObj = rainbowArch;
 
-    // 8d. Volumetric Storm Cloud Banks (roll into upper skyline during THUNDERSTORM)
     const clouds = new THREE.Group();
     clouds.position.set(0, 7.6, -24);
     const cloudMat = new THREE.MeshStandardMaterial({
@@ -1921,20 +1959,23 @@
       [-8.5, 0.5, 0, 5.5, 2.4, 3.2], [-4.2, 1.2, -1, 6.2, 2.8, 3.6], [0.4, 0.8, 0.4, 6.8, 2.7, 3.5],
       [5.2, 1.1, -0.8, 6.0, 2.6, 3.4], [9.0, 0.4, 0.2, 5.2, 2.3, 3.0],
     ];
+    const cloudB = createInstBatcher();
     for (let i = 0; i < puffSpecs.length; i++) {
       const [cx, cy, cz, sx, sy, sz] = puffSpecs[i];
-      addPart(clouds, G.sphereLow, cloudMat, sx, sy, sz, cx, cy, cz, false);
+      cloudB.add(G.sphereLow, cloudMat, sx, sy, sz, cx, cy, cz, false, 0, 0, 0, false);
     }
+    cloudB.flush(clouds);
     clouds.userData.mat = cloudMat;
     clouds.visible = false;
     parent.add(clouds);
     gfx.stormCloudsGroup = clouds;
   }
 
-  // ===== 9 RAISED CEDAR SOIL PLOTS =====
-  function buildGardenPlots(parent) {
+  // ===== 9 RAISED CEDAR SOIL PLOTS (STATIC WOOD/BRASS BATCHED INTO INSTANCED MESHES!) =====
+  function buildGardenPlots(parent, worldBatch) {
     const G = gfx.geos;
     const M = gfx.mats;
+    const B = worldBatch;
     gfx.plotVisuals = [];
 
     for (let i = 0; i < state.plots.length; i++) {
@@ -1942,55 +1983,47 @@
       const root = new THREE.Group();
       root.position.set(p.wx, 0.09, p.wz);
 
-      // Grounded Contact AO decal under every raised cedar bed
-      addContactAO(parent, PLOT_SIZE + 0.65, PLOT_SIZE + 0.65, p.wx, 0.098, p.wz, 0.68);
+      B.add(G.plane, M.contactAOBatch, PLOT_SIZE + 0.65, PLOT_SIZE + 0.65, 1, p.wx, 0.098, p.wz, false, -Math.PI / 2, 0, 0, false);
 
-      // Raised cedar perimeter walls (4 planks + 4 corner posts + brass caps)
       const half = PLOT_SIZE * 0.5;
       const wallH = 0.44;
       const thick = 0.18;
-      addPart(root, G.box, M.cedar, PLOT_SIZE, wallH, thick, 0, wallH * 0.5, -half, true);
-      addPart(root, G.box, M.cedar, PLOT_SIZE, wallH, thick, 0, wallH * 0.5, half, true);
-      addPart(root, G.box, M.cedar, thick, wallH, PLOT_SIZE, -half, wallH * 0.5, 0, true);
-      addPart(root, G.box, M.cedar, thick, wallH, PLOT_SIZE, half, wallH * 0.5, 0, true);
+      const wy = 0.09 + wallH * 0.5;
+      B.add(G.box, M.cedar, PLOT_SIZE, wallH, thick, p.wx, wy, p.wz - half, true);
+      B.add(G.box, M.cedar, PLOT_SIZE, wallH, thick, p.wx, wy, p.wz + half, true);
+      B.add(G.box, M.cedar, thick, wallH, PLOT_SIZE, p.wx - half, wy, p.wz, true);
+      B.add(G.box, M.cedar, thick, wallH, PLOT_SIZE, p.wx + half, wy, p.wz, true);
 
       for (const cx of [-half, half]) {
         for (const cz of [-half, half]) {
-          addPart(root, G.box, M.cedarDark, 0.26, wallH + 0.08, 0.26, cx, (wallH + 0.08) * 0.5, cz, true);
-          addPart(root, G.box, M.brass, 0.20, 0.05, 0.20, cx, wallH + 0.10, cz, false);
+          B.add(G.box, M.cedarDark, 0.26, wallH + 0.08, 0.26, p.wx + cx, 0.09 + (wallH + 0.08) * 0.5, p.wz + cz, true);
+          B.add(G.box, M.brass, 0.20, 0.05, 0.20, p.wx + cx, 0.09 + wallH + 0.10, p.wz + cz, false);
         }
       }
 
-      // Rich dark tilled soil bed
       const soilMesh = addPart(root, G.box, M.soil, PLOT_SIZE - 0.18, 0.36, PLOT_SIZE - 0.18, 0, 0.20, 0, false);
 
-      // Crop Contact AO shadow on soil surface
       const cropAO = addContactAO(root, 1.65, 1.65, 0, 0.39, 0, 0.62);
       cropAO.visible = false;
 
-      // Flat XZ Ground Aura Ring (spins strictly on group.rotation.y!)
       const auraRing = createFlatXZRing(0.84, 1.06, 0x6ee7b7, 0.78, true);
       auraRing.position.y = 0.41;
       auraRing.visible = false;
       root.add(auraRing);
 
-      // Flat XZ Pest Danger Ring (spins strictly on group.rotation.y!)
       const dangerRing = createFlatXZRing(0.95, 1.14, 0xef4444, 0.90, true);
       dangerRing.position.y = 0.42;
       dangerRing.visible = false;
       root.add(dangerRing);
 
-      // Dynamic Crop Anchor (grows, sways, bounces)
       const cropAnchor = new THREE.Group();
       cropAnchor.position.set(0, 0.38, 0);
       root.add(cropAnchor);
 
-      // Dynamic Mutation Orbit Anchor (crystals, sparks, halos spinning on rotation.y)
       const mutAnchor = new THREE.Group();
       mutAnchor.position.set(0, 0.44, 0);
       root.add(mutAnchor);
 
-      // Dynamic 3D Pest Anchor (Blight Locust / Frost Moth orbiting crop)
       const pestAnchor = new THREE.Group();
       pestAnchor.position.set(0, 1.65, 0);
       pestAnchor.visible = false;
@@ -2010,46 +2043,70 @@
     }
   }
 
-  // ===== 8 ESCALATING MULTI-PART 3D GROWING CROP SCULPTURES =====
+  // ===== 8 ESCALATING MULTI-PART 3D GROWING CROP SCULPTURES (INSTANCED SUB-MESHES) =====
+  function buildRadialInstanced(parent, geo, mat, transforms, castShadow = false) {
+    const im = new THREE.InstancedMesh(geo, mat, transforms.length);
+    for (let i = 0; i < transforms.length; i++) {
+      im.setMatrixAt(i, transforms[i]);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = castShadow;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    parent.add(im);
+    return im;
+  }
+
+  function makeComposedMat(px, py, pz, rx, ry, rz, sx, sy, sz) {
+    const m = new THREE.Matrix4();
+    TMP_VEC3.set(px, py, pz);
+    TMP_EULER.set(rx, ry, rz);
+    TMP_QUAT.setFromEuler(TMP_EULER);
+    TMP_SCALE.set(sx, sy, sz);
+    m.compose(TMP_VEC3, TMP_QUAT, TMP_SCALE);
+    return m;
+  }
+
+  function makeRadialMat(pivotY, rotY, lx, ly, lz, lrx, lry, lrz, sx, sy, sz) {
+    const pMat = makeComposedMat(0, pivotY, 0, 0, rotY, 0, 1, 1, 1);
+    const cMat = makeComposedMat(lx, ly, lz, lrx, lry, lrz, sx, sy, sz);
+    return pMat.multiply(cMat);
+  }
+
   function buildCropMesh(seedId) {
     const G = gfx.geos;
     const M = gfx.mats;
     const g = new THREE.Group();
 
     if (seedId === 'carrot') {
-      // Ribbed tapered orange root emerging from soil + lush leafy frond crown
       addPart(g, G.cone, M.carrotRoot, 0.72, 1.25, 0.72, 0, 0.42, 0, true, Math.PI, 0, 0);
-      addPart(g, G.sphere, M.carrotRoot, 0.72, 0.42, 0.72, 0, 0.94, 0, true);
+      addPart(g, G.sphere, M.carrotRoot, 0.72, 0.42, 0.72, 0, 0.94, 0, false);
+      const fronds = [];
       for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const frond = new THREE.Group();
-        frond.position.set(0, 1.02, 0);
-        frond.rotation.y = a;
-        addPart(frond, G.cone, M.carrotLeaf, 0.26, 0.85, 0.14, 0.22, 0.36, 0, true, 0, 0, -0.45);
-        g.add(frond);
+        fronds.push(makeRadialMat(1.02, (i / 5) * Math.PI * 2, 0.22, 0.36, 0, 0, 0, -0.45, 0.26, 0.85, 0.14));
       }
-      addPart(g, G.cone, M.foliageLight, 0.24, 0.95, 0.24, 0, 1.48, 0, true);
+      buildRadialInstanced(g, G.cone, M.carrotLeaf, fronds, false);
+      addPart(g, G.cone, M.foliageLight, 0.24, 0.95, 0.24, 0, 1.48, 0, false);
     } else if (seedId === 'tulip') {
-      // Glossy stem + twin cradling leaves + 6 blooming luminous petals + glowing stamen core
       addPart(g, G.cyl, M.tulipStem, 0.14, 1.15, 0.14, 0, 0.56, 0, true);
-      addPart(g, G.cone, M.foliageLight, 0.34, 0.88, 0.12, -0.34, 0.52, 0, true, 0, 0, 0.55);
-      addPart(g, G.cone, M.foliageLight, 0.34, 0.88, 0.12, 0.34, 0.52, 0, true, 0, 0, -0.55);
+      buildRadialInstanced(g, G.cone, M.foliageLight, [
+        makeComposedMat(-0.34, 0.52, 0, 0, 0, 0.55, 0.34, 0.88, 0.12),
+        makeComposedMat(0.34, 0.52, 0, 0, 0, -0.55, 0.34, 0.88, 0.12),
+      ], false);
+      const petals = [];
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const pg = new THREE.Group();
-        pg.position.set(0, 1.12, 0);
-        pg.rotation.y = a;
-        addPart(pg, G.sphere, M.tulipPetal, 0.42, 0.78, 0.24, 0.24, 0.32, 0, true, 0, 0, -0.32);
-        g.add(pg);
+        petals.push(makeRadialMat(1.12, (i / 6) * Math.PI * 2, 0.24, 0.32, 0, 0, 0, -0.32, 0.42, 0.78, 0.24));
       }
+      buildRadialInstanced(g, G.sphere, M.tulipPetal, petals, false);
       addPart(g, G.sphere, M.tulipCore, 0.34, 0.42, 0.34, 0, 1.34, 0, false);
     } else if (seedId === 'moonberry') {
-      // Branching jade bush + 7 translucent glowing sapphire berries
       addPart(g, G.cyl, M.foliageDark, 0.18, 0.65, 0.18, 0, 0.32, 0, true);
+      const leaves = [];
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + 0.4;
-        addPart(g, G.sphere, M.foliageMid, 0.72, 0.32, 0.44, Math.cos(a) * 0.42, 0.56, Math.sin(a) * 0.42, true, 0, -a, 0);
+        leaves.push(makeComposedMat(Math.cos(a) * 0.42, 0.56, Math.sin(a) * 0.42, 0, -a, 0, 0.72, 0.32, 0.44));
       }
+      buildRadialInstanced(g, G.sphere, M.foliageMid, leaves, false);
       const berryPts = [
         [0, 1.18, 0, 0.54],
         [-0.38, 0.92, 0.22, 0.44],
@@ -2059,33 +2116,31 @@
         [0.28, 1.34, -0.18, 0.36],
         [0, 1.46, 0.14, 0.34],
       ];
-      for (let i = 0; i < berryPts.length; i++) {
-        const [bx, by, bz, bs] = berryPts[i];
-        addPart(g, G.sphere, M.moonBerry, bs, bs, bs, bx, by, bz, true);
-      }
+      buildRadialInstanced(g, G.sphere, M.moonBerry, berryPts.map(([bx, by, bz, bs]) => makeComposedMat(bx, by, bz, 0, 0, 0, bs, bs, bs)), false);
     } else if (seedId === 'starfruit') {
-      // Compact leafy calyx pedestal + plump sculpted metallic 5-point 3D Gold Star!
+      const calyx = [];
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        addPart(g, G.cone, M.foliageMid, 0.30, 0.56, 0.14, Math.cos(a) * 0.36, 0.18, Math.sin(a) * 0.36, true, 0, -a, 1.15);
+        calyx.push(makeComposedMat(Math.cos(a) * 0.36, 0.18, Math.sin(a) * 0.36, 0, -a, 1.15, 0.30, 0.56, 0.14));
       }
+      buildRadialInstanced(g, G.cone, M.foliageMid, calyx, false);
       const starTilt = new THREE.Group();
       starTilt.position.set(0, 1.06, 0);
       starTilt.rotation.x = -0.32;
       const starSpin = new THREE.Group();
       addPart(starSpin, G.dodeca, M.starGold, 0.72, 0.72, 0.52, 0, 0, 0, true);
+      const rays = [];
       for (let i = 0; i < 5; i++) {
         const ang = (i / 5) * Math.PI * 2;
-        const ray = new THREE.Group();
-        ray.rotation.z = ang;
-        addPart(ray, G.cone5, M.starGold, 0.48, 0.74, 0.46, 0, 0.54, 0, true);
-        starSpin.add(ray);
+        const rMat = makeComposedMat(0, 0, 0, 0, 0, ang, 1, 1, 1);
+        rMat.multiply(makeComposedMat(0, 0.54, 0, 0, 0, 0, 0.48, 0.74, 0.46));
+        rays.push(rMat);
       }
+      buildRadialInstanced(starSpin, G.cone5, M.starGold, rays, false);
       starTilt.add(starSpin);
       g.userData.starWobble = starSpin;
       g.add(starTilt);
     } else if (seedId === 'lotus') {
-      // Lily pad + 2 concentric tiers of faceted quartz crystal petals + glowing golden gem core
       const pad = new THREE.Mesh(G.cyl, M.foliageMid);
       pad.scale.set(1.55, 0.10, 1.55);
       pad.position.set(0, 0.08, 0);
@@ -2093,85 +2148,66 @@
       g.add(pad);
       const crystalSpin = new THREE.Group();
       crystalSpin.position.set(0, 0.22, 0);
+      const petals = [];
       for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const pg = new THREE.Group();
-        pg.rotation.y = a;
-        addPart(pg, G.octa, M.lotusCrystal, 0.44, 1.05, 0.24, 0.54, 0.42, 0, true, 0, 0, -0.78);
-        crystalSpin.add(pg);
+        petals.push(makeRadialMat(0, (i / 8) * Math.PI * 2, 0.54, 0.42, 0, 0, 0, -0.78, 0.44, 1.05, 0.24));
       }
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + 0.3;
-        const pg = new THREE.Group();
-        pg.rotation.y = a;
-        addPart(pg, G.octa, M.lotusCrystal, 0.34, 0.88, 0.20, 0.28, 0.66, 0, true, 0, 0, -0.32);
-        crystalSpin.add(pg);
+        petals.push(makeRadialMat(0, (i / 6) * Math.PI * 2 + 0.3, 0.28, 0.66, 0, 0, 0, -0.32, 0.34, 0.88, 0.20));
       }
+      buildRadialInstanced(crystalSpin, G.octa, M.lotusCrystal, petals, false);
       addPart(crystalSpin, G.octa, M.tulipCore, 0.42, 0.52, 0.42, 0, 0.78, 0, false);
       g.userData.spinPart = crystalSpin;
       g.add(crystalSpin);
     } else if (seedId === 'dragon') {
-      // Spiky glowing emerald-magenta Dragon Melon!
-      addPart(g, G.torus, M.foliageDark, 1.1, 1.1, 1.1, 0, 0.14, 0, true, Math.PI / 2, 0, 0);
+      addPart(g, G.torus, M.foliageDark, 1.1, 1.1, 1.1, 0, 0.14, 0, false, Math.PI / 2, 0, 0);
       addPart(g, G.sphere, M.dragonBody, 1.16, 1.28, 1.16, 0, 0.86, 0, true);
-      // 10 flared emerald dragon scales around the melon + flaming crown
+      const scales = [];
       for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
         const rowY = i % 2 === 0 ? 0.62 : 1.06;
-        const sg = new THREE.Group();
-        sg.position.set(0, rowY, 0);
-        sg.rotation.y = a;
-        addPart(sg, G.cone, M.dragonScale, 0.34, 0.72, 0.16, 0.62, 0.18, 0, true, 0, 0, -0.82);
-        g.add(sg);
+        scales.push(makeRadialMat(rowY, (i / 10) * Math.PI * 2, 0.62, 0.18, 0, 0, 0, -0.82, 0.34, 0.72, 0.16));
       }
       for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const cg = new THREE.Group();
-        cg.position.set(0, 1.48, 0);
-        cg.rotation.y = a;
-        addPart(cg, G.cone, M.dragonScale, 0.26, 0.68, 0.16, 0.18, 0.26, 0, true, 0, 0, -0.35);
-        g.add(cg);
+        scales.push(makeRadialMat(1.48, (i / 5) * Math.PI * 2, 0.18, 0.26, 0, 0, 0, -0.35, 0.26, 0.68, 0.16));
       }
+      buildRadialInstanced(g, G.cone, M.dragonScale, scales, false);
     } else if (seedId === 'void') {
-      // Twisted dark bonsai trunk + hovering amethyst crystals orbiting a glowing singularity
-      addPart(g, G.cyl, M.voidWood, 0.32, 0.92, 0.32, 0, 0.46, 0, true, 0, 0, 0.12);
-      addPart(g, G.cyl, M.voidWood, 0.18, 0.72, 0.18, -0.32, 0.86, 0.12, true, 0.2, 0, 0.68);
-      addPart(g, G.cyl, M.voidWood, 0.18, 0.72, 0.18, 0.34, 0.92, -0.14, true, -0.2, 0, -0.62);
+      buildRadialInstanced(g, G.cyl, M.voidWood, [
+        makeComposedMat(0, 0.46, 0, 0, 0, 0.12, 0.32, 0.92, 0.32),
+        makeComposedMat(-0.32, 0.86, 0.12, 0.2, 0, 0.68, 0.18, 0.72, 0.18),
+        makeComposedMat(0.34, 0.92, -0.14, -0.2, 0, -0.62, 0.18, 0.72, 0.18),
+      ], true);
       const orbit = new THREE.Group();
       orbit.position.set(0, 1.24, 0);
-      addPart(orbit, G.octa, M.voidCrystal, 0.58, 0.74, 0.58, 0, 0.08, 0, true);
+      const crystals = [makeComposedMat(0, 0.08, 0, 0, 0, 0, 0.58, 0.74, 0.58)];
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         const r = 0.68;
         const yOff = (i % 2 === 0 ? 0.18 : -0.16);
-        addPart(orbit, G.octa, M.voidCrystal, 0.32, 0.52, 0.32, Math.cos(a) * r, yOff, Math.sin(a) * r, true, 0.3, a, 0.2);
+        crystals.push(makeComposedMat(Math.cos(a) * r, yOff, Math.sin(a) * r, 0.3, a, 0.2, 0.32, 0.52, 0.32));
       }
+      buildRadialInstanced(orbit, G.octa, M.voidCrystal, crystals, false);
       g.userData.spinPart = orbit;
       g.add(orbit);
     } else if (seedId === 'galaxy') {
-      // Cosmic violet ribbed Galaxy Pumpkin + tilted orbiting golden Saturn ring!
-      const lobeCount = 8;
-      for (let i = 0; i < lobeCount; i++) {
-        const a = (i / lobeCount) * Math.PI * 2;
-        addPart(g, G.sphere, M.galaxyBody, 0.62, 1.12, 0.62, Math.cos(a) * 0.36, 0.72, Math.sin(a) * 0.36, true);
+      const lobes = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        lobes.push(makeComposedMat(Math.cos(a) * 0.36, 0.72, Math.sin(a) * 0.36, 0, 0, 0, 0.62, 1.12, 0.62));
       }
-      // Glowing nebula core peeking through crown + golden twisted stem
+      buildRadialInstanced(g, G.sphere, M.galaxyBody, lobes, true);
       addPart(g, G.sphere, M.tulipCore, 0.38, 0.28, 0.38, 0, 1.24, 0, false);
-      addPart(g, G.cyl, M.galaxyRing, 0.16, 0.45, 0.16, 0.06, 1.44, 0, true, 0, 0, -0.25);
+      addPart(g, G.cyl, M.galaxyRing, 0.16, 0.45, 0.16, 0.06, 1.44, 0, false, 0, 0, -0.25);
 
-      // Tilted container -> inner spin group rotating strictly on rotation.y!
       const saturnTilt = new THREE.Group();
       saturnTilt.position.set(0, 0.86, 0);
       saturnTilt.rotation.set(0.28, 0, -0.26);
       const saturnSpin = new THREE.Group();
-      const ringGeo = new THREE.TorusGeometry(1.04, 0.052, 10, 42);
-      const ringMesh = new THREE.Mesh(ringGeo, M.galaxyRing);
+      const ringMesh = new THREE.Mesh(G.galaxyRing, M.galaxyRing);
       ringMesh.rotation.x = Math.PI / 2;
       saturnSpin.add(ringMesh);
-      // Inner delicate cosmic dust ring
       const dustRing = createFlatXZRing(0.84, 0.96, 0xfef08a, 0.45, true);
       saturnSpin.add(dustRing);
-      // Two tiny orbiting golden moonlets on the Saturn ring
       addPart(saturnSpin, G.sphere, M.tulipCore, 0.16, 0.16, 0.16, 1.04, 0, 0, false);
       addPart(saturnSpin, G.sphere, M.lotusCrystal, 0.13, 0.13, 0.13, -1.04, 0, 0, false);
       saturnTilt.add(saturnSpin);
@@ -2190,29 +2226,30 @@
     const topId = mutations[mutations.length - 1];
     const topMut = MUTATIONS[topId] || MUTATIONS.gold;
 
-    // Orbiting mutation crystals/shards rotating strictly on parent group.rotation.y
+    // Single InstancedMesh for all orbiting mutation crystals (no shadow, 1 draw!)
     const count = Math.min(8, 3 + mutations.length * 2);
+    const im = new THREE.InstancedMesh(G.octa, gfx.mats.mutCrystalInst, count);
+    im.castShadow = false;
+    im.receiveShadow = false;
+    im.frustumCulled = false;
     for (let i = 0; i < count; i++) {
       const mDef = MUTATIONS[mutations[i % mutations.length]] || topMut;
       const a = (i / count) * Math.PI * 2;
       const rad = 0.88 + (i % 2) * 0.16;
       const y = 0.48 + (i % 3) * 0.34;
-      const mat = new THREE.MeshStandardMaterial({
-        color: mDef.hex,
-        emissive: mDef.hex,
-        emissiveIntensity: 1.8,
-        roughness: 0.15,
-        metalness: 0.4,
-        flatShading: true,
-      });
-      const crystal = new THREE.Mesh(G.octa, mat);
-      crystal.scale.set(0.22, 0.36, 0.22);
-      crystal.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
-      crystal.rotation.set(0.3, a, 0.25);
-      g.add(crystal);
+      TMP_VEC3.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+      TMP_EULER.set(0.3, a, 0.25);
+      TMP_QUAT.setFromEuler(TMP_EULER);
+      TMP_SCALE.set(0.22, 0.36, 0.22);
+      TMP_MAT4.compose(TMP_VEC3, TMP_QUAT, TMP_SCALE);
+      im.setMatrixAt(i, TMP_MAT4);
+      TMP_COLOR.setHex(mDef.hex).multiplyScalar(1.55);
+      im.setColorAt(i, TMP_COLOR);
     }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    g.add(im);
 
-    // Extra celestial halo ring for Celestial / Blood / Rainbow high-tier mutants
     if (mutations.includes('celestial') || mutations.includes('blood') || mutations.includes('rainbow')) {
       const halo = createFlatXZRing(0.95, 1.08, topMut.hex, 0.72, true);
       halo.position.y = 0.85;
@@ -2232,11 +2269,15 @@
     const wingMat = isFrost ? M.frostWing : M.locustWing;
 
     // Segmented bug thorax + abdomen + head + glowing red eyes
-    addPart(g, G.sphere, bodyMat, 0.44, 0.34, 0.68, 0, 0, 0, true);
-    addPart(g, G.sphere, bodyMat, 0.34, 0.28, 0.46, 0, -0.04, -0.44, true);
-    addPart(g, G.sphere, bodyMat, 0.32, 0.28, 0.32, 0, 0.06, 0.40, true);
-    addPart(g, G.sphere, M.pestEye, 0.11, 0.11, 0.11, -0.11, 0.12, 0.52, false);
-    addPart(g, G.sphere, M.pestEye, 0.11, 0.11, 0.11, 0.11, 0.12, 0.52, false);
+    buildRadialInstanced(g, G.sphere, bodyMat, [
+      makeComposedMat(0, 0, 0, 0, 0, 0, 0.44, 0.34, 0.68),
+      makeComposedMat(0, -0.04, -0.44, 0, 0, 0, 0.34, 0.28, 0.46),
+      makeComposedMat(0, 0.06, 0.40, 0, 0, 0, 0.32, 0.28, 0.32),
+    ], false);
+    buildRadialInstanced(g, G.sphere, M.pestEye, [
+      makeComposedMat(-0.11, 0.12, 0.52, 0, 0, 0, 0.11, 0.11, 0.11),
+      makeComposedMat( 0.11, 0.12, 0.52, 0, 0, 0, 0.11, 0.11, 0.11),
+    ], false);
 
     // Articulated flapping left & right wings
     const leftWing = new THREE.Group();
@@ -2262,22 +2303,21 @@
     root.position.set(SPRINKLER_WORLD.x, 0.09, SPRINKLER_WORLD.z);
     addContactAO(parent, 1.85, 1.85, SPRINKLER_WORLD.x, 0.10, SPRINKLER_WORLD.z, 0.62);
 
-    // Stone pedestal + brass pipe column
-    addPart(root, G.cyl, M.stoneTrim, 1.15, 0.42, 1.15, 0, 0.21, 0, true);
+    addPart(root, G.cyl, M.stoneTrim, 1.15, 0.42, 1.15, 0, 0.21, 0, false);
     addPart(root, G.cyl, M.brass, 0.28, 1.25, 0.28, 0, 0.92, 0, true);
     addPart(root, G.torus, M.copper, 0.42, 0.42, 0.42, 0, 0.56, 0, false, Math.PI / 2, 0, 0);
 
-    // Rotating rotor head (spins on rotation.y!)
     const rotor = new THREE.Group();
     rotor.position.set(0, 1.56, 0);
-    addPart(rotor, G.sphere, M.brass, 0.42, 0.36, 0.42, 0, 0, 0, true);
-    addPart(rotor, G.cyl, M.brass, 0.11, 1.48, 0.11, 0, 0.04, 0, true, 0, 0, Math.PI / 2);
-    addPart(rotor, G.cone, M.copper, 0.22, 0.28, 0.22, -0.78, 0.08, 0, false, 0, 0, Math.PI * 0.38);
-    addPart(rotor, G.cone, M.copper, 0.22, 0.28, 0.22, 0.78, 0.08, 0, false, 0, 0, -Math.PI * 0.38);
+    addPart(rotor, G.sphere, M.brass, 0.42, 0.36, 0.42, 0, 0, 0, false);
+    addPart(rotor, G.cyl, M.brass, 0.11, 1.48, 0.11, 0, 0.04, 0, false, 0, 0, Math.PI / 2);
+    buildRadialInstanced(rotor, G.cone, M.copper, [
+      makeComposedMat(-0.78, 0.08, 0, 0, 0, Math.PI * 0.38, 0.22, 0.28, 0.22),
+      makeComposedMat( 0.78, 0.08, 0, 0, 0, -Math.PI * 0.38, 0.22, 0.28, 0.22),
+    ], false);
 
-    // Upgrade tier 2+ cross-arm & glowing aqua crystal core
     const extraArm = new THREE.Group();
-    addPart(extraArm, G.cyl, M.goldHDR, 0.11, 1.58, 0.11, 0, 0.04, 0, true, Math.PI / 2, 0, 0);
+    addPart(extraArm, G.cyl, M.goldHDR, 0.11, 1.58, 0.11, 0, 0.04, 0, false, Math.PI / 2, 0, 0);
     addPart(extraArm, G.octa, M.lotusCrystal, 0.34, 0.48, 0.34, 0, 0.38, 0, false);
     extraArm.visible = false;
     rotor.add(extraArm);
@@ -2294,25 +2334,22 @@
     root.position.set(SCARECROW_WORLD.x, 0.09, SCARECROW_WORLD.z);
     addContactAO(parent, 1.85, 1.85, SCARECROW_WORLD.x, 0.10, SCARECROW_WORLD.z, 0.62);
 
-    // Base plinth + timber/iron tower mast
-    addPart(root, G.cyl, M.stoneTrim, 1.22, 0.38, 1.22, 0, 0.19, 0, true);
+    addPart(root, G.cyl, M.stoneTrim, 1.22, 0.38, 1.22, 0, 0.19, 0, false);
     addPart(root, G.cyl, M.cedarDark, 0.24, 2.25, 0.24, 0, 1.32, 0, true);
-    addPart(root, G.box, M.cedar, 1.65, 0.16, 0.16, 0, 1.62, 0, true);
+    addPart(root, G.box, M.cedar, 1.65, 0.16, 0.16, 0, 1.62, 0, false);
 
-    // Lv 1 Cozy Botanical Scarecrow silhouette
     const lv1Group = new THREE.Group();
-    addPart(lv1Group, G.cyl, M.terracotta, 0.62, 0.85, 0.52, 0, 1.48, 0, true);
-    addPart(lv1Group, G.sphere, M.carrotRoot, 0.56, 0.52, 0.56, 0, 2.22, 0, true);
-    addPart(lv1Group, G.cyl, M.straw, 1.15, 0.09, 1.15, 0, 2.48, 0, true);
-    addPart(lv1Group, G.cone, M.straw, 0.68, 0.58, 0.68, 0, 2.76, 0, true);
+    addPart(lv1Group, G.cyl, M.terracotta, 0.62, 0.85, 0.52, 0, 1.48, 0, false);
+    addPart(lv1Group, G.sphere, M.carrotRoot, 0.56, 0.52, 0.56, 0, 2.22, 0, false);
+    addPart(lv1Group, G.cyl, M.straw, 1.15, 0.09, 1.15, 0, 2.48, 0, false);
+    addPart(lv1Group, G.cone, M.straw, 0.68, 0.58, 0.68, 0, 2.76, 0, false);
     root.add(lv1Group);
 
-    // Lv 2+ Crackling Tesla Scarecrow Tower (copper coils + glowing amethyst orb!)
     const teslaGroup = new THREE.Group();
-    addPart(teslaGroup, G.cyl, M.iron, 0.48, 1.65, 0.48, 0, 1.20, 0, true);
+    addPart(teslaGroup, G.cyl, M.iron, 0.48, 1.65, 0.48, 0, 1.20, 0, false);
     const coils = [];
     for (let i = 0; i < 3; i++) {
-      const c = addPart(teslaGroup, G.torus, M.copper, 0.96 - i * 0.14, 0.96 - i * 0.14, 0.96 - i * 0.14, 0, 1.55 + i * 0.36, 0, true, Math.PI / 2, 0, 0);
+      const c = addPart(teslaGroup, G.torus, M.copper, 0.96 - i * 0.14, 0.96 - i * 0.14, 0.96 - i * 0.14, 0, 1.55 + i * 0.36, 0, false, Math.PI / 2, 0, 0);
       coils.push(c);
     }
     const orbMat = new THREE.MeshStandardMaterial({
@@ -2374,21 +2411,28 @@
 
     gfx.instCoins = new THREE.InstancedMesh(G.coin, M.instCoin, MAX_COINS3D);
     gfx.instCoins.castShadow = false;
+    gfx.instCoins.receiveShadow = false;
     gfx.instCoins.frustumCulled = false;
     gfx.instCoins.count = 0;
     parent.add(gfx.instCoins);
 
     gfx.instSparks = new THREE.InstancedMesh(G.octa, M.instSpark, MAX_SPARKS3D);
+    gfx.instSparks.castShadow = false;
+    gfx.instSparks.receiveShadow = false;
     gfx.instSparks.frustumCulled = false;
     gfx.instSparks.count = 0;
     parent.add(gfx.instSparks);
 
     gfx.instRain = new THREE.InstancedMesh(G.box, M.instRain, MAX_RAIN3D);
+    gfx.instRain.castShadow = false;
+    gfx.instRain.receiveShadow = false;
     gfx.instRain.frustumCulled = false;
     gfx.instRain.count = 0;
     parent.add(gfx.instRain);
 
     gfx.instFireflies = new THREE.InstancedMesh(G.sphereLow, M.instFirefly, MAX_FIREFLIES);
+    gfx.instFireflies.castShadow = false;
+    gfx.instFireflies.receiveShadow = false;
     gfx.instFireflies.frustumCulled = false;
     gfx.instFireflies.count = 0;
     parent.add(gfx.instFireflies);
@@ -4109,7 +4153,8 @@
         const c = state.coins3d[i];
         const sc = clamp(c.life / 0.25, 0, 1);
         TMP_VEC3.set(c.x, c.y, c.z);
-        TMP_QUAT.setFromEuler(new THREE.Euler(Math.PI * 0.5, c.spin, 0));
+        TMP_EULER.set(Math.PI * 0.5, c.spin, 0);
+        TMP_QUAT.setFromEuler(TMP_EULER);
         TMP_SCALE.set(sc, sc, sc);
         TMP_MAT4.compose(TMP_VEC3, TMP_QUAT, TMP_SCALE);
         gfx.instCoins.setMatrixAt(i, TMP_MAT4);
@@ -4124,7 +4169,8 @@
         const pt = state.particles3d[i];
         const sc = pt.size * clamp(pt.life / (pt.maxLife * 0.5), 0.1, 1);
         TMP_VEC3.set(pt.x, pt.y, pt.z);
-        TMP_QUAT.setFromEuler(new THREE.Euler(pt.spin, pt.spin * 0.7, 0));
+        TMP_EULER.set(pt.spin, pt.spin * 0.7, 0);
+        TMP_QUAT.setFromEuler(TMP_EULER);
         TMP_SCALE.set(sc, sc, sc);
         TMP_MAT4.compose(TMP_VEC3, TMP_QUAT, TMP_SCALE);
         gfx.instSparks.setMatrixAt(i, TMP_MAT4);
@@ -4141,7 +4187,8 @@
       gfx.instRain.count = n;
       const rainbowHexes = [0xf472b6, 0xfbbf24, 0x34d399, 0x38bdf8, 0xa78bfa, 0xfb7185];
       if (n > 0) {
-        TMP_QUAT.setFromEuler(new THREE.Euler(0, 0, -0.14));
+        TMP_EULER.set(0, 0, -0.14);
+        TMP_QUAT.setFromEuler(TMP_EULER);
         for (let i = 0; i < n; i++) {
           const r = state.rain3d[i];
           TMP_VEC3.set(r.x, r.y, r.z);
@@ -4695,6 +4742,17 @@
     }
   }
 
+  function setCachedText(k, el, val) {
+    if (hudCache[k] !== val) { hudCache[k] = val; el.textContent = val; }
+  }
+  function setCachedStyle(k, el, prop, val) {
+    if (hudCache[k] !== val) { hudCache[k] = val; el.style[prop] = val; }
+  }
+  function setCachedClass(k, el, cls, flag) {
+    const b = Boolean(flag);
+    if (hudCache[k] !== b) { hudCache[k] = b; el.classList.toggle(cls, b); }
+  }
+
   function updateHudDOM(activePestCount) {
     if (!ui) return;
 
@@ -4717,7 +4775,6 @@
       ui.bestVal.textContent = bestStr;
     }
 
-    // Weather status
     const w = WEATHERS[state.weatherId] || WEATHERS.sunny;
     if (state.lastWeatherKey !== w.id) {
       state.lastWeatherKey = w.id;
@@ -4730,52 +4787,50 @@
     const secs = Math.max(1, Math.ceil(state.weatherTimer));
     if (state.weatherId === 'sunny') {
       const nextW = WEATHERS[STORM_ORDER[state.nextStormIdx % STORM_ORDER.length]];
-      ui.weatherNext.textContent = `${nextW.shortName} IN ${secs}s`;
-      ui.weatherNext.classList.toggle('urgent', secs <= 3);
+      setCachedText('wNext', ui.weatherNext, `${nextW.shortName} IN ${secs}s`);
+      setCachedClass('wUrg', ui.weatherNext, 'urgent', secs <= 3);
     } else {
-      ui.weatherNext.textContent = `${secs}s LEFT`;
-      ui.weatherNext.classList.remove('urgent');
+      setCachedText('wNext', ui.weatherNext, `${secs}s LEFT`);
+      setCachedClass('wUrg', ui.weatherNext, 'urgent', false);
     }
     const wPct = clamp((state.weatherTimer / Math.max(1, state.weatherDuration)) * 100, 0, 100);
-    ui.weatherFill.style.width = `${wPct.toFixed(1)}%`;
+    setCachedStyle('wFill', ui.weatherFill, 'width', `${wPct.toFixed(1)}%`);
 
-    // Micro-Goal Pill
     const q = getActiveQuest();
     const curProg = Math.min(state.questProgress, q.target);
-    ui.questBar.classList.toggle('flash', state.questFlashTimer > 0);
-    ui.questText.textContent = q.text;
-    ui.questProg.textContent = q.type === 'single_value'
+    setCachedClass('qFlash', ui.questBar, 'flash', state.questFlashTimer > 0);
+    setCachedText('qText', ui.questText, q.text);
+    const progStr = q.type === 'single_value'
       ? `${formatMoney(curProg)}/${formatMoney(q.target)}`
       : (q.type === 'combo' ? `${curProg}x/${q.target}x` : `${curProg}/${q.target}`);
-    ui.questReward.textContent = q.rewardLabel;
-    ui.questFill.style.width = `${clamp((curProg / Math.max(1, q.target)) * 100, 0, 100).toFixed(1)}%`;
+    setCachedText('qProg', ui.questProg, progStr);
+    setCachedText('qRew', ui.questReward, q.rewardLabel);
+    setCachedStyle('qFill', ui.questFill, 'width', `${clamp((curProg / Math.max(1, q.target)) * 100, 0, 100).toFixed(1)}%`);
 
-    // Storm Charge Button
     const charge = Math.floor(clamp(state.stormCharge, 0, 100));
     const ready = charge >= 100;
-    ui.stormChargeBtn.classList.toggle('ready', ready);
-    ui.stormChargeFill.style.width = `${charge}%`;
-    ui.stormChargeText.textContent = ready
+    setCachedClass('scRdy', ui.stormChargeBtn, 'ready', ready);
+    setCachedStyle('scW', ui.stormChargeFill, 'width', `${charge}%`);
+    setCachedText('scTxt', ui.stormChargeText, ready
       ? 'TRIGGER MEGA STORM · RAINBOW OR METEORS'
-      : `STORM CHARGE ${charge}% · HARVEST & SWAT`;
+      : `STORM CHARGE ${charge}% · HARVEST & SWAT`);
 
-    // Tray metadata
     const restockSecs = Math.max(1, Math.ceil(state.shopRestockTimer));
-    ui.restockPill.textContent = `RESTOCK ${restockSecs}s`;
-    ui.restockPill.classList.toggle('soon', restockSecs <= 8);
+    setCachedText('rst', ui.restockPill, `RESTOCK ${restockSecs}s`);
+    setCachedClass('rstS', ui.restockPill, 'soon', restockSecs <= 8);
 
+    let blightTxt = 'SAFE';
+    let blightCls = 'blight-badge';
     if (activePestCount > 0) {
-      ui.blightStatus.textContent = `${activePestCount} PEST${activePestCount > 1 ? 'S' : ''}`;
-      ui.blightStatus.className = 'blight-badge danger';
+      blightTxt = `${activePestCount} PEST${activePestCount > 1 ? 'S' : ''}`;
+      blightCls = 'blight-badge danger';
     } else if (state.upgrades.scarecrow >= 2) {
-      ui.blightStatus.textContent = state.scarecrowZapCd <= 0.15 ? 'TESLA READY' : `ZAP ${Math.ceil(state.scarecrowZapCd)}s`;
-      ui.blightStatus.className = 'blight-badge';
-    } else {
-      ui.blightStatus.textContent = 'SAFE';
-      ui.blightStatus.className = 'blight-badge';
+      blightTxt = state.scarecrowZapCd <= 0.15 ? 'TESLA READY' : `ZAP ${Math.ceil(state.scarecrowZapCd)}s`;
     }
+    setCachedText('blTxt', ui.blightStatus, blightTxt);
+    if (hudCache.blCls !== blightCls) { hudCache.blCls = blightCls; ui.blightStatus.className = blightCls; }
 
-    ui.upgDot.classList.toggle('hidden', !hasAffordableUpgrade());
+    setCachedClass('upgDot', ui.upgDot, 'hidden', !hasAffordableUpgrade());
 
     if (state.shopDirty) {
       state.shopDirty = false;
@@ -5055,6 +5110,7 @@
       g.roundRect(72, 200, 576, 470, 26);
       g.clip();
       try {
+        renderFrame();
         const sw = ui.canvas.width;
         const sh = ui.canvas.height;
         const srcY = sh * 0.14;
@@ -5142,10 +5198,9 @@
   // ===== 3D SCENE INIT & CRITICAL RESIZE VIEWPORT =====
   function resizeViewport() {
     if (!ui?.canvas || !gfx.renderer || !gfx.camera) return;
-    // CRITICAL LAYOUT RULE: read document.body.clientWidth/Height so platform-bridge CSS scaling fills 100% cleanly!
     viewW = Math.max(320, Math.round(document.body.clientWidth || window.innerWidth || 720));
     viewH = Math.max(480, Math.round(document.body.clientHeight || window.innerHeight || 1280));
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
     gfx.renderer.setPixelRatio(fxDpr);
     gfx.renderer.setSize(viewW, viewH, false);
@@ -5161,8 +5216,8 @@
     if (gfx.post && gfx.post.enabled) {
       const rw = Math.max(2, Math.round(viewW * fxDpr));
       const rh = Math.max(2, Math.round(viewH * fxDpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * BLOOM_SCALE));
+      const bh = Math.max(2, Math.round(rh * BLOOM_SCALE));
       gfx.post.sceneRT.setSize(rw, rh);
       gfx.post.bloomA.setSize(bw, bh);
       gfx.post.bloomB.setSize(bw, bh);
@@ -5176,14 +5231,14 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     gfx.renderer = renderer;
 
     const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
@@ -5199,7 +5254,7 @@
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
       const envMat = createBotanicalSkyDomeMaterial(true);
-      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), envMat));
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 20, 14), envMat));
       const weatherKeys = Object.keys(WEATHERS);
       for (let i = 0; i < weatherKeys.length; i++) {
         const key = weatherKeys[i];
@@ -5214,13 +5269,13 @@
 
     // Live Procedural Botanical Twilight-to-Storm Sky Dome
     gfx.skyDomeMat = createBotanicalSkyDomeMaterial(false);
-    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 20), gfx.skyDomeMat);
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), gfx.skyDomeMat);
     scene.add(skyDome);
 
     const camera = new THREE.PerspectiveCamera(48, 720 / 1280, 0.5, 280);
     gfx.camera = camera;
 
-    // 2. 3-Point Botanical Lighting + 2048x2048 PCFSoftShadowMap
+    // 2. 3-Point Botanical Lighting + 1024x1024 PCFSoftShadowMap
     const hemi = new THREE.HemisphereLight('#fff0d6', '#527047', 1.08);
     scene.add(hemi);
     gfx.hemiLight = hemi;
@@ -5228,8 +5283,8 @@
     const sun = new THREE.DirectionalLight('#ffe8c2', 1.62);
     sun.position.set(14, 24, 12);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 6;
     sun.shadow.camera.far = 64;
     sun.shadow.camera.left = -13;
@@ -5246,15 +5301,17 @@
     scene.add(rim);
     gfx.rimLight = rim;
 
-    // 3. Build Conservatory World, 9 Raised Cedar Beds, Upgrades, Golden Scythe & FX Pools
+    // 3. Build Conservatory World, 9 Raised Cedar Beds (instanced), Upgrades, Scythe & FX Pools
     const worldGroup = new THREE.Group();
     const fxGroup = new THREE.Group();
     scene.add(worldGroup);
     scene.add(fxGroup);
     gfx.fx3dGroup = fxGroup;
 
-    buildGardenWorld(worldGroup);
-    buildGardenPlots(worldGroup);
+    const worldBatch = createInstBatcher();
+    buildGardenWorld(worldGroup, worldBatch);
+    buildGardenPlots(worldGroup, worldBatch);
+    worldBatch.flush(worldGroup);
     buildSprinkler3D(worldGroup);
     buildTeslaScarecrow3D(worldGroup);
     buildGoldenScythe3D(fxGroup);
@@ -5263,6 +5320,22 @@
     resizeViewport();
     gfx.post = initPostProcessing(renderer);
     gfx.postEnabled = Boolean(gfx.post && gfx.post.enabled);
+    try {
+      TMP_COLOR.setHex(0xffffff);
+      if (gfx.instSparks) { gfx.instSparks.setColorAt(0, TMP_COLOR); gfx.instSparks.count = 1; }
+      if (gfx.instRain) { gfx.instRain.setColorAt(0, TMP_COLOR); gfx.instRain.count = 1; }
+      if (gfx.instCoins) gfx.instCoins.count = 1;
+      if (gfx.instFireflies) gfx.instFireflies.count = 1;
+      const warmMut = new THREE.InstancedMesh(gfx.geos.octa, gfx.mats.mutCrystalInst, 1);
+      warmMut.setColorAt(0, TMP_COLOR);
+      scene.add(warmMut);
+      renderer.compile(scene, camera);
+      scene.remove(warmMut);
+      if (gfx.instSparks) gfx.instSparks.count = 0;
+      if (gfx.instRain) gfx.instRain.count = 0;
+      if (gfx.instCoins) gfx.instCoins.count = 0;
+      if (gfx.instFireflies) gfx.instFireflies.count = 0;
+    } catch (_) {}
   }
 
   // ===== BOOT & ASTROCADE ENTRYPOINT =====
@@ -5327,8 +5400,26 @@
   }
 
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.67;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (!perfGuard.tripped && gfx.post && gfx.post.enabled && dtMs > 0 && dtMs < 150) {
+      if (perfGuard.warmup > 0) {
+        perfGuard.warmup--;
+      } else {
+        perfGuard.accumMs += dtMs;
+        perfGuard.frames++;
+        if (perfGuard.frames >= 25) {
+          if (perfGuard.accumMs / perfGuard.frames > 24) {
+            gfx.post.enabled = false;
+            gfx.postEnabled = false;
+            perfGuard.tripped = true;
+          }
+          perfGuard.accumMs = 0;
+          perfGuard.frames = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);

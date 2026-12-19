@@ -366,7 +366,7 @@ html, body {
   gap: 4px;
   pointer-events: none;
   z-index: 14;
-  width: min(90vw, 340px);
+  width: min(90%, 340px);
 }
 
 .toast-item {
@@ -622,7 +622,7 @@ html, body {
 }
 
 .roulette-panel {
-  width: min(94vw, 430px);
+  width: min(94%, 430px);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -794,7 +794,7 @@ html, body {
 }
 
 .defeat-panel, .lb-panel {
-  width: min(92vw, 360px);
+  width: min(92%, 360px);
   padding: 16px;
   display: flex;
   flex-direction: column;

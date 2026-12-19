@@ -1,4 +1,4 @@
-window.gameConfig={"matchSeconds":60,"bossSeconds":15,"botCount":5,"moveSpeed":1,"propDensity":"high"};
+window.gameConfig={"matchSeconds":90,"bossSeconds":18,"botCount":5,"moveSpeed":1,"propDensity":"high"};
 // Browser + web adapter for Astrocade lib.* runtime contract (QA-compliant).
 (function (root) {
   const TARGET = "web";

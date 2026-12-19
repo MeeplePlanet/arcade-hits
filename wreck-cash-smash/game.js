@@ -883,17 +883,17 @@
       box: new THREE.BoxGeometry(1, 1, 1),
       plane: new THREE.PlaneGeometry(1, 1),
       aoPlane: new THREE.PlaneGeometry(1, 1),
-      cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
       cyl8: new THREE.CylinderGeometry(1, 1, 1, 8),
-      cone: new THREE.ConeGeometry(1, 1, 12),
-      sphere: new THREE.SphereGeometry(1, 22, 18),
-      sphereLow: new THREE.SphereGeometry(1, 10, 8),
+      cone: new THREE.ConeGeometry(1, 1, 8),
+      sphere: new THREE.SphereGeometry(1, 12, 10),
+      sphereLow: new THREE.SphereGeometry(1, 8, 6),
       dodeca: new THREE.DodecahedronGeometry(1, 0),
       octa: new THREE.OctahedronGeometry(1, 0),
-      torus: new THREE.TorusGeometry(1, 0.24, 10, 22),
-      shockTorus: new THREE.TorusGeometry(1, 0.11, 12, 48),
-      shockRing: new THREE.RingGeometry(0.68, 1.0, 40),
-      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 14),
+      torus: new THREE.TorusGeometry(1, 0.24, 6, 12),
+      shockTorus: new THREE.TorusGeometry(1, 0.11, 6, 20),
+      shockRing: new THREE.RingGeometry(0.68, 1.0, 20),
+      coin: new THREE.CylinderGeometry(0.36, 0.36, 0.10, 8),
     };
     // Pre-orient all flat XZ shockwaves & AO decals cleanly so they ONLY spin on rotation.y!
     GEO.aoPlane.rotateX(-Math.PI * 0.5);
@@ -1122,8 +1122,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1307,6 +1307,20 @@
     return m;
   }
 
+  function addStaticBatch(parent, geo, mat, entries, castShadow, receiveShadow) {
+    if (!entries.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, entries.length);
+    im.castShadow = !!castShadow;
+    im.receiveShadow = receiveShadow !== false;
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      im.setMatrixAt(i, composeMat(e[0], e[1], e[2], e[6] || 0, e[7] || 0, e[8] || 0, e[3], e[4], e[5]));
+    }
+    im.instanceMatrix.needsUpdate = true;
+    parent.add(im);
+    return im;
+  }
+
   // ===== THREE SCENE GRAPH & POOLS =====
   const gfx = {
     renderer: null,
@@ -1358,43 +1372,44 @@
     ground.receiveShadow = true;
     worldGroup.add(ground);
 
-    // Reinforced Elevated Tower Concrete Pad with Yellow-Black Hazard Striping
-    addContactAO(worldGroup, 11.4, 7.6, TOWER_X, 0.02, 0);
-    addPart(worldGroup, GEO.box, MAT.concretePad, 8.8, 0.24, 5.8, TOWER_X, 0.12, 0, false);
-    addPart(worldGroup, GEO.box, MAT.hazard, 9.1, 0.18, 0.24, TOWER_X, 0.1, 2.94, false);
-    addPart(worldGroup, GEO.box, MAT.hazard, 9.1, 0.18, 0.24, TOWER_X, 0.1, -2.94, false);
-    addPart(worldGroup, GEO.box, MAT.hazard, 0.24, 0.18, 5.9, TOWER_X - 4.48, 0.1, 0, false);
-    addPart(worldGroup, GEO.box, MAT.hazard, 0.24, 0.18, 5.9, TOWER_X + 4.48, 0.1, 0, false);
+    const yardAo = [[TOWER_X, 0.02, 0, 11.4, 1, 7.6]];
+    const yardPad = [[TOWER_X, 0.12, 0, 8.8, 0.24, 5.8]];
+    const yardHazard = [
+      [TOWER_X, 0.1, 2.94, 9.1, 0.18, 0.24],
+      [TOWER_X, 0.1, -2.94, 9.1, 0.18, 0.24],
+      [TOWER_X - 4.48, 0.1, 0, 0.24, 0.18, 5.9],
+      [TOWER_X + 4.48, 0.1, 0, 0.24, 0.18, 5.9],
+      [0.1, 18.02, 0, 22.4, 0.38, 1.38],
+    ];
+    const yardCraneDarkShadow = [];
+    const yardCraneDarkNoShadow = [[0.1, 19.08, 0, 22.8, 0.24, 1.5]];
+    const yardCraneYellowShadow = [[0.1, 18.55, 0, 22.8, 0.92, 1.28]];
+    const yardCraneYellowNoShadow = [[0.1, 20.15, 0, 21.8, 0.24, 1.25]];
+    const yardBarrierGray = [];
+    const yardConeOrange = [];
+    const yardBarrelRed = [];
+    const yardBarrelBands = [];
 
-    // 2. Towering Steel I-Beam Crane Gantry Framing Top & Edges
-    const gantry = new THREE.Group();
-    worldGroup.add(gantry);
-
-    // Twin Steel Lattice Columns at x = -10.0 and x = +10.2
+    // 2. Towering Steel I-Beam Crane Gantry Framing Top & Edges (batched!)
     for (const gx of [-10.0, 10.2]) {
-      addContactAO(gantry, 3.4, 3.4, gx, 0.03, 0);
-      addPart(gantry, GEO.box, MAT.concretePad, 2.2, 0.85, 2.2, gx, 0.42, 0, true);
-      addPart(gantry, GEO.box, MAT.craneDark, 0.42, 18.6, 0.42, gx - 0.65, 9.5, -0.55, true);
-      addPart(gantry, GEO.box, MAT.craneDark, 0.42, 18.6, 0.42, gx + 0.65, 9.5, -0.55, true);
-      addPart(gantry, GEO.box, MAT.craneYellow, 0.36, 18.6, 0.36, gx - 0.65, 9.5, 0.55, true);
-      addPart(gantry, GEO.box, MAT.craneYellow, 0.36, 18.6, 0.36, gx + 0.65, 9.5, 0.55, true);
-      // Cross lattice struts
+      yardAo.push([gx, 0.03, 0, 3.4, 1, 3.4]);
+      yardPad.push([gx, 0.42, 0, 2.2, 0.85, 2.2]);
+      yardCraneDarkShadow.push(
+        [gx - 0.65, 9.5, -0.55, 0.42, 18.6, 0.42],
+        [gx + 0.65, 9.5, -0.55, 0.42, 18.6, 0.42]
+      );
+      yardCraneYellowShadow.push(
+        [gx - 0.65, 9.5, 0.55, 0.36, 18.6, 0.36],
+        [gx + 0.65, 9.5, 0.55, 0.36, 18.6, 0.36]
+      );
       for (let y = 2.6; y <= 17.0; y += 3.2) {
-        addPart(gantry, GEO.box, MAT.craneYellow, 1.5, 0.22, 1.25, gx, y, 0, false);
-        addPart(gantry, GEO.box, MAT.craneDark, 1.85, 0.16, 0.18, gx, y + 1.5, 0.55, false, 0, 0, 0.82);
+        yardCraneYellowNoShadow.push([gx, y, 0, 1.5, 0.22, 1.25]);
+        yardCraneDarkNoShadow.push([gx, y + 1.5, 0.55, 1.85, 0.16, 0.18, 0, 0, 0.82]);
       }
     }
-
-    // Overhead Main Cross-Girder Truss Beam (y = 18.4)
-    addPart(gantry, GEO.box, MAT.craneYellow, 22.8, 0.92, 1.28, 0.1, 18.55, 0, true);
-    addPart(gantry, GEO.box, MAT.hazard, 22.4, 0.38, 1.38, 0.1, 18.02, 0, false);
-    addPart(gantry, GEO.box, MAT.craneDark, 22.8, 0.24, 1.5, 0.1, 19.08, 0, false);
-    // Top truss bracing uprights
     for (let x = -8.4; x <= 8.8; x += 2.15) {
-      addPart(gantry, GEO.box, MAT.craneDark, 0.22, 1.1, 0.22, x, 19.6, 0.55, false);
-      addPart(gantry, GEO.box, MAT.craneDark, 0.22, 1.1, 0.22, x, 19.6, -0.55, false);
+      yardCraneDarkNoShadow.push([x, 19.6, 0.55, 0.22, 1.1, 0.22], [x, 19.6, -0.55, 0.22, 1.1, 0.22]);
     }
-    addPart(gantry, GEO.box, MAT.craneYellow, 21.8, 0.24, 1.25, 0.1, 20.15, 0, false);
 
     // Sliding Hoist Winch Trolley directly above Wrecking Ball
     const trolley = new THREE.Group();
@@ -1407,66 +1422,78 @@
     worldGroup.add(trolley);
     gfx.craneTrolley = trolley;
 
-    // 3. Industrial Demolition Yard Props (Concrete Barriers, Cones, Oil Drums, Yellow Loader)
+    // 3. Industrial Demolition Yard Props (Batched Concrete Barriers, Cones, Oil Drums, Excavator)
     const barrierCoords = [
       [-6.8, -5.6, 0.12], [-2.2, -6.2, -0.04], [2.8, -6.4, 0.05], [7.6, -5.8, -0.14],
       [-7.2, 5.2, -0.18], [7.8, 5.0, 0.22],
     ];
     for (let i = 0; i < barrierCoords.length; i++) {
       const [bx, bz, ry] = barrierCoords[i];
-      const bg = new THREE.Group();
-      bg.position.set(bx, 0, bz);
-      bg.rotation.y = ry;
-      addContactAO(bg, 3.6, 1.4, 0, 0.03, 0);
-      addPart(bg, GEO.box, MAT.barrierGray, 3.2, 0.45, 0.95, 0, 0.22, 0, true);
-      addPart(bg, GEO.box, MAT.barrierGray, 3.1, 0.72, 0.52, 0, 0.78, 0, true);
-      addPart(bg, GEO.box, MAT.hazard, 3.14, 0.22, 0.56, 0, 1.02, 0, false);
-      worldGroup.add(bg);
+      yardAo.push([bx, 0.03, bz, 3.6, 1, 1.4, 0, ry, 0]);
+      yardBarrierGray.push(
+        [bx, 0.22, bz, 3.2, 0.45, 0.95, 0, ry, 0],
+        [bx, 0.78, bz, 3.1, 0.72, 0.52, 0, ry, 0]
+      );
+      yardHazard.push([bx, 1.02, bz, 3.14, 0.22, 0.56, 0, ry, 0]);
     }
 
-    // Safety-orange traffic cones & steel barrels
     const coneCoords = [[-8.6, 3.2], [-3.0, 4.4], [8.2, 3.4], [-1.8, -4.5], [8.8, -4.0]];
     for (const [cx, cz] of coneCoords) {
-      addContactAO(worldGroup, 1.0, 1.0, cx, 0.03, cz);
-      addPart(worldGroup, GEO.box, MAT.craneDark, 0.62, 0.1, 0.62, cx, 0.05, cz, false);
-      addPart(worldGroup, GEO.cone, MAT.coneOrange, 0.28, 0.85, 0.28, cx, 0.48, cz, true);
+      yardAo.push([cx, 0.03, cz, 1.0, 1, 1.0]);
+      yardCraneDarkNoShadow.push([cx, 0.05, cz, 0.62, 0.1, 0.62]);
+      yardConeOrange.push([cx, 0.48, cz, 0.28, 0.85, 0.28]);
     }
 
     const barrelCoords = [[-8.4, -3.5], [-7.5, -3.9], [9.0, -3.2]];
     for (const [bx, bz] of barrelCoords) {
-      addContactAO(worldGroup, 1.2, 1.2, bx, 0.03, bz);
-      addPart(worldGroup, GEO.cyl, MAT.barrelRed, 0.42, 1.25, 0.42, bx, 0.63, bz, true);
-      addPart(worldGroup, GEO.torus, MAT.craneDark, 0.43, 0.43, 0.43, bx, 0.96, bz, false, Math.PI * 0.5, 0, 0);
-      addPart(worldGroup, GEO.torus, MAT.craneDark, 0.43, 0.43, 0.43, bx, 0.34, bz, false, Math.PI * 0.5, 0, 0);
+      yardAo.push([bx, 0.03, bz, 1.2, 1, 1.2]);
+      yardBarrelRed.push([bx, 0.63, bz, 0.42, 1.25, 0.42]);
+      yardBarrelBands.push(
+        [bx, 0.96, bz, 0.43, 0.43, 0.43, Math.PI * 0.5, 0, 0],
+        [bx, 0.34, bz, 0.43, 0.43, 0.43, Math.PI * 0.5, 0, 0]
+      );
     }
 
-    // Stylized 3D Construction Excavator Silhouette Parked Rear-Left
+    // Stylized 3D Construction Excavator Silhouette Parked Rear-Left (no shadow cast on distant backdrop prop)
     const exc = new THREE.Group();
     exc.position.set(-13.8, 0, -9.2);
     exc.rotation.y = 0.62;
     addContactAO(exc, 6.2, 4.0, 0, 0.04, 0);
-    addPart(exc, GEO.box, MAT.craneDark, 4.2, 0.95, 2.8, 0, 0.5, 0, true);
-    addPart(exc, GEO.box, MAT.craneYellow, 3.4, 1.45, 2.5, -0.2, 1.65, 0, true);
+    addPart(exc, GEO.box, MAT.craneDark, 4.2, 0.95, 2.8, 0, 0.5, 0, false);
+    addPart(exc, GEO.box, MAT.craneYellow, 3.4, 1.45, 2.5, -0.2, 1.65, 0, false);
     addPart(exc, GEO.box, MAT.bossShades, 1.65, 1.35, 1.45, 0.5, 2.55, 0.45, false);
-    addPart(exc, GEO.box, MAT.craneYellow, 0.52, 4.6, 0.52, 2.1, 3.2, -0.35, true, 0, 0, -0.58);
-    addPart(exc, GEO.box, MAT.craneDark, 0.42, 3.2, 0.42, 4.1, 3.7, -0.35, true, 0, 0, 0.64);
+    addPart(exc, GEO.box, MAT.craneYellow, 0.52, 4.6, 0.52, 2.1, 3.2, -0.35, false, 0, 0, -0.58);
+    addPart(exc, GEO.box, MAT.craneDark, 0.42, 3.2, 0.42, 4.1, 3.7, -0.35, false, 0, 0, 0.64);
     worldGroup.add(exc);
 
-    // 4. Distant City Construction Skyline & Rotating Tower Cranes in Sunset Haze
-    // Framed lower & further back so the dramatic golden-amber-to-slate sunset sky & low sun shine clearly!
+    // 4. Distant City Construction Skyline & Rotating Tower Cranes (Batched, castShadow = false)
     const skylineSpecs = [
       [-34, 15, -58, 7.5, 6.5], [-23, 18, -64, 8.0, 7.0], [-13, 12, -56, 6.5, 6.0],
       [-5, 14, -68, 8.2, 7.0], [11, 16, -62, 7.4, 6.5], [22, 20, -66, 8.8, 7.5],
       [33, 15, -58, 8.0, 6.8],
     ];
+    const skyDarkBats = [], skyMidBats = [];
     for (let i = 0; i < skylineSpecs.length; i++) {
       const [sx, sh, sz, sw, sd] = skylineSpecs[i];
-      const mat = (i & 1) ? MAT.skylineDark : MAT.skylineMid;
-      addPart(worldGroup, GEO.box, mat, sw, sh, sd, sx, sh * 0.5 - 0.5, sz, false);
+      ((i & 1) ? skyDarkBats : skyMidBats).push([sx, sh * 0.5 - 0.5, sz, sw, sh, sd]);
       if (i % 2 === 0) {
-        addPart(worldGroup, GEO.box, MAT.craneDark, sw * 0.52, 1.8, sd * 0.52, sx, sh + 0.4, sz, false);
+        yardCraneDarkNoShadow.push([sx, sh + 0.4, sz, sw * 0.52, 1.8, sd * 0.52]);
       }
     }
+
+    addStaticBatch(worldGroup, GEO.aoPlane, MAT.contactAO, yardAo, false, false);
+    addStaticBatch(worldGroup, GEO.box, MAT.concretePad, yardPad, false, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.hazard, yardHazard, false, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.craneDark, yardCraneDarkShadow, true, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.craneDark, yardCraneDarkNoShadow, false, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.craneYellow, yardCraneYellowShadow, true, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.craneYellow, yardCraneYellowNoShadow, false, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.barrierGray, yardBarrierGray, false, true);
+    addStaticBatch(worldGroup, GEO.cone, MAT.coneOrange, yardConeOrange, false, true);
+    addStaticBatch(worldGroup, GEO.cyl, MAT.barrelRed, yardBarrelRed, false, true);
+    addStaticBatch(worldGroup, GEO.torus, MAT.craneDark, yardBarrelBands, false, false);
+    addStaticBatch(worldGroup, GEO.box, MAT.skylineDark, skyDarkBats, false, false);
+    addStaticBatch(worldGroup, GEO.box, MAT.skylineMid, skyMidBats, false, false);
 
     // 3 Distant Skeletal Tower Cranes with Slowly Sweeping Jibs & Blinking Red Beacons
     const craneSpecs = [
@@ -1508,15 +1535,14 @@
     gfx.ballGroup = ballGroup;
     gfx.ballMesh = ballMesh;
 
-    // 2. Multi-Link 3D Steel Chain (16 alternating Torus links!)
+    // 2. Multi-Link 3D Steel Chain (16 alternating Torus links batched into 1 InstancedMesh!)
+    const chainInst = new THREE.InstancedMesh(GEO.torus, MAT.chainSteel, CHAIN_LINKS);
+    chainInst.castShadow = false;
+    chainInst.receiveShadow = true;
+    chainInst.frustumCulled = false;
+    dynamicGroup.add(chainInst);
+    gfx.chainInst = chainInst;
     gfx.chainLinks = [];
-    for (let i = 0; i < CHAIN_LINKS; i++) {
-      const link = new THREE.Mesh(GEO.torus, MAT.chainSteel);
-      link.scale.set(0.24, 0.36, 0.24);
-      link.castShadow = true;
-      dynamicGroup.add(link);
-      gfx.chainLinks.push(link);
-    }
 
     // 3. Crisp 3D Glowing Dotted Trajectory Arc + Impact Target Ring
     gfx.arcMeshes = [];
@@ -1548,7 +1574,7 @@
       return m;
     };
 
-    gfx.debrisInst = mkInst(GEO.box, MAT.instDebris, MAX_DEBRIS, true);
+    gfx.debrisInst = mkInst(GEO.box, MAT.instDebris, MAX_DEBRIS, false);
     gfx.sparkInst = mkInst(GEO.octa, MAT.instSpark, MAX_SPARKS, false);
     gfx.smokeInst = mkInst(GEO.dodeca, MAT.instSmoke, MAX_SMOKE, false);
     gfx.coinInst = mkInst(GEO.coin, MAT.instCoin, MAX_COINS3D, false);
@@ -1730,11 +1756,11 @@
 
   function addBlock(kind, x, y, z, w, h, d, tierScale) {
     const specs = {
-      wood:     { hp: 34,  mass: 1.0, val: 26, mat: MAT.wood,     debrisCol: 0xb8773c },
-      concrete: { hp: 78,  mass: 2.1, val: 48, mat: MAT.concrete, debrisCol: 0x9b9890 },
-      steel:    { hp: 138, mass: 3.3, val: 78, mat: MAT.steel,    debrisCol: 0x526070 },
-      tnt:      { hp: 18,  mass: 1.1, val: 65, mat: MAT.tnt,      debrisCol: 0xdc2626 },
-      vault:    { hp: 82,  mass: 2.2, val: 195, mat: MAT.vault,   debrisCol: 0xf59e0b },
+      wood:     { hp: 58,  mass: 1.0, val: 26, mat: MAT.wood,     debrisCol: 0xb8773c },
+      concrete: { hp: 112, mass: 2.1, val: 48, mat: MAT.concrete, debrisCol: 0x9b9890 },
+      steel:    { hp: 185, mass: 3.3, val: 78, mat: MAT.steel,    debrisCol: 0x526070 },
+      tnt:      { hp: 22,  mass: 1.1, val: 65, mat: MAT.tnt,      debrisCol: 0xdc2626 },
+      vault:    { hp: 118, mass: 2.2, val: 195, mat: MAT.vault,   debrisCol: 0xf59e0b },
     };
     const sp = specs[kind] || specs.wood;
     const mesh = new THREE.Mesh(GEO.box, sp.mat);
@@ -1815,14 +1841,14 @@
     };
 
     if (tier.layout === 'timber') {
-      // TOWER 1: TIMBER SHED — crisp 3-story wood fort with glowing red TNT core & golden vault
-      addStoryPillars(base, 2.8, 2.35, 'wood', null, 'wood');
-      addBlock('tnt', cx - 0.85, base + 0.72, 0.1, 1.38, 1.38, 1.38, tierScale);
-      addBlock('wood', cx + 0.85, base + 0.72, 0.0, 1.25, 1.38, 1.5, tierScale);
-      addFloorDeck(base + 2.82, 5.9, 0.58, 'wood');
+      // TOWER 1: TIMBER SHED — meaty 3-story reinforced wood & stone fort with twin TNT bays & golden vault
+      addStoryPillars(base, 2.8, 2.35, 'wood', 'concrete', 'concrete');
+      addBlock('tnt', cx - 1.15, base + 0.72, 0.1, 1.32, 1.32, 1.32, tierScale);
+      addBlock('wood', cx + 1.15, base + 0.72, 0.0, 1.25, 1.38, 1.5, tierScale);
+      addFloorDeck(base + 2.82, 5.9, 0.58, 'concrete');
 
       const y2 = base + 3.42;
-      addStoryPillars(y2, 2.55, 2.0, 'wood', null, 'wood');
+      addStoryPillars(y2, 2.55, 2.0, 'wood', null, 'concrete');
       addBlock('vault', cx, y2 + 0.82, 0.05, 1.55, 1.60, 1.55, tierScale);
       addBlock('wood', cx - 1.0, y2 + 1.85, 0, 1.1, 0.65, 1.6, tierScale);
       addBlock('wood', cx + 1.0, y2 + 1.85, 0, 1.1, 0.65, 1.6, tierScale);
@@ -2401,8 +2427,8 @@
     b.tntFuse = 0;
 
     const boomMult = getBoomMult();
-    const radius = 4.6 * boomMult;
-    const blastDmg = 96 * boomMult * getCfg().ballPower;
+    const radius = 4.1 * boomMult;
+    const blastDmg = 88 * boomMult * getCfg().ballPower;
 
     bumpMicroGoal('tnt', 1);
     addQuakeCharge(0.45);
@@ -2833,15 +2859,16 @@
     const dy = endY - topY;
     const dz = endZ - topZ;
     const baseRotZ = Math.atan2(dx, -dy);
-    for (let i = 0; i < CHAIN_LINKS; i++) {
-      const t = (i + 0.5) / CHAIN_LINKS;
-      const sag = attached ? Math.sin(t * Math.PI) * (state.ballMode === 'AIMING' ? 0.08 : 0.22) : Math.sin(t * Math.PI) * state.chainWhipAngle * 0.4;
-      const lx = topX + dx * t + sag;
-      const ly = topY + dy * t;
-      const lz = topZ + dz * t;
-      const link = gfx.chainLinks[i];
-      link.position.set(lx, ly, lz);
-      link.rotation.set(0, (i & 1) ? Math.PI * 0.5 : 0, baseRotZ);
+    if (gfx.chainInst) {
+      for (let i = 0; i < CHAIN_LINKS; i++) {
+        const t = (i + 0.5) / CHAIN_LINKS;
+        const sag = attached ? Math.sin(t * Math.PI) * (state.ballMode === 'AIMING' ? 0.08 : 0.22) : Math.sin(t * Math.PI) * state.chainWhipAngle * 0.4;
+        const lx = topX + dx * t + sag;
+        const ly = topY + dy * t;
+        const lz = topZ + dz * t;
+        gfx.chainInst.setMatrixAt(i, composeMat(lx, ly, lz, 0, (i & 1) ? Math.PI * 0.5 : 0, baseRotZ, 0.24, 0.36, 0.24));
+      }
+      gfx.chainInst.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -3412,41 +3439,67 @@
     return true;
   }
 
+  const hudCache = {
+    cash: '',
+    tower: '',
+    tier: '',
+    pct: '',
+    shotsSig: '',
+    upgSig: '',
+    quakeOff: '',
+    quakeReady: null,
+    quakeStatus: '',
+  };
+
   function updateHudUI() {
     if (!ui) return;
     const tier = getTowerTier(cloud.tower);
-    ui.cashVal.textContent = fmtMoney(state.displayCash);
-    ui.towerLabel.textContent = `TOWER ${cloud.tower}`;
-    ui.towerTier.textContent = tier.name;
-    ui.wreckPct.textContent = `${state.destroyedPct}%`;
-    ui.wreckFill.style.width = `${clamp(state.destroyedPct, 0, 100)}%`;
-
-    // Shots remaining wrecking-ball pips
-    ui.shotsPips.textContent = '';
-    for (let i = 0; i < state.shotsMax; i++) {
-      const pip = document.createElement('span');
-      pip.className = 'shot-pip' + (i >= state.shotsLeft ? ' used' : '');
-      ui.shotsPips.appendChild(pip);
+    const cashStr = fmtMoney(state.displayCash);
+    if (cashStr !== hudCache.cash) { hudCache.cash = cashStr; ui.cashVal.textContent = cashStr; }
+    const towerStr = `TOWER ${cloud.tower}`;
+    if (towerStr !== hudCache.tower) { hudCache.tower = towerStr; ui.towerLabel.textContent = towerStr; }
+    if (tier.name !== hudCache.tier) { hudCache.tier = tier.name; ui.towerTier.textContent = tier.name; }
+    const pctStr = `${state.destroyedPct}%`;
+    if (pctStr !== hudCache.pct) {
+      hudCache.pct = pctStr;
+      ui.wreckPct.textContent = pctStr;
+      ui.wreckFill.style.width = `${clamp(state.destroyedPct, 0, 100)}%`;
     }
 
-    // Compact bottom-left upgrades bar
-    const mapBtns = [
-      { def: UPGRADE_DEFS[0], btn: ui.upgWeight, lvEl: ui.weightLv, costEl: ui.weightCost },
-      { def: UPGRADE_DEFS[1], btn: ui.upgPower, lvEl: ui.powerLv, costEl: ui.powerCost },
-      { def: UPGRADE_DEFS[2], btn: ui.upgBoom, lvEl: ui.boomLv, costEl: ui.boomCost },
-    ];
-    for (const item of mapBtns) {
-      const lv = cloud[item.def.key];
-      const cost = getUpgradeCost(item.def);
-      item.lvEl.textContent = `L${lv}`;
-      if (cost === null) {
-        item.costEl.textContent = 'MAX';
-        item.btn.classList.remove('can-afford');
-        item.btn.classList.add('maxed');
-      } else {
-        item.costEl.textContent = fmtMoney(cost);
-        item.btn.classList.remove('maxed');
-        item.btn.classList.toggle('can-afford', cloud.cash >= cost);
+    // Shots remaining wrecking-ball pips (cached!)
+    const shotsSig = `${state.shotsLeft}/${state.shotsMax}`;
+    if (shotsSig !== hudCache.shotsSig) {
+      hudCache.shotsSig = shotsSig;
+      ui.shotsPips.textContent = '';
+      for (let i = 0; i < state.shotsMax; i++) {
+        const pip = document.createElement('span');
+        pip.className = 'shot-pip' + (i >= state.shotsLeft ? ' used' : '');
+        ui.shotsPips.appendChild(pip);
+      }
+    }
+
+    // Compact bottom-left upgrades bar (cached!)
+    const upgSig = `${cloud.weightLv}:${cloud.powerLv}:${cloud.boomLv}:${Math.floor(cloud.cash)}`;
+    if (upgSig !== hudCache.upgSig) {
+      hudCache.upgSig = upgSig;
+      const mapBtns = [
+        { def: UPGRADE_DEFS[0], btn: ui.upgWeight, lvEl: ui.weightLv, costEl: ui.weightCost },
+        { def: UPGRADE_DEFS[1], btn: ui.upgPower, lvEl: ui.powerLv, costEl: ui.powerCost },
+        { def: UPGRADE_DEFS[2], btn: ui.upgBoom, lvEl: ui.boomLv, costEl: ui.boomCost },
+      ];
+      for (const item of mapBtns) {
+        const lv = cloud[item.def.key];
+        const cost = getUpgradeCost(item.def);
+        item.lvEl.textContent = `L${lv}`;
+        if (cost === null) {
+          item.costEl.textContent = 'MAX';
+          item.btn.classList.remove('can-afford');
+          item.btn.classList.add('maxed');
+        } else {
+          item.costEl.textContent = fmtMoney(cost);
+          item.btn.classList.remove('maxed');
+          item.btn.classList.toggle('can-afford', cloud.cash >= cost);
+        }
       }
     }
   }
@@ -3454,10 +3507,12 @@
   function updateQuakeUI() {
     if (!ui?.quakeBtn) return;
     const ratio = clamp(state.quakeCharge / 3, 0, 1);
-    ui.quakeRingArc.style.strokeDashoffset = (QUAKE_RING_CIRC * (1 - ratio)).toFixed(2);
+    const off = (QUAKE_RING_CIRC * (1 - ratio)).toFixed(2);
+    if (off !== hudCache.quakeOff) { hudCache.quakeOff = off; ui.quakeRingArc.style.strokeDashoffset = off; }
     const ready = state.quakeCharge >= 3;
-    ui.quakeBtn.classList.toggle('ready', ready);
-    ui.quakeStatus.textContent = ready ? 'READY' : `${Math.floor(state.quakeCharge)}/3`;
+    if (ready !== hudCache.quakeReady) { hudCache.quakeReady = ready; ui.quakeBtn.classList.toggle('ready', ready); }
+    const st = ready ? 'READY' : `${Math.floor(state.quakeCharge)}/3`;
+    if (st !== hudCache.quakeStatus) { hudCache.quakeStatus = st; ui.quakeStatus.textContent = st; }
   }
 
   function updateSoundUI() {
@@ -3960,7 +4015,7 @@
     if (!ui?.canvas || !gfx.renderer || !gfx.camera) return;
     viewW = Math.max(320, Math.round(document.body.clientWidth || window.innerWidth || 720));
     viewH = Math.max(480, Math.round(document.body.clientHeight || window.innerHeight || 1280));
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     gfx.renderer.setPixelRatio(fxDpr);
     gfx.renderer.setSize(viewW, viewH, false);
@@ -3976,8 +4031,8 @@
     if (gfx.post && gfx.post.enabled) {
       const rw = Math.max(2, Math.round(viewW * fxDpr));
       const rh = Math.max(2, Math.round(viewH * fxDpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
       gfx.post.sceneRT.setSize(rw, rh);
       gfx.post.bloomA.setSize(bw, bh);
       gfx.post.bloomB.setSize(bw, bh);
@@ -3991,14 +4046,14 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     gfx.renderer = renderer;
 
     const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
@@ -4028,15 +4083,15 @@
     const camera = new THREE.PerspectiveCamera(50, 720 / 1280, 0.5, 340);
     gfx.camera = camera;
 
-    // 2. Golden-Hour 3-Point Industrial Lighting + 2048x2048 PCFSoftShadowMap
+    // 2. Golden-Hour 3-Point Industrial Lighting + 1024x1024 PCFSoftShadowMap
     const hemi = new THREE.HemisphereLight('#ffe9c7', '#6c5a4e', 1.12);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight('#ffd79a', 1.8);
     sun.position.set(22, 26, 18);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 8;
     sun.shadow.camera.far = 86;
     sun.shadow.camera.left = -16;
@@ -4072,13 +4127,30 @@
 
     resizeViewport();
     gfx.post = initPostProcessing(renderer);
+    try { renderer.compile(scene, camera); } catch (_) {}
   }
 
-  // ===== MAIN RAF LOOP =====
+  // ===== MAIN RAF LOOP + ADAPTIVE FPS WATCHDOG =====
   let lastTs = 0;
+  let perfAvgMs = 16.7;
+  let perfSlowFrames = 0;
+  let perfWarmupFrames = 0;
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.67;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (gfx.post && gfx.post.enabled && dtMs > 4 && dtMs < 200) {
+      perfWarmupFrames++;
+      if (perfWarmupFrames > 45) {
+        perfAvgMs = perfAvgMs * 0.9 + dtMs * 0.1;
+        if (perfAvgMs > 24) {
+          perfSlowFrames++;
+          if (perfSlowFrames >= 25) gfx.post.enabled = false;
+        } else {
+          perfSlowFrames = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);
@@ -4210,6 +4282,7 @@
       bindInputEvents();
       setupMicroGoal(false);
       buildTower(cloud.tower, false);
+      try { gfx.renderer.compile(gfx.scene, gfx.camera); } catch (_) {}
       updateSoundUI();
       requestAnimationFrame(frame);
       await loadCloudAndLeaderboard();

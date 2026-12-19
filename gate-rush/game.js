@@ -841,20 +841,20 @@
       box: new THREE.BoxGeometry(1, 1, 1),
       plane: new THREE.PlaneGeometry(1, 1),
       aoPlane: new THREE.PlaneGeometry(1, 1),
-      cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
+      cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
       cyl8: new THREE.CylinderGeometry(1, 1, 1, 8),
-      cylTaper: new THREE.CylinderGeometry(0.68, 1, 1, 14),
-      cone: new THREE.ConeGeometry(1, 1, 12),
+      cylTaper: new THREE.CylinderGeometry(0.68, 1, 1, 8),
+      cone: new THREE.ConeGeometry(1, 1, 8),
       cone6: new THREE.ConeGeometry(1, 1, 6),
-      sphere: new THREE.SphereGeometry(1, 14, 12),
-      sphereLow: new THREE.SphereGeometry(1, 10, 8),
+      sphere: new THREE.SphereGeometry(1, 8, 6),
+      sphereLow: new THREE.SphereGeometry(1, 8, 6),
       dodeca: new THREE.DodecahedronGeometry(1, 0),
       octa: new THREE.OctahedronGeometry(1, 0),
-      torus: new THREE.TorusGeometry(1, 0.095, 12, 32),
-      shockTorus: new THREE.TorusGeometry(1, 0.12, 12, 42),
-      ringFlat: new THREE.RingGeometry(0.75, 1.0, 32),
-      wheel: new THREE.CylinderGeometry(1, 1, 0.34, 14),
-      coin: new THREE.CylinderGeometry(0.45, 0.45, 0.12, 14),
+      torus: new THREE.TorusGeometry(1, 0.095, 6, 14),
+      shockTorus: new THREE.TorusGeometry(1, 0.12, 6, 20),
+      ringFlat: new THREE.RingGeometry(0.75, 1.0, 18),
+      wheel: new THREE.CylinderGeometry(1, 1, 0.34, 10),
+      coin: new THREE.CylinderGeometry(0.45, 0.45, 0.12, 8),
     };
     // Pre-orient XZ ground discs & shockwaves cleanly so animations ONLY spin rotation.y!
     GEO.aoPlane.rotateX(-Math.PI * 0.5);
@@ -1067,8 +1067,8 @@
       const dpr = renderer.getPixelRatio();
       const rw = Math.max(2, Math.round(viewW * dpr));
       const rh = Math.max(2, Math.round(viewH * dpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
 
       const sceneRT = new THREE.WebGLRenderTarget(rw, rh, {
         type: THREE.HalfFloatType,
@@ -1251,6 +1251,30 @@
     return m;
   }
 
+  function addStaticBatch(parent, geo, mat, entries, castShadow, receiveShadow) {
+    if (!entries.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, entries.length);
+    im.castShadow = Boolean(castShadow);
+    im.receiveShadow = receiveShadow !== false;
+    const pos = new THREE.Vector3();
+    const euler = new THREE.Euler();
+    const quat = new THREE.Quaternion();
+    const scl = new THREE.Vector3();
+    const mtx = new THREE.Matrix4();
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      pos.set(e[0], e[1], e[2]);
+      euler.set(e[6] || 0, e[7] || 0, e[8] || 0);
+      quat.setFromEuler(euler);
+      scl.set(e[3], e[4], e[5]);
+      mtx.compose(pos, quat, scl);
+      im.setMatrixAt(i, mtx);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    parent.add(im);
+    return im;
+  }
+
   // ===== Three.js SCENE CONTAINER =====
   const gfx = {
     renderer: null,
@@ -1264,8 +1288,12 @@
     barriersGroup: null,
     fx3dGroup: null,
     torches: [],
+    torchFlameInst: null,
     banners: [],
+    bridgeBannerInst: null,
+    bridgeBanners: [],
     clouds3d: [],
+    cloudInst: null,
     fortressObj: null,
     cannonObj: null,
     blueInst: null,
@@ -1303,33 +1331,37 @@
     river.position.set(-4, -13.6, -15);
     worldGroup.add(river);
 
-    // 2. Sculpted Organic Toy-Kingdom Emerald Valley Cliffs & Rolling Distant Hills
-    const addPlateau = (x, y, z, rTop, rBot, h, topMat) => {
-      const g = new THREE.Group();
-      g.position.set(x, y, z);
-      addPart(g, GEO.cyl8, MAT.cliffRock, rBot, h, rBot, 0, h * 0.5, 0, false);
-      addPart(g, GEO.cyl8, topMat || MAT.emeraldGrass, rTop, 1.6, rTop, 0, h + 0.6, 0, false);
-      addPart(g, GEO.sphereLow, MAT.emeraldBright, rTop * 0.86, 1.8, rTop * 0.86, 0, h + 1.35, 0, false);
-      worldGroup.add(g);
-    };
+    // 2. Sculpted Organic Toy-Kingdom Emerald Valley Cliffs & Rolling Distant Hills (Instanced)
+    const plateauDefs = [
+      [-25, -14.2, 14, 10.5, 12.2, 10.2, 0],
+      [-31, -14.2, -5, 13.5, 15.5, 13.6, 1],
+      [-24, -14.2, -24, 11.2, 12.8, 12.0, 0],
+      [-36, -14.2, -42, 16.0, 18.5, 15.2, 1],
+      [25, -14.2, 15, 10.5, 12.2, 10.4, 1],
+      [31, -14.2, -4, 13.5, 15.5, 13.8, 0],
+      [24, -14.2, -23, 11.4, 13.0, 12.2, 1],
+      [36, -14.2, -43, 16.2, 18.5, 15.6, 0],
+    ];
+    const cliffBats = [], grassTopBats = [], brightTopBats = [], domeBats = [];
+    for (let i = 0; i < plateauDefs.length; i++) {
+      const [x, y, z, rTop, rBot, h, isBright] = plateauDefs[i];
+      cliffBats.push([x, y + h * 0.5, z, rBot, h, rBot]);
+      (isBright ? brightTopBats : grassTopBats).push([x, y + h + 0.6, z, rTop, 1.6, rTop]);
+      domeBats.push([x, y + h + 1.35, z, rTop * 0.86, 1.8, rTop * 0.86]);
+    }
+    addStaticBatch(worldGroup, GEO.cyl8, MAT.cliffRock, cliffBats, false, false);
+    addStaticBatch(worldGroup, GEO.cyl8, MAT.emeraldGrass, grassTopBats, false, false);
+    addStaticBatch(worldGroup, GEO.cyl8, MAT.emeraldBright, brightTopBats, false, false);
+    addStaticBatch(worldGroup, GEO.sphereLow, MAT.emeraldBright, domeBats, false, false);
 
-    // Sculpted flanking emerald valley plateaus (framing the shimmering river below)
-    addPlateau(-25, -14.2, 14, 10.5, 12.2, 10.2, MAT.emeraldGrass);
-    addPlateau(-31, -14.2, -5, 13.5, 15.5, 13.6, MAT.emeraldBright);
-    addPlateau(-24, -14.2, -24, 11.2, 12.8, 12.0, MAT.emeraldGrass);
-    addPlateau(-36, -14.2, -42, 16.0, 18.5, 15.2, MAT.emeraldBright);
-
-    addPlateau(25, -14.2, 15, 10.5, 12.2, 10.4, MAT.emeraldBright);
-    addPlateau(31, -14.2, -4, 13.5, 15.5, 13.8, MAT.emeraldGrass);
-    addPlateau(24, -14.2, -23, 11.4, 13.0, 12.2, MAT.emeraldBright);
-    addPlateau(36, -14.2, -43, 16.2, 18.5, 15.6, MAT.emeraldGrass);
-
-    // Gentle sunlit distant rolling hills behind the Crimson Fortress (low enough to showcase golden sky + sun!)
-    addPart(worldGroup, GEO.sphere, MAT.emeraldGrass, 38, 14, 24, -26, -11.0, -72, false);
+    // Gentle sunlit distant rolling hills behind the Crimson Fortress
+    addStaticBatch(worldGroup, GEO.sphere, MAT.emeraldGrass, [
+      [-26, -11.0, -72, 38, 14, 24],
+      [0, -11.5, -82, 34, 11, 22],
+    ], false, false);
     addPart(worldGroup, GEO.sphere, MAT.emeraldBright, 42, 15, 26, 28, -10.5, -75, false);
-    addPart(worldGroup, GEO.sphere, MAT.emeraldGrass, 34, 11, 22, 0, -11.5, -82, false);
 
-    // 3. Stylized 3D Multi-Tier Pine Trees & Cute Valley Bushes across the Cliffs
+    // 3. Stylized 3D Multi-Tier Pine Trees batched into 5 InstancedMeshes
     const treeCoords = [
       [-20, -2.5, 14, 1.2], [-25, -2.5, 8, 1.35],
       [-23, 1.0, -4, 1.4], [-30, 1.0, -11, 1.55], [-21, -0.6, -21, 1.3],
@@ -1339,18 +1371,20 @@
       [27, -0.4, -27, 1.45], [31, 3.0, -39, 1.65], [21, 0.4, -50, 1.4],
       [-12, -1.6, -64, 1.4], [13, -1.2, -66, 1.45],
     ];
+    const tAo = [], tTrunk = [], tDark = [], tMid = [], tBright = [];
     for (let i = 0; i < treeCoords.length; i++) {
       const [tx, ty, tz, s] = treeCoords[i];
-      const tg = new THREE.Group();
-      tg.position.set(tx, ty, tz);
-      tg.scale.setScalar(s);
-      addContactAO(tg, 3.2, 3.2, 0, 0.08, 0);
-      addPart(tg, GEO.cyl8, MAT.trunk, 0.36, 1.6, 0.36, 0, 0.8, 0, false);
-      addPart(tg, GEO.cone6, MAT.pineDark, 1.65, 2.3, 1.65, 0, 2.2, 0, false);
-      addPart(tg, GEO.cone6, MAT.pineMid, 1.32, 2.0, 1.32, 0, 3.5, 0, false);
-      addPart(tg, GEO.cone6, MAT.emeraldBright, 0.92, 1.6, 0.92, 0, 4.6, 0, false);
-      worldGroup.add(tg);
+      tAo.push([tx, ty + 0.08 * s, tz, 3.2 * s, 1, 3.2 * s]);
+      tTrunk.push([tx, ty + 0.8 * s, tz, 0.36 * s, 1.6 * s, 0.36 * s]);
+      tDark.push([tx, ty + 2.2 * s, tz, 1.65 * s, 2.3 * s, 1.65 * s]);
+      tMid.push([tx, ty + 3.5 * s, tz, 1.32 * s, 2.0 * s, 1.32 * s]);
+      tBright.push([tx, ty + 4.6 * s, tz, 0.92 * s, 1.6 * s, 0.92 * s]);
     }
+    addStaticBatch(worldGroup, GEO.aoPlane, MAT.contactAO, tAo, false, false);
+    addStaticBatch(worldGroup, GEO.cyl8, MAT.trunk, tTrunk, false, false);
+    addStaticBatch(worldGroup, GEO.cone6, MAT.pineDark, tDark, false, false);
+    addStaticBatch(worldGroup, GEO.cone6, MAT.pineMid, tMid, false, false);
+    addStaticBatch(worldGroup, GEO.cone6, MAT.emeraldBright, tBright, false, false);
 
     // 4. Elevated Royal Cobblestone Bridge Arena (x: -11.4..+11.4, z: -26..+36 extending cleanly past camera bottom)
     const bridgeDeck = new THREE.Mesh(
@@ -1372,55 +1406,77 @@
     rearApron.receiveShadow = true;
     worldGroup.add(rearApron);
 
-    // Bridge Stone Slab Thickness & Arched Viaduct Piers into Valley
+    // Bridge Stone Slab Thickness & Arched Viaduct Piers into Valley (Instanced)
     addPart(worldGroup, GEO.box, MAT.sandStone, BRIDGE_HALF_W * 2 + 1.4, 2.2, 65.0, 0, -1.15, 6.0, false);
     const pierZs = [-18, -2, 14, 28];
+    const pierCols = [], pierCaps = [], foamRings = [];
     for (let i = 0; i < pierZs.length; i++) {
       const pz = pierZs[i];
-      addPart(worldGroup, GEO.box, MAT.stoneDark, 4.2, 14.0, 4.6, -8.8, -8.2, pz, false);
-      addPart(worldGroup, GEO.box, MAT.stoneDark, 4.2, 14.0, 4.6, 8.8, -8.2, pz, false);
-      addPart(worldGroup, GEO.box, MAT.stoneWarm, 22.8, 1.6, 3.2, 0, -2.8, pz, false);
-      const foam = new THREE.Mesh(GEO.ringFlat, MAT.cloudWhite);
-      foam.scale.set(3.2, 1, 3.2);
-      foam.position.set(-8.8, -13.52, pz);
-      worldGroup.add(foam);
+      pierCols.push([-8.8, -8.2, pz, 4.2, 14.0, 4.6], [8.8, -8.2, pz, 4.2, 14.0, 4.6]);
+      pierCaps.push([0, -2.8, pz, 22.8, 1.6, 3.2]);
+      foamRings.push([-8.8, -13.52, pz, 3.2, 1, 3.2]);
     }
+    addStaticBatch(worldGroup, GEO.box, MAT.stoneDark, pierCols, false, false);
+    addStaticBatch(worldGroup, GEO.box, MAT.stoneWarm, pierCaps, false, false);
+    addStaticBatch(worldGroup, GEO.ringFlat, MAT.cloudWhite, foamRings, false, false);
 
-    // 5. Crenellated Stone Parapet Walls + Royal Pennants + 8 Golden Torch Braziers
+    // 5. Crenellated Stone Parapet Walls + Royal Pennants + 8 Golden Torch Braziers (Instanced)
+    const sandWallBats = [];
+    const merlonBats = [];
+    const pennantGoldBats = [];
+    const torchPoleBats = [];
+    const torchBowlBats = [];
+    const torchRingBats = [];
+    const torchZs = [-15, -4, 7, 17];
+
     for (const side of [-1, 1]) {
       const px = side * (BRIDGE_HALF_W + 0.55);
-      addPart(worldGroup, GEO.box, MAT.sandStone, 1.25, 1.35, 64.4, px, 0.68, 6.0, true);
-      addPart(worldGroup, GEO.box, MAT.stoneWarm, 1.5, 0.28, 64.8, px, 1.42, 6.0, true);
+      sandWallBats.push([px, 0.68, 6.0, 1.25, 1.35, 64.4]);
+      merlonBats.push([px, 1.42, 6.0, 1.5, 0.28, 64.8]);
 
       for (let z = -22; z <= 34; z += 4.4) {
-        addPart(worldGroup, GEO.box, MAT.stoneWarm, 1.32, 0.85, 2.1, px, 1.9, z, true);
+        merlonBats.push([px, 1.9, z, 1.32, 0.85, 2.1]);
       }
 
       for (let z = -14; z <= 18; z += 9.5) {
-        const pennant = new THREE.Group();
-        pennant.position.set(px + side * 0.78, 0.6, z);
-        addPart(pennant, GEO.box, MAT.gold, 0.16, 0.16, 1.7, 0, 0.4, 0, false);
-        const cloth = addPart(pennant, GEO.box, MAT.bannerBlue, 0.08, 2.8, 1.35, 0, -1.1, 0, false);
-        addPart(pennant, GEO.box, MAT.gold, 0.1, 0.22, 1.38, 0, -2.3, 0, false);
-        worldGroup.add(pennant);
-        gfx.banners.push({ mesh: cloth, phase: z * 0.4 + side, axis: 'z', amp: 0.08 });
+        const bx = px + side * 0.78;
+        pennantGoldBats.push([bx, 1.0, z, 0.16, 0.16, 1.7]);
+        pennantGoldBats.push([bx, -1.7, z, 0.1, 0.22, 1.38]);
+        gfx.bridgeBanners.push({ x: bx, y: -0.5, z, phase: z * 0.4 + side, amp: 0.08 });
       }
 
-      const torchZs = [-15, -4, 7, 17];
       for (let i = 0; i < torchZs.length; i++) {
         const tz = torchZs[i];
-        const tg = new THREE.Group();
-        tg.position.set(px - side * 0.12, 1.55, tz);
-        addPart(tg, GEO.cyl8, MAT.ironDark, 0.24, 1.15, 0.24, 0, 0.58, 0, true);
-        addPart(tg, GEO.cylTaper, MAT.bronze, 0.58, 0.42, 0.58, 0, 1.25, 0, true, Math.PI, 0, 0);
-        addPart(tg, GEO.torus, MAT.gold, 0.46, 0.46, 0.46, 0, 1.44, 0, false, Math.PI * 0.5, 0, 0);
-        const flame = addPart(tg, GEO.cone6, MAT.flameGlow, 0.36, 0.92, 0.36, 0, 1.92, 0, false);
-        worldGroup.add(tg);
-        gfx.torches.push({ flame, phase: tz * 0.7 + side * 1.9 });
+        const tx = px - side * 0.12;
+        const ty = 1.55;
+        torchPoleBats.push([tx, ty + 0.58, tz, 0.24, 1.15, 0.24]);
+        torchBowlBats.push([tx, ty + 1.25, tz, 0.58, 0.42, 0.58, Math.PI, 0, 0]);
+        torchRingBats.push([tx, ty + 1.44, tz, 0.46, 0.46, 0.46, Math.PI * 0.5, 0, 0]);
+        gfx.torches.push({ x: tx, y: ty + 1.92, z: tz, rotY: 0, phase: tz * 0.7 + side * 1.9 });
       }
     }
+    addStaticBatch(worldGroup, GEO.box, MAT.sandStone, sandWallBats, true, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.stoneWarm, merlonBats, true, true);
+    addStaticBatch(worldGroup, GEO.box, MAT.gold, pennantGoldBats, false, false);
+    addStaticBatch(worldGroup, GEO.cyl8, MAT.ironDark, torchPoleBats, false, true);
+    addStaticBatch(worldGroup, GEO.cylTaper, MAT.bronze, torchBowlBats, false, true);
+    addStaticBatch(worldGroup, GEO.torus, MAT.gold, torchRingBats, false, false);
 
-    // 6. Drifting 3D Puffy Clouds across Golden Sky & Emerald Valley Edges
+    const flameInst = new THREE.InstancedMesh(GEO.cone6, MAT.flameGlow, gfx.torches.length);
+    flameInst.frustumCulled = false;
+    flameInst.castShadow = false;
+    flameInst.receiveShadow = false;
+    worldGroup.add(flameInst);
+    gfx.torchFlameInst = flameInst;
+
+    const bridgeBannerInst = new THREE.InstancedMesh(GEO.box, MAT.bannerBlue, gfx.bridgeBanners.length);
+    bridgeBannerInst.frustumCulled = false;
+    bridgeBannerInst.castShadow = false;
+    bridgeBannerInst.receiveShadow = false;
+    worldGroup.add(bridgeBannerInst);
+    gfx.bridgeBannerInst = bridgeBannerInst;
+
+    // 6. Drifting 3D Puffy Clouds batched into a single InstancedMesh (36 puffs -> 1 draw!)
     const cloudConfigs = [
       [-26, 22, -62, 2.1], [24, 24, -66, 2.2], [-4, 28, -86, 2.6],
       [-38, 16, -28, 1.6], [36, 17, -30, 1.7], [-34, 21, -82, 2.3],
@@ -1428,16 +1484,14 @@
     ];
     for (let i = 0; i < cloudConfigs.length; i++) {
       const [cx, cy, cz, cs] = cloudConfigs[i];
-      const cg = new THREE.Group();
-      cg.position.set(cx, cy, cz);
-      cg.scale.setScalar(cs);
-      addPart(cg, GEO.sphereLow, MAT.cloudWhite, 2.2, 1.25, 1.6, 0, 0, 0, false);
-      addPart(cg, GEO.sphereLow, MAT.cloudWhite, 1.6, 1.05, 1.35, -1.7, -0.2, 0.2, false);
-      addPart(cg, GEO.sphereLow, MAT.cloudWhite, 1.75, 1.12, 1.4, 1.75, -0.15, -0.15, false);
-      addPart(cg, GEO.sphereLow, MAT.cloudWhite, 1.35, 0.95, 1.2, 0.4, 0.65, 0.1, false);
-      worldGroup.add(cg);
-      gfx.clouds3d.push({ group: cg, baseY: cy, speed: rand(0.45, 0.95), phase: rand(0, 6.28) });
+      gfx.clouds3d.push({ x: cx, baseY: cy, z: cz, s: cs, speed: rand(0.45, 0.95), phase: rand(0, 6.28) });
     }
+    const cloudInst = new THREE.InstancedMesh(GEO.sphereLow, MAT.cloudWhite, cloudConfigs.length * 4);
+    cloudInst.frustumCulled = false;
+    cloudInst.castShadow = false;
+    cloudInst.receiveShadow = false;
+    worldGroup.add(cloudInst);
+    gfx.cloudInst = cloudInst;
   }
 
   // ===== TOWERING MULTI-PART 3D CRIMSON BRICK FORTRESS (z = -24) =====
@@ -1454,13 +1508,13 @@
     // Wide stone base plinth
     addPart(root, GEO.box, MAT.sandStone, 21.8, 1.6, 7.6, 0, 0.8, 0, true);
 
-    // Main Crimson Brick Curtain Wall
+    // Main Crimson Brick Curtain Wall + Batched Stone Trim / Merlons
     trackBrick(addPart(root, GEO.box, MAT.crimsonBrick, 20.6, 6.4, 6.2, 0, 4.6, 0, true));
-    addPart(root, GEO.box, MAT.stoneWarm, 21.2, 0.55, 6.7, 0, 7.9, 0, true);
-
-    // Curtain wall crenellations
+    const fortStoneBats = [
+      [0, 7.9, 0, 21.2, 0.55, 6.7],
+    ];
     for (let x = -9.4; x <= 9.4; x += 2.35) {
-      addPart(root, GEO.box, MAT.stoneWarm, 1.35, 1.05, 0.9, x, 8.65, 2.95, true);
+      fortStoneBats.push([x, 8.65, 2.95, 1.35, 1.05, 0.9]);
     }
 
     // Collapsible Upper Citadel Keep + Conical Spire Roof
@@ -1469,11 +1523,13 @@
     root.add(keepGroup);
 
     trackBrick(addPart(keepGroup, GEO.box, MAT.crimsonBrick, 9.2, 5.4, 5.8, 0, 2.7, 0, true));
-    addPart(keepGroup, GEO.box, MAT.stoneWarm, 9.8, 0.5, 6.3, 0, 5.55, 0, true);
-    // Keep battlements
+    const keepStoneBats = [
+      [0, 5.55, 0, 9.8, 0.5, 6.3],
+    ];
     for (let x = -4.0; x <= 4.0; x += 2.0) {
-      addPart(keepGroup, GEO.box, MAT.stoneWarm, 1.1, 0.85, 0.85, x, 6.15, 2.75, true);
+      keepStoneBats.push([x, 6.15, 2.75, 1.1, 0.85, 0.85]);
     }
+    addStaticBatch(keepGroup, GEO.box, MAT.stoneWarm, keepStoneBats, true, true);
     // Tall steep Crimson Spire Roof + Gold Crown Finial
     addPart(keepGroup, GEO.cone, MAT.crimsonRoof, 5.8, 5.2, 5.8, 0, 8.2, 0, true);
     addPart(keepGroup, GEO.cyl8, MAT.gold, 0.24, 1.8, 0.24, 0, 11.4, 0, false);
@@ -1484,9 +1540,11 @@
     addPart(keepGroup, GEO.box, MAT.crimsonRoof, 1.9, 2.1, 0.5, 0, 2.9, 3.04, false);
     addPart(keepGroup, GEO.octa, MAT.goldGlow, 0.55, 0.72, 0.35, 0, 2.95, 3.25, false);
 
-    // Arched lancet windows on keep
-    addPart(keepGroup, GEO.box, MAT.ironDark, 0.9, 1.9, 0.3, -2.9, 3.0, 2.92, false);
-    addPart(keepGroup, GEO.box, MAT.ironDark, 0.9, 1.9, 0.3, 2.9, 3.0, 2.92, false);
+    // Arched lancet windows on keep (batched)
+    addStaticBatch(keepGroup, GEO.box, MAT.ironDark, [
+      [-2.9, 3.0, 2.92, 0.9, 1.9, 0.3],
+      [2.9, 3.0, 2.92, 0.9, 1.9, 0.3],
+    ], false, false);
 
     // Boss Citadel Crown Additions (shown on Boss stages 3, 6, 9...)
     const bossCrown = new THREE.Group();
@@ -1498,26 +1556,27 @@
 
     // Twin Flanking Crenellated Watchtowers + Fluttering Red Banners
     const towers = [];
+    const fortIronBats = [];
     for (const side of [-1, 1]) {
       const tw = new THREE.Group();
       tw.position.set(side * 8.6, 0, 0.6);
       root.add(tw);
       trackBrick(addPart(tw, GEO.cyl, MAT.crimsonBrick, 2.8, 10.6, 2.8, 0, 5.3, 0, true));
       addPart(tw, GEO.cyl, MAT.stoneWarm, 3.25, 0.85, 3.25, 0, 10.6, 0, true);
-      // Watchtower merlons
+      // Watchtower merlons batched into fortress stoneWarm InstancedMesh
       for (let a = 0; a < 8; a++) {
         const ang = (a / 8) * Math.PI * 2;
-        addPart(tw, GEO.box, MAT.stoneWarm, 0.9, 0.95, 0.75, Math.cos(ang) * 2.85, 11.45, Math.sin(ang) * 2.85, true, 0, -ang, 0);
+        fortStoneBats.push([side * 8.6 + Math.cos(ang) * 2.85, 11.45, 0.6 + Math.sin(ang) * 2.85, 0.9, 0.95, 0.75, 0, -ang, 0]);
       }
       // Conical Watchtower Roof + Gold Pole + Fluttering Crimson Banner
       addPart(tw, GEO.cone, MAT.slateRoof, 3.45, 4.4, 3.45, 0, 13.7, 0, true);
       addPart(tw, GEO.cyl8, MAT.gold, 0.14, 3.6, 0.14, 0, 16.8, 0, false);
       const flag = addPart(tw, GEO.box, MAT.bannerCrimson, 2.8, 1.25, 0.09, side * 1.45, 17.7, 0, false);
       gfx.banners.push({ mesh: flag, phase: side * 2.1, axis: 'y', amp: 0.24 });
-      // Tower window slit
-      addPart(tw, GEO.box, MAT.ironDark, 0.75, 1.7, 0.4, 0, 6.8, 2.75, false);
+      fortIronBats.push([side * 8.6, 6.8, 0.6 + 2.75, 0.75, 1.7, 0.4]);
       towers.push(tw);
     }
+    addStaticBatch(root, GEO.box, MAT.ironDark, fortIronBats, false, false);
 
     // 3 Hinged Iron Portcullis Gateways (swing open when red waves charge out!)
     const doors = [];
@@ -1528,10 +1587,12 @@
       gateFrame.position.set(dx, 0, 3.18);
       root.add(gateFrame);
 
-      // Stone archway surround
-      addPart(gateFrame, GEO.box, MAT.stoneWarm, 0.55, 3.9, 0.75, -1.52, 1.95, 0, true);
-      addPart(gateFrame, GEO.box, MAT.stoneWarm, 0.55, 3.9, 0.75, 1.52, 1.95, 0, true);
-      addPart(gateFrame, GEO.box, MAT.stoneWarm, 3.7, 0.68, 0.85, 0, 4.05, 0, true);
+      // Stone archway surround batched into fortress stoneWarm InstancedMesh
+      fortStoneBats.push(
+        [dx - 1.52, 1.95, 3.18, 0.55, 3.9, 0.75],
+        [dx + 1.52, 1.95, 3.18, 0.55, 3.9, 0.75],
+        [dx, 4.05, 3.18, 3.7, 0.68, 0.85]
+      );
 
       // Glowing crimson interior portal
       const portalGlow = addPart(gateFrame, GEO.plane, MAT.portalCrimson, 2.6, 3.6, 1, 0, 1.85, -0.08, false);
@@ -1541,20 +1602,21 @@
       // Left & right hinged double oak-and-iron doors
       const leftPivot = new THREE.Group();
       leftPivot.position.set(-1.25, 0, 0.12);
-      addPart(leftPivot, GEO.box, MAT.oakWood, 1.22, 3.55, 0.24, 0.62, 1.8, 0, true);
+      addPart(leftPivot, GEO.box, MAT.oakWood, 1.22, 3.55, 0.24, 0.62, 1.8, 0, false);
       addPart(leftPivot, GEO.box, MAT.ironDark, 1.25, 0.22, 0.3, 0.62, 0.9, 0, false);
       addPart(leftPivot, GEO.box, MAT.ironDark, 1.25, 0.22, 0.3, 0.62, 2.6, 0, false);
       gateFrame.add(leftPivot);
 
       const rightPivot = new THREE.Group();
       rightPivot.position.set(1.25, 0, 0.12);
-      addPart(rightPivot, GEO.box, MAT.oakWood, 1.22, 3.55, 0.24, -0.62, 1.8, 0, true);
+      addPart(rightPivot, GEO.box, MAT.oakWood, 1.22, 3.55, 0.24, -0.62, 1.8, 0, false);
       addPart(rightPivot, GEO.box, MAT.ironDark, 1.25, 0.22, 0.3, -0.62, 0.9, 0, false);
       addPart(rightPivot, GEO.box, MAT.ironDark, 1.25, 0.22, 0.3, -0.62, 2.6, 0, false);
       gateFrame.add(rightPivot);
 
       doors.push({ leftPivot, rightPivot, portalGlow });
     }
+    addStaticBatch(root, GEO.box, MAT.stoneWarm, fortStoneBats, true, true);
 
     return { root, keepGroup, towers, doors, flashMeshes, bossCrown, bossCrystal };
   }
@@ -1567,15 +1629,19 @@
 
     addContactAO(root, 4.4, 4.2, 0, 0.04, 0.1);
 
-    // Armored Royal-Blue & Brushed-Gold Carriage Chassis
+    // Armored Royal-Blue & Brushed-Gold Carriage Chassis (batched!)
     addPart(root, GEO.box, MAT.royalNavy, 2.45, 0.95, 2.75, 0, 1.05, 0.2, true);
-    addPart(root, GEO.box, MAT.gold, 2.65, 0.22, 2.85, 0, 1.54, 0.2, false);
-    addPart(root, GEO.box, MAT.royalBlue, 0.45, 1.35, 2.1, -1.12, 1.65, 0.1, true);
-    addPart(root, GEO.box, MAT.royalBlue, 0.45, 1.35, 2.1, 1.12, 1.65, 0.1, true);
-    addPart(root, GEO.box, MAT.gold, 0.52, 0.24, 2.2, -1.12, 2.34, 0.1, false);
-    addPart(root, GEO.box, MAT.gold, 0.52, 0.24, 2.2, 1.12, 2.34, 0.1, false);
+    addStaticBatch(root, GEO.box, MAT.royalBlue, [
+      [-1.12, 1.65, 0.1, 0.45, 1.35, 2.1],
+      [1.12, 1.65, 0.1, 0.45, 1.35, 2.1],
+    ], true, true);
+    addStaticBatch(root, GEO.box, MAT.gold, [
+      [0, 1.54, 0.2, 2.65, 0.22, 2.85],
+      [-1.12, 2.34, 0.1, 0.52, 0.24, 2.2],
+      [1.12, 2.34, 0.1, 0.52, 0.24, 2.2],
+    ], false, true);
     // Rear bronze stabilizer plate
-    addPart(root, GEO.box, MAT.bronze, 1.6, 0.45, 0.9, 0, 0.48, 1.65, true, 0.35, 0, 0);
+    addPart(root, GEO.box, MAT.bronze, 1.6, 0.45, 0.9, 0, 0.48, 1.65, false, 0.35, 0, 0);
 
     // Twin Oversized Spoked Wheels (spin smoothly on horizontal slide)
     const wheels = [];
@@ -1584,8 +1650,10 @@
       wg.position.set(side * 1.62, 1.08, 0.2);
       addPart(wg, GEO.wheel, MAT.ironDark, 1.08, 1.08, 1.08, 0, 0, 0, true);
       addPart(wg, GEO.wheel, MAT.oakWood, 0.88, 0.88, 0.88, 0, 0, 0, false);
-      addPart(wg, GEO.box, MAT.gold, 0.38, 0.16, 1.75, 0, 0, 0, false);
-      addPart(wg, GEO.box, MAT.gold, 0.38, 1.75, 0.16, 0, 0, 0, false);
+      addStaticBatch(wg, GEO.box, MAT.gold, [
+        [0, 0, 0, 0.38, 0.16, 1.75],
+        [0, 0, 0, 0.38, 1.75, 0.16],
+      ], false, false);
       addPart(wg, GEO.sphere, MAT.gold, 0.32, 0.32, 0.32, side * 0.14, 0, 0, false);
       root.add(wg);
       wheels.push(wg);
@@ -1599,18 +1667,16 @@
     // Tapered Royal-Blue Lacquered Barrel pointing along -Z
     addPart(barrelGroup, GEO.cylTaper, MAT.royalBlue, 1.02, 3.5, 1.02, 0, 0, -0.55, true, -Math.PI * 0.5, 0, 0);
     // Rear rounded gold breech sphere
-    addPart(barrelGroup, GEO.sphere, MAT.gold, 0.98, 0.98, 0.98, 0, 0, 1.15, true);
+    addPart(barrelGroup, GEO.sphere, MAT.gold, 0.98, 0.98, 0.98, 0, 0, 1.15, false);
     addPart(barrelGroup, GEO.sphere, MAT.goldGlow, 0.42, 0.42, 0.42, 0, 0, 2.08, false);
 
-    // 3 Glowing Plasma-Gold Barrel Rings
+    // 3 Glowing Plasma-Gold Barrel Rings (batched into 1 InstancedMesh!)
     const ringMat = MAT.goldGlow.clone();
-    const rings = [];
-    const ringZs = [0.45, -0.45, -1.35];
-    const ringRads = [1.0, 0.91, 0.82];
-    for (let i = 0; i < 3; i++) {
-      const rm = addPart(barrelGroup, GEO.torus, ringMat, ringRads[i], ringRads[i], ringRads[i], 0, 0, ringZs[i], false);
-      rings.push(rm);
-    }
+    const rings = [addStaticBatch(barrelGroup, GEO.torus, ringMat, [
+      [0, 0, 0.45, 1.0, 1.0, 1.0],
+      [0, 0, -0.45, 0.91, 0.91, 0.91],
+      [0, 0, -1.35, 0.82, 0.82, 0.82],
+    ], false, false)];
 
     // Flared Ornate Golden Muzzle Lip + Dark Bore
     addPart(barrelGroup, GEO.torus, MAT.gold, 0.86, 0.86, 1.25, 0, 0, -2.28, false);
@@ -1624,16 +1690,13 @@
     addPart(muzzleFlash, GEO.sphereLow, MAT.flameGlow, 0.52, 0.52, 0.52, 0, 0, 0, false);
     barrelGroup.add(muzzleFlash);
 
-    // Dotted Golden Aim Sightline projecting forward onto the bridge
-    const aimLine = new THREE.Group();
+    // Dotted Golden Aim Sightline projecting forward onto the bridge (Instanced)
+    const aimDots = [];
     for (let i = 0; i < 7; i++) {
-      const dot = new THREE.Mesh(GEO.aoPlane, MAT.aimDot);
       const s = 0.55 - i * 0.04;
-      dot.scale.set(s, 1, s);
-      dot.position.set(0, 0.06, -3.5 - i * 2.25);
-      aimLine.add(dot);
+      aimDots.push([0, 0.06, -3.5 - i * 2.25, s, 1, s]);
     }
-    root.add(aimLine);
+    const aimLine = addStaticBatch(root, GEO.aoPlane, MAT.aimDot, aimDots, false, false);
 
     return { root, barrelGroup, wheels, rings, ringMat, muzzleFlash, aimLine };
   }
@@ -1773,7 +1836,7 @@
       helm: mkInst(GEO.sphereLow, MAT.instHelm, MAX_VIS_BLUE, true),
       visor: mkInst(GEO.box, MAT.ironDark, MAX_VIS_BLUE, false),
       plume: mkInst(GEO.box, MAT.instPlume, MAX_VIS_BLUE, false),
-      shield: mkInst(GEO.box, MAT.instArmor, MAX_VIS_BLUE, true),
+      shield: mkInst(GEO.box, MAT.instArmor, MAX_VIS_BLUE, false),
       sword: mkInst(GEO.box, MAT.silverSteel, MAX_VIS_BLUE, false),
       cape: mkInst(GEO.box, MAT.instCape, MAX_VIS_BLUE, false),
     };
@@ -1788,7 +1851,7 @@
       buckler: mkInst(GEO.cyl8, MAT.ironDark, MAX_VIS_RED, false),
     };
 
-    gfx.brickInst = mkInst(GEO.box, MAT.instBrick, MAX_BRICKS, true);
+    gfx.brickInst = mkInst(GEO.box, MAT.instBrick, MAX_BRICKS, false);
     gfx.sparkInst = mkInst(GEO.octa, MAT.instSpark, MAX_SPARKS, false);
     gfx.coinInst = mkInst(GEO.coin, MAT.instCoin, MAX_COINS3D, false);
   }
@@ -1819,18 +1882,16 @@
     const trimMat = style === 'bad' ? MAT.crimsonRoof : (style === 'gold' ? MAT.goldGlow : MAT.gold);
     const crystalMat = style === 'bad' ? MAT.portalCrimson : (style === 'gold' ? MAT.goldGlow : MAT.plasmaBlue);
 
-    // Left & Right Medieval Arch Pillars + Contact AO
-    for (const side of [-1, 1]) {
-      const px = side * hw;
-      addContactAO(root, 1.9, 1.9, px, 0.04, 0);
-      addPart(root, GEO.box, MAT.stoneDark, 0.92, 0.42, 0.92, px, 0.21, 0, true);
-      addPart(root, GEO.box, pillarMat, 0.68, h, 0.68, px, h * 0.5 + 0.2, 0, true);
-      addPart(root, GEO.box, trimMat, 0.88, 0.34, 0.88, px, h + 0.28, 0, true);
-      addPart(root, GEO.octa, crystalMat, 0.42, 0.56, 0.42, px, h + 0.85, 0, false);
-    }
-
-    // Top Medieval Arch Beam
-    addPart(root, GEO.box, trimMat, gate.w + 0.5, 0.38, 0.56, 0, h + 0.24, 0, true);
+    // Left & Right Medieval Arch Pillars + Contact AO (batched per gate)
+    addStaticBatch(root, GEO.aoPlane, MAT.contactAO, [[-hw, 0.04, 0, 1.9, 1, 1.9], [hw, 0.04, 0, 1.9, 1, 1.9]], false, false);
+    addStaticBatch(root, GEO.box, MAT.stoneDark, [[-hw, 0.21, 0, 0.92, 0.42, 0.92], [hw, 0.21, 0, 0.92, 0.42, 0.92]], false, true);
+    addStaticBatch(root, GEO.box, pillarMat, [[-hw, h * 0.5 + 0.2, 0, 0.68, h, 0.68], [hw, h * 0.5 + 0.2, 0, 0.68, h, 0.68]], true, true);
+    addStaticBatch(root, GEO.box, trimMat, [
+      [-hw, h + 0.28, 0, 0.88, 0.34, 0.88],
+      [hw, h + 0.28, 0, 0.88, 0.34, 0.88],
+      [0, h + 0.24, 0, gate.w + 0.5, 0.38, 0.56],
+    ], false, true);
+    addStaticBatch(root, GEO.octa, crystalMat, [[-hw, h + 0.85, 0, 0.42, 0.56, 0.42], [hw, h + 0.85, 0, 0.42, 0.56, 0.42]], false, false);
 
     // Luminous Translucent Holographic Energy Curtain
     const colorMap = {
@@ -1870,21 +1931,23 @@
     addContactAO(root, barrier.w + 1.1, 1.9, 0, 0.04, 0);
 
     addPart(root, GEO.box, MAT.oakWood, barrier.w, 1.25, 0.92, 0, 0.72, 0, true);
-    addPart(root, GEO.box, MAT.ironDark, barrier.w + 0.15, 0.26, 1.04, 0, 1.32, 0, true);
-    addPart(root, GEO.box, MAT.ironDark, barrier.w + 0.15, 0.24, 1.04, 0, 0.25, 0, false);
-
-    // End iron cap pillars
-    for (const side of [-1, 1]) {
-      addPart(root, GEO.box, MAT.ironDark, 0.55, 1.65, 1.12, side * (barrier.w * 0.5), 0.84, 0, true);
-    }
+    addStaticBatch(root, GEO.box, MAT.ironDark, [
+      [0, 1.32, 0, barrier.w + 0.15, 0.26, 1.04],
+      [0, 0.25, 0, barrier.w + 0.15, 0.24, 1.04],
+      [-(barrier.w * 0.5), 0.84, 0, 0.55, 1.65, 1.12],
+      [barrier.w * 0.5, 0.84, 0, 0.55, 1.65, 1.12],
+    ], true, true);
 
     if (barrier.spiked) {
       const spikeCount = Math.max(4, Math.floor(barrier.w * 1.1));
+      const topSpikes = [], frontSpikes = [];
       for (let i = 0; i < spikeCount; i++) {
         const sx = -barrier.w * 0.42 + (i / (spikeCount - 1)) * (barrier.w * 0.84);
-        addPart(root, GEO.cone6, MAT.portalCrimson, 0.22, 0.85, 0.22, sx, 1.8, 0, false);
-        addPart(root, GEO.cone6, MAT.silverSteel, 0.18, 0.65, 0.18, sx, 0.76, 0.72, false, Math.PI * 0.5, 0, 0);
+        topSpikes.push([sx, 1.8, 0, 0.22, 0.85, 0.22]);
+        frontSpikes.push([sx, 0.76, 0.72, 0.18, 0.65, 0.18, Math.PI * 0.5, 0, 0]);
       }
+      addStaticBatch(root, GEO.cone6, MAT.portalCrimson, topSpikes, false, false);
+      addStaticBatch(root, GEO.cone6, MAT.silverSteel, frontSpikes, false, false);
     }
 
     gfx.barriersGroup.add(root);
@@ -2216,12 +2279,36 @@
     }
   }
 
+  const hudCache = {
+    cash: '',
+    stage: '',
+    boss: null,
+    hpW: '',
+    trailW: '',
+    hpText: '',
+    swarm: '',
+    rapid: null,
+    fury: null,
+    comboVis: null,
+    comboMega: null,
+    comboText: '',
+    shields: -1,
+    goalW: '',
+    goalText: '',
+    goalCleared: null,
+    titanPct: -1,
+    titanReady: null,
+  };
+
   function updateGoalChipUI() {
     if (!ui?.goalChip || !state.activeGoal) return;
     const pct = clamp((state.goalProgress / Math.max(1, state.activeGoal.target)) * 100, 0, 100);
-    ui.goalChipFill.style.width = `${pct.toFixed(1)}%`;
-    ui.goalChipText.textContent = state.activeGoal.text(Math.floor(state.goalProgress));
-    ui.goalChip.classList.toggle('cleared', state.goalFlashTimer > 0);
+    const w = `${pct.toFixed(1)}%`;
+    if (w !== hudCache.goalW) { hudCache.goalW = w; ui.goalChipFill.style.width = w; }
+    const txt = state.activeGoal.text(Math.floor(state.goalProgress));
+    if (txt !== hudCache.goalText) { hudCache.goalText = txt; ui.goalChipText.textContent = txt; }
+    const clr = state.goalFlashTimer > 0;
+    if (clr !== hudCache.goalCleared) { hudCache.goalCleared = clr; ui.goalChip.classList.toggle('cleared', clr); }
   }
 
   // ===== UNIT SPAWNING =====
@@ -2452,8 +2539,12 @@
     clearStageEntities();
 
     const baseHp = state.stage === 1
-      ? 62
-      : Math.round((78 + (state.stage - 1) * 44) * (state.isBossStage ? 1.38 : 1.0));
+      ? 95
+      : state.stage === 2
+        ? 170
+        : state.stage === 3
+          ? 260
+          : Math.round((170 + (state.stage - 2) * 78) * (state.isBossStage ? 1.25 : 1.0));
     const maxHp = Math.max(30, Math.round(baseHp * clamp(cfg.fortressHpScale, 0.5, 1.8)));
 
     state.fortress.hp = maxHp;
@@ -2879,6 +2970,8 @@
   // ===== HUD RENDERING =====
   function renderShieldSVGs() {
     if (!ui?.shieldRack) return;
+    if (hudCache.shields === state.shields) return;
+    hudCache.shields = state.shields;
     const total = Math.max(MAX_SHIELDS, state.shields);
     let html = '';
     for (let i = 0; i < total; i++) {
@@ -2905,6 +2998,9 @@
     if (!ui?.titanBtn) return;
     const pct = clamp(Math.floor(state.titanCharge), 0, 100);
     const ready = pct >= 100;
+    if (pct === hudCache.titanPct && ready === hudCache.titanReady) return;
+    hudCache.titanPct = pct;
+    hudCache.titanReady = ready;
     ui.titanBtn.classList.toggle('ready', ready);
     ui.titanRingArc.style.strokeDashoffset = (TITAN_RING_CIRC * (1 - pct / 100)).toFixed(2);
     ui.titanTitle.textContent = 'TITAN';
@@ -2913,28 +3009,38 @@
 
   function updateHudUI() {
     if (!ui) return;
-    ui.cashVal.textContent = `$${Math.floor(state.displayCash).toLocaleString()}`;
-    ui.stageLbl.textContent = `STAGE ${state.stage}`;
-    ui.bossTag.classList.toggle('hidden', !state.isBossStage);
+    const cashStr = `$${Math.floor(state.displayCash).toLocaleString()}`;
+    if (cashStr !== hudCache.cash) { hudCache.cash = cashStr; ui.cashVal.textContent = cashStr; }
+    const stageStr = `STAGE ${state.stage}`;
+    if (stageStr !== hudCache.stage) { hudCache.stage = stageStr; ui.stageLbl.textContent = stageStr; }
+    if (hudCache.boss !== state.isBossStage) { hudCache.boss = state.isBossStage; ui.bossTag.classList.toggle('hidden', !state.isBossStage); }
 
     const hpPct = clamp((state.fortress.hp / Math.max(1, state.fortress.maxHp)) * 100, 0, 100);
     const trailPct = clamp((state.fortress.displayHp / Math.max(1, state.fortress.maxHp)) * 100, 0, 100);
-    ui.fortressHpFill.style.width = `${hpPct.toFixed(1)}%`;
-    ui.fortressHpTrail.style.width = `${trailPct.toFixed(1)}%`;
-    ui.fortressHpText.textContent = state.fortress.collapsed
+    const hpW = `${hpPct.toFixed(1)}%`;
+    const trailW = `${trailPct.toFixed(1)}%`;
+    if (hpW !== hudCache.hpW) { hudCache.hpW = hpW; ui.fortressHpFill.style.width = hpW; }
+    if (trailW !== hudCache.trailW) { hudCache.trailW = trailW; ui.fortressHpTrail.style.width = trailW; }
+    const hpText = state.fortress.collapsed
       ? 'FORTRESS SHATTERED'
       : `${state.fortress.name} · ${Math.ceil(state.fortress.hp)}/${state.fortress.maxHp}`;
+    if (hpText !== hudCache.hpText) { hudCache.hpText = hpText; ui.fortressHpText.textContent = hpText; }
 
-    ui.swarmVal.textContent = `${state.activeSwarmPower}`;
-    ui.rapidChip.classList.toggle('hidden', !state.isHoldingFire);
-    ui.furyChip.classList.toggle('hidden', !state.furyBoostActive);
+    const swarmStr = `${state.activeSwarmPower}`;
+    if (swarmStr !== hudCache.swarm) { hudCache.swarm = swarmStr; ui.swarmVal.textContent = swarmStr; }
+    if (hudCache.rapid !== state.isHoldingFire) { hudCache.rapid = state.isHoldingFire; ui.rapidChip.classList.toggle('hidden', !state.isHoldingFire); }
+    if (hudCache.fury !== state.furyBoostActive) { hudCache.fury = state.furyBoostActive; ui.furyChip.classList.toggle('hidden', !state.furyBoostActive); }
 
-    if (state.gateCombo >= 2 && state.gateComboTimer > 0) {
-      ui.comboPill.classList.remove('hidden');
-      ui.comboPill.classList.toggle('mega', state.gateCombo >= 5);
-      ui.comboText.textContent = `${state.gateCombo}× GATE SURGE`;
-    } else {
-      ui.comboPill.classList.add('hidden');
+    const comboVis = state.gateCombo >= 2 && state.gateComboTimer > 0;
+    if (comboVis !== hudCache.comboVis) {
+      hudCache.comboVis = comboVis;
+      ui.comboPill.classList.toggle('hidden', !comboVis);
+    }
+    if (comboVis) {
+      const mega = state.gateCombo >= 5;
+      if (mega !== hudCache.comboMega) { hudCache.comboMega = mega; ui.comboPill.classList.toggle('mega', mega); }
+      const cTxt = `${state.gateCombo}× GATE SURGE`;
+      if (cTxt !== hudCache.comboText) { hudCache.comboText = cTxt; ui.comboText.textContent = cTxt; }
     }
 
     renderShieldSVGs();
@@ -2950,21 +3056,41 @@
     if (texCache.river) {
       texCache.river.offset.y = (texCache.river.offset.y + dtClamped * 0.22) % 1;
     }
-    for (let i = 0; i < gfx.torches.length; i++) {
-      const tr = gfx.torches[i];
-      const f = 0.86 + Math.sin(state.time * 13.5 + tr.phase) * 0.14 + Math.cos(state.time * 21.0 + tr.phase) * 0.08;
-      tr.flame.scale.set(0.36 * f, 0.92 * (0.9 + f * 0.22), 0.36 * f);
-      tr.flame.rotation.y += dtClamped * 3.5;
+    if (gfx.torchFlameInst && gfx.torches.length) {
+      for (let i = 0; i < gfx.torches.length; i++) {
+        const tr = gfx.torches[i];
+        const f = 0.86 + Math.sin(state.time * 13.5 + tr.phase) * 0.14 + Math.cos(state.time * 21.0 + tr.phase) * 0.08;
+        tr.rotY += dtClamped * 3.5;
+        gfx.torchFlameInst.setMatrixAt(i, composeMat(tr.x, tr.y, tr.z, 0, tr.rotY, 0, 0.36 * f, 0.92 * (0.9 + f * 0.22), 0.36 * f));
+      }
+      gfx.torchFlameInst.instanceMatrix.needsUpdate = true;
     }
     for (let i = 0; i < gfx.banners.length; i++) {
       const b = gfx.banners[i];
       b.mesh.rotation[b.axis] = Math.sin(state.time * 3.6 + b.phase) * b.amp;
     }
-    for (let i = 0; i < gfx.clouds3d.length; i++) {
-      const c = gfx.clouds3d[i];
-      c.group.position.x += c.speed * dtClamped;
-      if (c.group.position.x > 64) c.group.position.x = -64;
-      c.group.position.y = c.baseY + Math.sin(state.time * 0.65 + c.phase) * 0.45;
+    if (gfx.bridgeBannerInst && gfx.bridgeBanners.length) {
+      for (let i = 0; i < gfx.bridgeBanners.length; i++) {
+        const b = gfx.bridgeBanners[i];
+        const rz = Math.sin(state.time * 3.6 + b.phase) * b.amp;
+        gfx.bridgeBannerInst.setMatrixAt(i, composeMat(b.x, b.y, b.z, 0, 0, rz, 0.08, 2.8, 1.35));
+      }
+      gfx.bridgeBannerInst.instanceMatrix.needsUpdate = true;
+    }
+    if (gfx.cloudInst && gfx.clouds3d.length) {
+      for (let i = 0; i < gfx.clouds3d.length; i++) {
+        const c = gfx.clouds3d[i];
+        c.x += c.speed * dtClamped;
+        if (c.x > 64) c.x = -64;
+        const cy = c.baseY + Math.sin(state.time * 0.65 + c.phase) * 0.45;
+        const s = c.s;
+        const b = i * 4;
+        gfx.cloudInst.setMatrixAt(b,     composeMat(c.x, cy, c.z, 0, 0, 0, 2.2 * s, 1.25 * s, 1.6 * s));
+        gfx.cloudInst.setMatrixAt(b + 1, composeMat(c.x - 1.7 * s, cy - 0.2 * s, c.z + 0.2 * s, 0, 0, 0, 1.6 * s, 1.05 * s, 1.35 * s));
+        gfx.cloudInst.setMatrixAt(b + 2, composeMat(c.x + 1.75 * s, cy - 0.15 * s, c.z - 0.15 * s, 0, 0, 0, 1.75 * s, 1.12 * s, 1.4 * s));
+        gfx.cloudInst.setMatrixAt(b + 3, composeMat(c.x + 0.4 * s, cy + 0.65 * s, c.z + 0.1 * s, 0, 0, 0, 1.35 * s, 0.95 * s, 1.2 * s));
+      }
+      gfx.cloudInst.instanceMatrix.needsUpdate = true;
     }
     if (gfx.fortressObj?.bossCrystal && state.isBossStage) {
       gfx.fortressObj.bossCrystal.rotation.y += dtClamped * 1.8;
@@ -3947,7 +4073,7 @@
     const rect = ui.canvas.parentElement.getBoundingClientRect();
     viewW = Math.max(320, Math.round(rect.width || window.innerWidth || 720));
     viewH = Math.max(480, Math.round(rect.height || window.innerHeight || 1280));
-    fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     gfx.renderer.setPixelRatio(fxDpr);
     gfx.renderer.setSize(viewW, viewH, false);
@@ -3964,8 +4090,8 @@
     if (gfx.post && gfx.post.enabled) {
       const rw = Math.max(2, Math.round(viewW * fxDpr));
       const rh = Math.max(2, Math.round(viewH * fxDpr));
-      const bw = Math.max(2, Math.round(rw * 0.45));
-      const bh = Math.max(2, Math.round(rh * 0.45));
+      const bw = Math.max(2, Math.round(rw * 0.35));
+      const bh = Math.max(2, Math.round(rh * 0.35));
       gfx.post.sceneRT.setSize(rw, rh);
       gfx.post.bloomA.setSize(bw, bh);
       gfx.post.bloomB.setSize(bw, bh);
@@ -3979,14 +4105,14 @@
       canvas: ui.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     gfx.renderer = renderer;
 
     const maxAniso = renderer.capabilities?.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
@@ -4016,15 +4142,15 @@
     const camera = new THREE.PerspectiveCamera(50, 720 / 1280, 0.5, 360);
     gfx.camera = camera;
 
-    // 2. 3-Point Golden-Afternoon Lighting + 2048x2048 PCFSoftShadowMap
+    // 2. 3-Point Golden-Afternoon Lighting + 1024x1024 PCFSoftShadowMap
     const hemi = new THREE.HemisphereLight('#fff7e6', '#7ba06b', 1.15);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight('#ffefd1', 1.65);
     sun.position.set(26, 52, 24);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
     sun.shadow.camera.near = 12;
     sun.shadow.camera.far = 145;
     sun.shadow.camera.left = -26;
@@ -4060,6 +4186,7 @@
 
     handleResize();
     gfx.post = initPostProcessing(renderer);
+    try { renderer.compile(scene, camera); } catch (_) {}
   }
 
   // ===== INPUT BINDING (FRAME-1 INSTANT DRAG START) =====
@@ -4180,11 +4307,27 @@
     document.addEventListener('visibilitychange', syncBgmPlayback);
   }
 
-  // ===== MAIN RAF LOOP =====
+  // ===== MAIN RAF LOOP + ADAPTIVE FPS WATCHDOG =====
   let lastTs = 0;
+  let perfAvgMs = 16.7;
+  let perfSlowFrames = 0;
+  let perfWarmupFrames = 0;
   function frame(ts) {
-    const rawDt = lastTs ? (ts - lastTs) / 1000 : 1 / 60;
+    const dtMs = lastTs ? (ts - lastTs) : 16.67;
+    const rawDt = dtMs / 1000;
     lastTs = ts;
+    if (gfx.post && gfx.post.enabled && dtMs > 4 && dtMs < 200) {
+      perfWarmupFrames++;
+      if (perfWarmupFrames > 45) {
+        perfAvgMs = perfAvgMs * 0.9 + dtMs * 0.1;
+        if (perfAvgMs > 24) {
+          perfSlowFrames++;
+          if (perfSlowFrames >= 25) gfx.post.enabled = false;
+        } else {
+          perfSlowFrames = 0;
+        }
+      }
+    }
     stepSimulation(rawDt);
     renderFrame();
     requestAnimationFrame(frame);
@@ -4326,6 +4469,7 @@
       preloadAstrocadeAudio();
       bindInputEvents();
       setupStage(1, { resetShields: true, startTitle: true });
+      try { gfx.renderer.compile(gfx.scene, gfx.camera); } catch (_) {}
       requestAnimationFrame(frame);
       await loadCloudAndLeaderboard();
     } else {

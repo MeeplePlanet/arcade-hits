@@ -1,4 +1,4 @@
-window.gameConfig={"mineSpeed":1,"voidDurationSec":45,"hazardIntensity":1,"luckyJackpotRate":1};
+window.gameConfig={"mineSpeed":1,"voidDurationSec":52,"hazardIntensity":1,"luckyJackpotRate":1};
 // Browser + web adapter for Astrocade lib.* runtime contract (QA-compliant).
 (function (root) {
   const TARGET = "web";
