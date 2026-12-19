@@ -12,38 +12,36 @@
   const BLOCK_STRIDE = BLOCK_SIZE + ROAD_W; // 27.7 -> 4 + 5*21.2 + 4*6.5 + 4 = 140
   const ROAD_CENTERS = [-41.55, -13.85, 13.85, 41.55];
   const RING_CIRC = 2 * Math.PI * 42; // 263.8938
-  const MAX_HOLE_R = 15.8;
+  const MAX_HOLE_R = 9.4;
   const COMBO_WINDOW = 2.6;
   const FRENZY_DURATION = 6.0;
 
   const DEFAULT_CONFIG = {
-    matchSeconds: 90,
-    bossSeconds: 18,
+    matchSeconds: 45,
+    bossSeconds: 14,
     botCount: 5,
     moveSpeed: 1.0,
     propDensity: 'high',
   };
 
-  // Smooth LV 1 -> LV 8 World Tour growth curve
+  // Tight, explosive LV 1 -> LV 6 growth curve synced 1:1 to city prop tiers
   const LEVELS = [
-    { lv: 1, minR: 1.60, name: 'TINY',        color: '#38bdf8' },
-    { lv: 2, minR: 2.35, name: 'STREET',      color: '#34d399' },
-    { lv: 3, minR: 3.40, name: 'CRUISER',     color: '#facc15' },
-    { lv: 4, minR: 4.80, name: 'DISTRICT',    color: '#fb923c' },
-    { lv: 5, minR: 6.50, name: 'SKYLINE',     color: '#f472b6' },
-    { lv: 6, minR: 8.50, name: 'TITAN',       color: '#a855f7' },
-    { lv: 7, minR: 10.80, name: 'COLOSSAL',   color: '#6366f1' },
-    { lv: 8, minR: 13.40, name: 'SINGULARITY', color: '#22d3ee' },
+    { lv: 1, minR: 1.60, name: 'TINY',     unlock: 'EAT CONES & BENCHES',    color: '#38bdf8' },
+    { lv: 2, minR: 2.15, name: 'STREET',   unlock: 'NOW EAT TREES & LAMPS!', color: '#34d399' },
+    { lv: 3, minR: 2.90, name: 'CRUISER',  unlock: 'NOW EAT CARS & BUSES!',  color: '#facc15' },
+    { lv: 4, minR: 3.95, name: 'DISTRICT', unlock: 'NOW EAT HOUSES & TANKS!', color: '#fb923c' },
+    { lv: 5, minR: 5.25, name: 'SKYLINE',  unlock: 'NOW EAT SKYSCRAPERS!',   color: '#f472b6' },
+    { lv: 6, minR: 6.90, name: 'TITAN',    unlock: 'MAX LV · BOSS READY!',   color: '#a855f7' },
   ];
 
-  // Endless Escalating Multi-City World Tour definitions
+  // Escalating Multi-City World Tour definitions (crisp finite stages -> Boss -> Next City!)
   const CITY_PRESETS = [
     {
       level: 1,
       cityShort: 'SUBURBS',
       cityTitle: 'SUNNY SUBURBS',
-      matchSeconds: 90,
-      bossSeconds: 18,
+      matchSeconds: 45,
+      bossSeconds: 14,
       cashMult: 1.0,
       rivalSpeedMult: 1.0,
       rivalStartMin: 1.60,
@@ -73,8 +71,8 @@
       level: 2,
       cityShort: 'HARBOR',
       cityTitle: 'HARBOR METROPOLIS',
-      matchSeconds: 95,
-      bossSeconds: 18,
+      matchSeconds: 50,
+      bossSeconds: 15,
       cashMult: 1.8,
       rivalSpeedMult: 1.08,
       rivalStartMin: 1.85,
@@ -104,8 +102,8 @@
       level: 3,
       cityShort: 'CITADEL',
       cityTitle: 'GOLDEN CITADEL',
-      matchSeconds: 100,
-      bossSeconds: 19,
+      matchSeconds: 55,
+      bossSeconds: 16,
       cashMult: 2.8,
       rivalSpeedMult: 1.15,
       rivalStartMin: 2.05,
@@ -144,8 +142,8 @@
       level: lv,
       cityShort: shortName,
       cityTitle: extra === 0 ? 'MEGA WORLD TOUR' : `${shortName} · TOUR ${lv}`,
-      matchSeconds: Math.min(120, 105 + extra * 5),
-      bossSeconds: 20,
+      matchSeconds: Math.min(65, 58 + extra * 2),
+      bossSeconds: 16,
       cashMult: Number((3.8 + extra * 1.1).toFixed(1)),
       rivalSpeedMult: Math.min(1.42, 1.22 + extra * 0.04),
       rivalStartMin: Math.min(3.1, 2.25 + extra * 0.12),
@@ -188,7 +186,7 @@
       name: 'SIZE',
       theme: 'theme-size',
       maxLv: 8,
-      costs: [220, 580, 1250, 2400, 4200, 7000, 11000],
+      costs: [140, 340, 720, 1400, 2600, 4200, 6500],
       svg: '<svg class="upg-svg" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="10" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="14" cy="14" r="5" fill="currentColor"/></svg>',
     },
     {
@@ -196,7 +194,7 @@
       name: 'SPEED',
       theme: 'theme-speed',
       maxLv: 8,
-      costs: [220, 580, 1250, 2400, 4200, 7000, 11000],
+      costs: [140, 340, 720, 1400, 2600, 4200, 6500],
       svg: '<svg class="upg-svg" viewBox="0 0 28 28" aria-hidden="true"><path d="M16 3L6 15.5h7L12 25l10-12.5h-7L16 3z" fill="currentColor"/></svg>',
     },
     {
@@ -204,41 +202,41 @@
       name: 'MAGNET',
       theme: 'theme-magnet',
       maxLv: 8,
-      costs: [220, 580, 1250, 2400, 4200, 7000, 11000],
+      costs: [140, 340, 720, 1400, 2600, 4200, 6500],
       svg: '<svg class="upg-svg" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 6v8a7 7 0 0 0 14 0V6h-4v8a3 3 0 0 1-6 0V6H7z" fill="currentColor"/></svg>',
     },
   ];
 
-  // Prop stats tuned cleanly to the 140x140 3D world scale
+  // Prop stats matched 1:1 to LV 1 -> LV 6 progression (every tier unlocks immediately on level-up!)
   const PROP_CATALOG = {
-    // Tier 1 (LV 1, r >= 1.6)
-    cone:       { tier: 1, reqR: 0.95, footprint: 0.55, mass: 0.42, score: 8,   cash: 6,   frenzy: 5,  bossDmg: 34,  label: 'Cone' },
-    hydrant:    { tier: 1, reqR: 1.05, footprint: 0.55, mass: 0.52, score: 10,  cash: 7,   frenzy: 5,  bossDmg: 38,  label: 'Hydrant' },
-    trashcan:   { tier: 1, reqR: 1.15, footprint: 0.65, mass: 0.62, score: 12,  cash: 8,   frenzy: 5,  bossDmg: 42,  label: 'Bin' },
-    bush:       { tier: 1, reqR: 1.25, footprint: 0.95, mass: 0.78, score: 14,  cash: 9,   frenzy: 6,  bossDmg: 48,  label: 'Bush' },
-    bench:      { tier: 1, reqR: 1.38, footprint: 1.05, mass: 0.92, score: 16,  cash: 11,  frenzy: 6,  bossDmg: 54,  label: 'Bench' },
-    timeclock:  { tier: 1, reqR: 1.35, footprint: 1.25, mass: 1.60, score: 120, cash: 85,  frenzy: 20, bossDmg: 175, isTimeClock: true, timeBonus: 10, label: 'Time Clock' },
-    // Tier 2 (LV 2, r >= 2.35)
-    planter:    { tier: 2, reqR: 1.95, footprint: 1.15, mass: 1.45, score: 24,  cash: 16,  frenzy: 7,  bossDmg: 72,  label: 'Planter' },
-    lamp:       { tier: 2, reqR: 2.05, footprint: 0.85, mass: 1.60, score: 26,  cash: 18,  frenzy: 7,  bossDmg: 78,  label: 'Lamp' },
-    umbrella:   { tier: 2, reqR: 2.15, footprint: 1.35, mass: 1.85, score: 30,  cash: 22,  frenzy: 8,  bossDmg: 86,  label: 'Umbrella' },
-    scooter:    { tier: 2, reqR: 2.22, footprint: 1.15, mass: 2.05, score: 34,  cash: 24,  frenzy: 8,  bossDmg: 95,  label: 'Scooter' },
-    tree:       { tier: 2, reqR: 2.30, footprint: 1.55, mass: 2.40, score: 40,  cash: 28,  frenzy: 9,  bossDmg: 105, label: 'Tree' },
-    minivault:  { tier: 2, reqR: 2.22, footprint: 1.25, mass: 2.30, score: 56,  cash: 85,  frenzy: 18, bossDmg: 135, isVault: true, label: 'Vault' },
-    // Tier 3 (LV 3, r >= 3.4)
-    taxi:       { tier: 3, reqR: 3.05, footprint: 1.95, mass: 4.5,  score: 68,  cash: 48,  frenzy: 11, bossDmg: 165, isCar: true, label: 'Taxi' },
-    icecream:   { tier: 3, reqR: 3.18, footprint: 2.05, mass: 5.2,  score: 78,  cash: 56,  frenzy: 12, bossDmg: 185, isCar: true, label: 'Ice Cream Van' },
-    firetruck:  { tier: 3, reqR: 3.32, footprint: 2.45, mass: 6.2,  score: 92,  cash: 68,  frenzy: 13, bossDmg: 220, isCar: true, label: 'Fire Truck' },
-    fountain:   { tier: 3, reqR: 3.35, footprint: 2.50, mass: 6.4,  score: 96,  cash: 72,  frenzy: 14, bossDmg: 215, label: 'Fountain' },
-    bus:        { tier: 3, reqR: 3.45, footprint: 2.75, mass: 7.2,  score: 108, cash: 80,  frenzy: 14, bossDmg: 245, isCar: true, label: 'City Bus' },
-    // Tier 4 (LV 4, r >= 4.8)
-    townhouse:  { tier: 4, reqR: 4.40, footprint: 3.30, mass: 12.5, score: 175, cash: 130, frenzy: 16, bossDmg: 360, label: 'Townhouse' },
-    burger:     { tier: 4, reqR: 4.60, footprint: 3.50, mass: 14.0, score: 205, cash: 155, frenzy: 18, bossDmg: 410, label: 'Burger Shop' },
-    tank:       { tier: 4, reqR: 4.78, footprint: 3.10, mass: 15.5, score: 230, cash: 175, frenzy: 19, bossDmg: 490, isCar: true, label: 'Tank' },
-    vaultchest: { tier: 4, reqR: 4.90, footprint: 2.90, mass: 16.5, score: 290, cash: 320, frenzy: 34, bossDmg: 480, isVault: true, label: 'Gold Vault' },
-    // Tier 5 (LV 5+, r >= 6.5)
-    skyscraper: { tier: 5, reqR: 6.35, footprint: 4.50, mass: 31.0, score: 460, cash: 340, frenzy: 24, bossDmg: 760, isSkyscraper: true, label: 'Skyscraper' },
-    clocktower: { tier: 5, reqR: 6.65, footprint: 4.10, mass: 35.0, score: 540, cash: 400, frenzy: 26, bossDmg: 860, isSkyscraper: true, label: 'Clock Tower' },
+    // Tier 1 (LV 1, r >= 1.60)
+    cone:       { tier: 1, reqR: 0.90, footprint: 0.55, mass: 0.52, score: 8,   cash: 7,   frenzy: 5,  bossDmg: 42,  label: 'Cone' },
+    hydrant:    { tier: 1, reqR: 1.00, footprint: 0.55, mass: 0.62, score: 10,  cash: 8,   frenzy: 5,  bossDmg: 46,  label: 'Hydrant' },
+    trashcan:   { tier: 1, reqR: 1.10, footprint: 0.65, mass: 0.72, score: 12,  cash: 9,   frenzy: 5,  bossDmg: 50,  label: 'Bin' },
+    bush:       { tier: 1, reqR: 1.20, footprint: 0.95, mass: 0.88, score: 14,  cash: 10,  frenzy: 6,  bossDmg: 56,  label: 'Bush' },
+    bench:      { tier: 1, reqR: 1.32, footprint: 1.05, mass: 1.05, score: 16,  cash: 12,  frenzy: 6,  bossDmg: 62,  label: 'Bench' },
+    timeclock:  { tier: 1, reqR: 1.30, footprint: 1.25, mass: 5.20, score: 140, cash: 140, frenzy: 32, bossDmg: 240, isPowerCore: true, label: 'Growth Core' },
+    // Tier 2 (LV 2, r >= 2.15)
+    planter:    { tier: 2, reqR: 1.80, footprint: 1.15, mass: 1.45, score: 24,  cash: 18,  frenzy: 7,  bossDmg: 82,  label: 'Planter' },
+    lamp:       { tier: 2, reqR: 1.88, footprint: 0.85, mass: 1.65, score: 26,  cash: 20,  frenzy: 7,  bossDmg: 88,  label: 'Lamp' },
+    umbrella:   { tier: 2, reqR: 1.96, footprint: 1.35, mass: 1.90, score: 30,  cash: 24,  frenzy: 8,  bossDmg: 96,  label: 'Umbrella' },
+    scooter:    { tier: 2, reqR: 2.02, footprint: 1.15, mass: 2.10, score: 34,  cash: 26,  frenzy: 8,  bossDmg: 108, label: 'Scooter' },
+    tree:       { tier: 2, reqR: 2.08, footprint: 1.55, mass: 2.50, score: 40,  cash: 30,  frenzy: 9,  bossDmg: 120, label: 'Tree' },
+    minivault:  { tier: 2, reqR: 2.02, footprint: 1.25, mass: 2.40, score: 56,  cash: 95,  frenzy: 18, bossDmg: 155, isVault: true, label: 'Vault' },
+    // Tier 3 (LV 3, r >= 2.90)
+    taxi:       { tier: 3, reqR: 2.55, footprint: 1.95, mass: 4.4,  score: 68,  cash: 52,  frenzy: 11, bossDmg: 185, isCar: true, label: 'Taxi' },
+    icecream:   { tier: 3, reqR: 2.66, footprint: 2.05, mass: 5.0,  score: 78,  cash: 60,  frenzy: 12, bossDmg: 210, isCar: true, label: 'Ice Cream Van' },
+    firetruck:  { tier: 3, reqR: 2.75, footprint: 2.45, mass: 5.8,  score: 92,  cash: 72,  frenzy: 13, bossDmg: 245, isCar: true, label: 'Fire Truck' },
+    fountain:   { tier: 3, reqR: 2.78, footprint: 2.50, mass: 6.0,  score: 96,  cash: 78,  frenzy: 14, bossDmg: 240, label: 'Fountain' },
+    bus:        { tier: 3, reqR: 2.86, footprint: 2.75, mass: 6.8,  score: 108, cash: 85,  frenzy: 14, bossDmg: 275, isCar: true, label: 'City Bus' },
+    // Tier 4 (LV 4, r >= 3.95)
+    townhouse:  { tier: 4, reqR: 3.55, footprint: 3.30, mass: 11.0, score: 175, cash: 135, frenzy: 16, bossDmg: 400, label: 'Townhouse' },
+    burger:     { tier: 4, reqR: 3.68, footprint: 3.50, mass: 12.5, score: 205, cash: 160, frenzy: 18, bossDmg: 455, label: 'Burger Shop' },
+    tank:       { tier: 4, reqR: 3.80, footprint: 3.10, mass: 13.8, score: 230, cash: 185, frenzy: 19, bossDmg: 540, isCar: true, label: 'Tank' },
+    vaultchest: { tier: 4, reqR: 3.88, footprint: 2.90, mass: 14.5, score: 290, cash: 340, frenzy: 34, bossDmg: 530, isVault: true, label: 'Gold Vault' },
+    // Tier 5 (LV 5+, r >= 5.25)
+    skyscraper: { tier: 5, reqR: 4.80, footprint: 4.50, mass: 25.0, score: 460, cash: 360, frenzy: 24, bossDmg: 840, isSkyscraper: true, label: 'Skyscraper' },
+    clocktower: { tier: 5, reqR: 5.10, footprint: 4.10, mass: 29.0, score: 540, cash: 420, frenzy: 26, bossDmg: 960, isSkyscraper: true, label: 'Clock Tower' },
   };
 
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
@@ -246,8 +244,8 @@
   const GOALS = [
     {
       build(loop, lv) {
-        const target = Math.min(8, Math.max(2, lv + 1));
-        return { kind: 'level', target, cash: 160 + target * 55, label: `Reach LV ${target}` };
+        const target = Math.min(LEVELS.length, Math.max(2, lv + 1));
+        return { kind: 'level', target, cash: 150 + target * 50, label: `Reach LV ${target}` };
       },
     },
     {
@@ -328,7 +326,7 @@
   }
 
   function getStartRadius(lv) {
-    return 1.65 + (clamp(lv, 1, 8) - 1) * 0.20;
+    return 1.65 + (clamp(lv, 1, 8) - 1) * 0.24;
   }
 
   function getLevelIndex(r) {
@@ -2660,8 +2658,7 @@
       isCar: !!def.isCar,
       isVault: !!def.isVault,
       isSkyscraper: !!def.isSkyscraper,
-      isTimeClock: !!def.isTimeClock,
-      timeBonus: def.timeBonus || 0,
+      isPowerCore: !!def.isPowerCore,
       label: def.label,
       x,
       z,
@@ -2988,9 +2985,9 @@
 
   let lvPopTimer = 0;
   function growHoleArea(hole, massGain) {
-    // Smooth LV 1 -> LV 8 progression over 90-105s World Tour match
+    // Crisp LV 1 -> LV 6 progression over 45-60s City stage (visible growth every swallow!)
     const area = hole.r * hole.r;
-    const growthScale = hole.isPlayer ? 0.44 : 0.30;
+    const growthScale = hole.isPlayer ? 0.68 : 0.36;
     const nextR = Math.min(MAX_HOLE_R, Math.sqrt(area + massGain * growthScale));
     hole.r = nextR;
 
@@ -3002,11 +2999,14 @@
         state.peakLevel = Math.max(state.peakLevel, lv.lv);
         spawn3dShockwave(hole.x, hole.z, hole.r * 1.1, lv.color);
         state.camPunch = Math.min(1.0, state.camPunch + 0.55);
-        showToast(`LEVEL ${lv.lv} · ${lv.name}!`, 'accent');
+        showToast(`LV ${lv.lv} · ${lv.unlock}`, 'accent');
         if (ui.lvPill) {
           ui.lvPill.classList.add('level-pop');
           clearTimeout(lvPopTimer);
           lvPopTimer = setTimeout(() => ui.lvPill && ui.lvPill.classList.remove('level-pop'), 240);
+        }
+        if (newLvIdx === LEVELS.length - 1 && state.phase === 'PLAYING' && ui.bossReadyBtn) {
+          ui.bossReadyBtn.classList.remove('hidden');
         }
         SFX.levelUp();
         hapticHeavy();
@@ -3015,6 +3015,10 @@
     }
     if (hole.isPlayer) {
       state.peakRadius = Math.max(state.peakRadius, hole.r);
+      if (state.phase === 'PLAYING' && hole.r >= 8.5 && state.timeLeft > 2.2) {
+        state.timeLeft = 1.6;
+        showToast('CITY DEVOURED! BOSS INCOMING!', 'coral');
+      }
     }
   }
 
@@ -3123,14 +3127,6 @@
       life: 0,
       maxLife: 0.85,
     });
-  }
-
-  function addTimeBonus(seconds, wx, wz, toastText) {
-    if (state.phase !== 'PLAYING') return;
-    state.timeLeft += seconds;
-    state.timeBonusFlash = 0.75;
-    spawnPopText(wx, 2.6, wz, `+${seconds}s TIME!`, '#fde047', 1.38);
-    if (toastText) showToast(toastText, 'gold');
   }
 
   function awardCash(amount, wx, wy, wz) {
@@ -3440,6 +3436,7 @@
     if (ui.respawnPill) ui.respawnPill.classList.add('hidden');
     if (ui.comboPill) ui.comboPill.classList.add('hidden');
     if (ui.goalPill) ui.goalPill.classList.remove('hidden');
+    if (ui.bossReadyBtn) ui.bossReadyBtn.classList.add('hidden');
     if (ui.lbPill) ui.lbPill.classList.remove('hidden');
     if (ui.frenzyBtn) ui.frenzyBtn.classList.remove('hidden');
     if (ui.startOverlay) {
@@ -3498,8 +3495,9 @@
         label: prop.label,
       });
 
-      if (prop.isTimeClock) {
-        addTimeBonus(prop.timeBonus || 10, prop.x, prop.z, '+10s TIME BONUS!');
+      if (prop.isPowerCore) {
+        spawnPopText(prop.x, 2.4, prop.z, 'SIZE SURGE!', '#fde047', 1.38);
+        showToast(`GROWTH CORE! +$${cashEarned}`, 'gold');
         spawn3dShockwave(hole.x, hole.z, hole.r * 1.15, '#fde047');
         spawn3dCoinBurst(hole.x, hole.z, 8, Math.min(1.8, hole.r * 0.5));
         state.camPunch = Math.min(1.0, state.camPunch + 0.45);
@@ -3550,10 +3548,12 @@
       if (isRevenge) state.revengeTarget = null;
       const baseReward = isRevenge ? 500 : 250;
       const reward = awardCash(Math.round(baseReward * cityDef.cashMult), victim.x, 1.5, victim.z);
-      addFrenzyCharge(32);
+      addFrenzyCharge(38);
 
-      // Rival Devour awards +8s TIME! + massive growth + $250+!
-      addTimeBonus(8, victim.x, victim.z);
+      // Rival Devour grants heavy Boss ammo + huge growth & cash (zero timer inflation!)
+      for (let k = 0; k < 2; k++) {
+        state.ammoInventory.push({ type: 'tank', variant: k, dmg: PROP_CATALOG.tank.bossDmg, tier: 4, label: 'Rival Core' });
+      }
 
       state.hitStop = 0.065;
       state.camPunch = 0.85;
@@ -3561,7 +3561,7 @@
       spawn3dShockwave(victim.x, victim.z, predator.r * 1.15, isRevenge ? '#fbbf24' : '#22d3ee');
       spawn3dCoinBurst(victim.x, victim.z, 9, 1.4);
       showToast(
-        isRevenge ? `2× REVENGE! +8s · +$${reward}` : `DEVOURED ${victim.name.toUpperCase()}! +8s · +$${reward}`,
+        isRevenge ? `2× REVENGE! +$${reward}` : `DEVOURED ${victim.name.toUpperCase()}! +$${reward}`,
         isRevenge ? 'gold' : 'accent'
       );
       SFX.devourRival();
@@ -3677,13 +3677,13 @@
     }
     state.ammoInventory.sort((a, b) => a.tier - b.tier);
 
-    // City-scaled meaty Boss HP: takes an exciting 10-15s of sustained 3D building bombardment!
+    // City-scaled exciting Boss HP: winnable in 7-11s of rapid 3D bombardment!
     let totalAmmoDmg = 0;
     for (let i = 0; i < state.ammoInventory.length; i++) {
       totalAmmoDmg += state.ammoInventory[i].dmg;
     }
-    const cityScale = 1 + (state.activeCityLevel - 1) * 0.45;
-    const bossMaxHp = Math.max(3600, Math.round(totalAmmoDmg * 1.35 * cityScale));
+    const cityScale = 1 + (state.activeCityLevel - 1) * 0.35;
+    const bossMaxHp = Math.max(2200, Math.round(totalAmmoDmg * 0.68 * cityScale));
     state.boss.maxHp = bossMaxHp;
     state.boss.hp = bossMaxHp;
 
@@ -3700,6 +3700,7 @@
 
     // Switch HUD cleanly to Boss Bar
     if (ui.goalPill) ui.goalPill.classList.add('hidden');
+    if (ui.bossReadyBtn) ui.bossReadyBtn.classList.add('hidden');
     if (ui.lbPill) ui.lbPill.classList.add('hidden');
     if (ui.comboPill) ui.comboPill.classList.add('hidden');
     if (ui.respawnPill) ui.respawnPill.classList.add('hidden');
@@ -3771,11 +3772,11 @@
   function onBossImpact(shot) {
     if (state.boss.ko) return;
     const cityDef = getCityDef(state.activeCityLevel);
-    // Cap single-shot damage so Boss always survives multiple thrilling volleys (~10-15s fight!)
-    const maxShotDmg = Math.max(95, Math.round(state.boss.maxHp * 0.048));
+    // Cap single-shot damage so Boss delivers a dramatic 7-11s multi-volley fight!
+    const maxShotDmg = Math.max(115, Math.round(state.boss.maxHp * 0.068));
     let effDmg = Math.min(shot.dmg, maxShotDmg);
     if (state.boss.armorTimer > 0) {
-      effDmg = Math.max(25, Math.round(effDmg * 0.55));
+      effDmg = Math.max(35, Math.round(effDmg * 0.62));
     }
 
     state.boss.hp = Math.max(0, state.boss.hp - effDmg);
@@ -3808,7 +3809,7 @@
     if (!state.boss.armorTriggered && state.boss.hp > 0 && state.boss.hp <= state.boss.maxHp * 0.5) {
       state.boss.armorTriggered = true;
       state.boss.enraged = true;
-      state.boss.armorTimer = 2.6;
+      state.boss.armorTimer = 2.0;
       state.boss.stompShockTimer = 1.6;
       spawn3dShockwave(0, state.boss.z, 3.6, '#f97316');
       spawn3dShockwave(0, state.boss.z, 1.8, '#fde047');
@@ -4176,8 +4177,8 @@
         if (p.isVault && p.mesh.userData && p.mesh.userData.gem) {
           p.mesh.userData.gem.rotation.y += dt * 2.4;
         }
-        // Spinning 3D Golden Time Clock + XZ halo ring (rotation.y!)
-        if (p.isTimeClock && p.mesh.userData) {
+        // Spinning 3D Golden Growth Core + XZ halo ring (rotation.y!)
+        if (p.isPowerCore && p.mesh.userData) {
           if (p.mesh.userData.clockSpin) {
             p.mesh.userData.clockSpin.rotation.y += dt * 2.2;
             p.mesh.userData.clockSpin.position.y = 1.45 + Math.sin(state.runTime * 3.4 + p.id) * 0.22;
@@ -4192,8 +4193,8 @@
       for (let h = 0; h < activeHoles.length; h++) {
         const hole = activeHoles[h];
         if (hole.r < p.reqR) continue;
-        // Rivals don't steal player's Golden Time Clocks
-        if (p.isTimeClock && !hole.isPlayer) continue;
+        // Rivals don't steal player's Golden Growth Cores
+        if (p.isPowerCore && !hole.isPlayer) continue;
 
         const dx = hole.x - p.x;
         const dz = hole.z - p.z;
@@ -4251,7 +4252,12 @@
 
   function replenishCityProps() {
     if (state.props.length >= 165) return;
-    const pool = ['cone', 'hydrant', 'bush', 'bench', 'tree', 'scooter', 'umbrella', 'minivault'];
+    const pLv = state.player ? LEVELS[state.player.levelIdx].lv : 1;
+    const pool = pLv >= 4
+      ? ['tree', 'taxi', 'firetruck', 'bus', 'townhouse', 'burger', 'tank', 'vaultchest']
+      : (pLv >= 2
+        ? ['bench', 'tree', 'scooter', 'umbrella', 'minivault', 'taxi', 'icecream']
+        : ['cone', 'hydrant', 'bush', 'bench', 'tree', 'scooter', 'umbrella', 'minivault']);
     for (let k = 0; k < 5; k++) {
       const rx = rand(-56, 56);
       const rz = rand(-56, 56);
@@ -4334,12 +4340,14 @@
         }
       }
 
-      // Hold pointer / touch / Spacebar -> Rapid-Fire 3D Swallowed Props!
+      // Auto-fire baseline (0.34s) + Hold/Tap/Space Turbo (0.13s) so Boss bombardment never stalls!
       b.fireCooldown -= dt;
-      const firing = state.pointerDown || state.keys.Space;
-      if (firing && b.fireCooldown <= 0) {
+      const turbo = state.pointerDown || state.keys.Space;
+      if (b.fireCooldown <= 0) {
         fireBossAmmo();
-        b.fireCooldown = state.frenzyTimer > 0 ? 0.14 : 0.19;
+        b.fireCooldown = turbo
+          ? (state.frenzyTimer > 0 ? 0.11 : 0.14)
+          : 0.34;
       }
     }
 
@@ -4509,10 +4517,10 @@
       targetLookY = 5.4;
       targetLookZ = -4.5;
     } else {
-      // Dynamic Oblique Perspective Camera: starts intimate (21, 15) and scales up smoothly to LV 8 Singularity!
+      // Dynamic Oblique Perspective Camera: heroic framing so LV 1 -> LV 6 growth looks MASSIVE!
       const growT = clamp((p.displayR - 1.6) / (MAX_HOLE_R - 1.6), 0, 1);
-      const wantH = lerp(21, 74, Math.pow(growT, 0.85)) - state.camPunch * 2.2;
-      const wantD = lerp(15, 52, Math.pow(growT, 0.85)) - state.camPunch * 1.5;
+      const wantH = lerp(21, 46, Math.pow(growT, 0.82)) - state.camPunch * 2.2;
+      const wantD = lerp(15, 32, Math.pow(growT, 0.82)) - state.camPunch * 1.5;
       state.camHeight = lerp(state.camHeight, wantH, Math.min(1, dt * 4.5));
       state.camDist = lerp(state.camDist, wantD, Math.min(1, dt * 4.5));
 
@@ -4658,13 +4666,13 @@
         }
       }
 
-      // Subtle floating +10s badge above visible Golden Time Clocks
+      // Subtle floating SIZE+ badge above visible Golden Growth Cores
       for (let i = 0; i < state.props.length; i++) {
         const pr = state.props[i];
-        if (!pr.isTimeClock || pr.dead || pr.swallowing || !pr.mesh.visible) continue;
+        if (!pr.isPowerCore || pr.dead || pr.swallowing || !pr.mesh.visible) continue;
         const scr = projectToScreen(pr.x, 3.0, pr.z);
         if (scr.inFront && scr.x > 24 && scr.x < viewW - 24 && scr.y > 76 && scr.y < viewH - 40) {
-          const bw = 44;
+          const bw = 48;
           const bh = 20;
           const bx = scr.x - bw * 0.5;
           const by = scr.y - 16;
@@ -4675,7 +4683,7 @@
           fxCtx.font = '900 11px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
           fxCtx.textAlign = 'center';
           fxCtx.textBaseline = 'middle';
-          fxCtx.fillText('+10s', scr.x, by + bh * 0.5 + 0.5);
+          fxCtx.fillText('SIZE+', scr.x, by + bh * 0.5 + 0.5);
         }
       }
     }
@@ -4816,10 +4824,14 @@
       hudCache.lvPct = pctStr;
       ui.lvPillFill.style.width = pctStr;
     }
-    const lvStr = `LV ${lv.lv} · ${(p.r * 2).toFixed(1)}m`;
+    const lvStr = nextLv ? `LV ${lv.lv}/${LEVELS.length} · ${(p.r * 2).toFixed(1)}m` : `MAX LV · ${(p.r * 2).toFixed(1)}m`;
     if (ui.lvPillText && hudCache.lvText !== lvStr) {
       hudCache.lvText = lvStr;
       ui.lvPillText.textContent = lvStr;
+    }
+    if (ui.bossReadyBtn) {
+      const showBossBtn = state.phase === 'PLAYING' && !nextLv && state.timeLeft > 3;
+      ui.bossReadyBtn.classList.toggle('hidden', !showBossBtn);
     }
 
     // Micro-Goal update
@@ -4859,6 +4871,7 @@
     state.joyZ = 0;
 
     if (ui.bossHud) ui.bossHud.classList.add('hidden');
+    if (ui.bossReadyBtn) ui.bossReadyBtn.classList.add('hidden');
     if (ui.goalPill) ui.goalPill.classList.add('hidden');
     if (ui.comboPill) ui.comboPill.classList.add('hidden');
     if (ui.respawnPill) ui.respawnPill.classList.add('hidden');
@@ -5250,6 +5263,17 @@
       state.keys[e.code] = false;
     });
 
+    // Early Boss Showdown button (appears once player hits MAX LV 6!)
+    if (ui.bossReadyBtn) {
+      ui.bossReadyBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        SFX.unlock();
+        SFX.click();
+        hapticHeavy();
+        if (state.phase === 'PLAYING') enterBossPhase();
+      });
+    }
+
     // Sound Toggle
     ui.soundBtn.addEventListener('click', e => {
       e.stopPropagation();
@@ -5377,6 +5401,7 @@
       lvPill: document.getElementById('lvPill'),
       lvPillFill: document.getElementById('lvPillFill'),
       lvPillText: document.getElementById('lvPillText'),
+      bossReadyBtn: document.getElementById('bossReadyBtn'),
       goalPill: document.getElementById('goalPill'),
       goalPillFill: document.getElementById('goalPillFill'),
       goalCheck: document.getElementById('goalCheck'),
@@ -5443,11 +5468,11 @@
           'Match Seconds': {
             key: 'matchSeconds',
             type: 'slider',
-            min: 45,
-            max: 120,
+            min: 30,
+            max: 90,
             step: 5,
             onChange: val => {
-              cfg.matchSeconds = clamp(Number(val) || 90, 45, 120);
+              cfg.matchSeconds = clamp(Number(val) || 45, 30, 90);
               if (booted) startNewRun(false);
             },
           },
@@ -5539,7 +5564,7 @@
         const pr = state.props[i];
         if (pr.dead) continue;
         if (pr.mesh && pr.mesh.visible) visibleProps++;
-        if (pr.isTimeClock && !pr.swallowing) timeClocksRemaining++;
+        if (pr.isPowerCore && !pr.swallowing) timeClocksRemaining++;
       }
       const cityDef = getCityDef(state.activeCityLevel);
       return {

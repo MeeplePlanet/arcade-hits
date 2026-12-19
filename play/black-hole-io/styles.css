@@ -230,6 +230,26 @@ html, body {
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
+.boss-ready-btn {
+  pointer-events: auto;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.45);
+  cursor: pointer;
+  animation: timerPulse 0.7s ease-in-out infinite;
+}
+
+.boss-ready-btn:active {
+  transform: scale(0.95);
+}
+
 .goal-pill {
   position: relative;
   display: inline-flex;
