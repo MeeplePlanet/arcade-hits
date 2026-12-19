@@ -179,6 +179,7 @@
   // ===== ASTROCADE CDN AUDIO (bgm_gaterush, sfx_gate_burst, sfx_jackpot) =====
   const AUDIO_IDS = ['bgm_gaterush', 'sfx_gate_burst', 'sfx_jackpot'];
   const cdnAudio = Object.create(null);
+  let levelPaused = false;
   let audioInitialized = false;
   let audioUnlocked = false;
 
@@ -193,7 +194,7 @@
   function syncBgmPlayback() {
     const bgm = cdnAudio.bgm_gaterush;
     if (!bgm || bgm.errored) return;
-    const shouldPlay = audioUnlocked && cloudState.soundOn && !document.hidden;
+    const shouldPlay = audioUnlocked && cloudState.soundOn && !document.hidden && !levelPaused;
     if (shouldPlay) {
       bgm.el.loop = true;
       bgm.el.volume = 0.26;
@@ -281,7 +282,7 @@
     let lastBrickMs = 0;
 
     function ensure() {
-      if (!cloudState.soundOn) return null;
+      if (!cloudState.soundOn || levelPaused) return null;
       if (!ac) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) return null;
@@ -336,6 +337,16 @@
     }
 
     return {
+      pauseForLevel(paused) {
+        levelPaused = paused;
+        syncBgmPlayback();
+        if (paused) {
+          for (const clip of Object.values(cdnAudio)) clip.pool?.forEach(el => el.pause());
+          if (ac?.state === 'running') ac.suspend().catch(() => {});
+        } else if (!document.hidden && cloudState.soundOn && ac?.state === 'suspended') {
+          ac.resume().catch(() => {});
+        }
+      },
       unlock() {
         audioUnlocked = true;
         ensure();
@@ -4234,6 +4245,7 @@
 
     // Keyboard Support
     window.addEventListener('keydown', e => {
+      if (window.platformBridge?.transitionPending) return;
       state.keys[e.code] = true;
       if (state.phase === 'TITLE' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD' || e.code === 'Space')) {
         enterPlayFromTitle();
@@ -4245,7 +4257,7 @@
         } else if (state.phase === 'VICTORY_MODAL') {
           e.preventDefault();
           if (state.rouletteActive && !state.rouletteLocked) lockRouletteBonus();
-          else setupStage(state.stage + 1, { keepCharge: true });
+          else if (!e.repeat) ui.nextRaidBtn.click();
         } else if (state.phase === 'DEFEAT_MODAL') {
           e.preventDefault();
           setupStage(state.stage, { furyBoost: true, resetShields: true });
@@ -4288,11 +4300,15 @@
     });
 
     ui.nextRaidBtn.addEventListener('click', () => {
+      if (state.phase !== 'VICTORY_MODAL' || window.platformBridge?.transitionPending) return;
       SFX.unlock();
       if (state.rouletteActive && !state.rouletteLocked) lockRouletteBonus();
       SFX.click();
       hapticMedium();
-      setupStage(state.stage + 1, { keepCharge: true });
+      const advance = () => setupStage(state.stage + 1, { keepCharge: true });
+      if (window.platformBridge?.nextLevel) {
+        window.platformBridge.nextLevel('next-raid', advance, SFX.pauseForLevel, cloudState.soundOn);
+      } else advance();
     });
 
     // Near-Miss Defeat +25% Fury Retry
@@ -4313,6 +4329,11 @@
   let perfSlowFrames = 0;
   let perfWarmupFrames = 0;
   function frame(ts) {
+    if (levelPaused) {
+      lastTs = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     const dtMs = lastTs ? (ts - lastTs) : 16.67;
     const rawDt = dtMs / 1000;
     lastTs = ts;

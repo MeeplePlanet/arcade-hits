@@ -166,3 +166,65 @@ window.gameConfig={"fireRateMultiplier":1,"enemyWaveSpeed":1,"startingGateLuck":
     if (typeof root.run === 'function') root.run('play');
   });
 })(window);
+
+// Included only in the two Oddventory games with explicit stage transitions.
+(() => {
+  const bridge = window.platformBridge;
+  if (location.hostname !== 'oddventory.com' || !bridge || !window.adConfig) return;
+  let ready = false;
+  let lastBreak = -Infinity;
+  let firstPlay = null;
+  function onInput() {
+    if (firstPlay === null) firstPlay = performance.now();
+  }
+  window.addEventListener('pointerdown', onInput, { once: true, capture: true });
+  window.addEventListener('keydown', onInput, { once: true, capture: true });
+  try {
+    window.adConfig({ preloadAdBreaks: 'auto', onReady: () => { ready = true; } });
+  } catch { return; }
+
+  bridge.nextLevel = (name, advance, audio, soundOn) => {
+    if (bridge.transitionPending) return;
+    const now = performance.now();
+    if (!ready || !window.adBreak || document.hidden || firstPlay === null ||
+        now - firstPlay < 45_000 || now - lastBreak < 90_000) {
+      advance();
+      return;
+    }
+
+    const app = document.getElementById('app');
+    let finished = false;
+    let showing = false;
+    bridge.transitionPending = true;
+    bridge.gameplayStop();
+    app.inert = true;
+    lastBreak = now;
+    let timeout = setTimeout(finish, 2500);
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      app.inert = false;
+      bridge.transitionPending = false;
+      if (showing) audio(false);
+      bridge.gameplayStart();
+      advance();
+    }
+    try {
+      window.adConfig({ sound: soundOn ? 'on' : 'off' });
+      window.adBreak({
+        type: 'next',
+        name,
+        beforeAd() {
+          if (finished || showing) return;
+          showing = true;
+          clearTimeout(timeout);
+          timeout = setTimeout(finish, 120_000);
+          audio(true);
+        },
+        afterAd: finish,
+        adBreakDone: finish,
+      });
+    } catch { finish(); }
+  };
+})();

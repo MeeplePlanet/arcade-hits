@@ -52,6 +52,7 @@
       extraVaults: 0,
       extraTanks: 0,
       bossName: 'CRIMSON MECH',
+      bossHp: 6100,
       chipGrad: 'linear-gradient(135deg, #7c3aed, #2563eb)',
       skyBg: '#8ecae6',
       fogColor: '#cdeeff',
@@ -71,6 +72,7 @@
       level: 2,
       cityShort: 'HARBOR',
       cityTitle: 'HARBOR METROPOLIS',
+      bossHp: 7800,
       matchSeconds: 50,
       bossSeconds: 15,
       cashMult: 1.8,
@@ -114,6 +116,7 @@
       extraVaults: 4,
       extraTanks: 3,
       bossName: 'GOLDEN TITAN',
+      bossHp: 9500,
       chipGrad: 'linear-gradient(135deg, #d97706, #f59e0b)',
       skyBg: '#f6bd60',
       fogColor: '#fde68a',
@@ -131,12 +134,13 @@
     },
   ];
 
+  const LAST_CITY = CITY_PRESETS.length;
   const ENDLESS_TOUR_SHORTS = ['MEGA TOUR', 'SKY EMPIRE', 'SOLAR CITY', 'NEO CAPITAL', 'TITAN BAY'];
 
   function getCityDef(rawLevel) {
     const lv = Math.max(1, Math.floor(rawLevel || 1));
     if (lv <= CITY_PRESETS.length) return CITY_PRESETS[lv - 1];
-    const extra = lv - 4;
+    const extra = lv - LAST_CITY - 1;
     const shortName = ENDLESS_TOUR_SHORTS[extra % ENDLESS_TOUR_SHORTS.length];
     return {
       level: lv,
@@ -144,6 +148,7 @@
       cityTitle: extra === 0 ? 'MEGA WORLD TOUR' : `${shortName} · TOUR ${lv}`,
       matchSeconds: Math.min(65, 58 + extra * 2),
       bossSeconds: 16,
+      bossHp: Math.min(12800, 10000 + extra * 350),
       cashMult: Number((3.8 + extra * 1.1).toFixed(1)),
       rivalSpeedMult: Math.min(1.42, 1.22 + extra * 0.04),
       rivalStartMin: Math.min(3.1, 2.25 + extra * 0.12),
@@ -281,6 +286,7 @@
     bestRadius: 1.65,
     bossKills: 0,
     cityLevel: 1,
+    campaignCity: 1,
     citiesCleared: 0,
     startSizeLv: 1,
     speedLv: 1,
@@ -341,6 +347,7 @@
   const cdnAudio = Object.create(null);
   let audioInitialized = false;
   let audioUnlocked = false;
+  let levelPaused = false;
 
   function getAssetUrl(id) {
     try {
@@ -353,7 +360,7 @@
   function syncBgm() {
     const bgm = cdnAudio.bgm_blackhole;
     if (!bgm || bgm.errored) return;
-    const play = audioUnlocked && cloudState.soundOn && !document.hidden;
+    const play = audioUnlocked && cloudState.soundOn && !document.hidden && !levelPaused;
     if (play) {
       bgm.el.loop = true;
       bgm.el.volume = 0.26;
@@ -447,7 +454,7 @@
     let lastCoinMs = 0;
 
     function ctx() {
-      if (!cloudState.soundOn || document.hidden) return null;
+      if (!cloudState.soundOn || document.hidden || levelPaused) return null;
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
@@ -479,6 +486,16 @@
     }
 
     return {
+      pauseForLevel(paused) {
+        levelPaused = paused;
+        syncBgm();
+        if (paused) {
+          for (const id of AUDIO_IDS) cdnAudio[id]?.pool?.forEach(el => el.pause());
+          if (ac?.state === 'running') ac.suspend().catch(() => {});
+        } else if (!document.hidden && cloudState.soundOn && ac?.state === 'suspended') {
+          ac.resume().catch(() => {});
+        }
+      },
       unlock() {
         audioUnlocked = true;
         ctx();
@@ -2064,12 +2081,15 @@
       MAT.bossVisor.color.set(cityDef.bossVisor);
       MAT.bossVisor.emissive.set(cityDef.bossVisor);
     }
+    const stage = cityDef.level <= LAST_CITY
+      ? `CITY ${cityDef.level}/${LAST_CITY}`
+      : `ENDLESS ${cityDef.level - LAST_CITY}`;
     if (ui && ui.cityChip) {
-      ui.cityChip.textContent = `CITY ${cityDef.level}`;
+      ui.cityChip.textContent = stage;
       ui.cityChip.style.background = cityDef.chipGrad;
     }
     if (ui && ui.startCityPill) {
-      ui.startCityPill.textContent = `CITY ${cityDef.level} · ${cityDef.cityTitle}`;
+      ui.startCityPill.textContent = `${stage} · ${cityDef.cityTitle}`;
     }
     if (ui && ui.bossHudTitle) {
       ui.bossHudTitle.textContent = cityDef.bossName;
@@ -2446,8 +2466,9 @@
   }
 
   function handleResize() {
-    viewW = window.innerWidth || 720;
-    viewH = window.innerHeight || 1280;
+    const rect = ui.canvas.getBoundingClientRect();
+    viewW = Math.round(rect.width) || window.innerWidth || 720;
+    viewH = Math.round(rect.height) || window.innerHeight || 1280;
     fxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     if (gfx.renderer && gfx.camera) {
@@ -2482,8 +2503,8 @@
     nextCityToPlay: 1,
     replayCityNum: 1,
     runTime: 0,
-    timeLeft: 90,
-    bossTimeLeft: 18,
+    timeLeft: DEFAULT_CONFIG.matchSeconds,
+    bossTimeLeft: DEFAULT_CONFIG.bossSeconds,
     timeBonusFlash: 0,
     hitStop: 0,
     shake: 0,
@@ -2731,7 +2752,7 @@
       spawnProp('fountain', 0, 0, 0, { variant: 0 });
     }
 
-    // 1b. Spawn 3 glowing spinning 3D Golden Time Clocks (+10s TIME!) across distinct quadrants
+    // Growth cores give mass, money and charge without extending the round.
     const clockAnchors = [
       [-28 + rand(-4, 4), -14 + rand(-4, 4)],
       [28 + rand(-4, 4), -14 + rand(-4, 4)],
@@ -3015,10 +3036,6 @@
     }
     if (hole.isPlayer) {
       state.peakRadius = Math.max(state.peakRadius, hole.r);
-      if (state.phase === 'PLAYING' && hole.r >= 8.5 && state.timeLeft > 2.2) {
-        state.timeLeft = 1.6;
-        showToast('CITY DEVOURED! BOSS INCOMING!', 'coral');
-      }
     }
   }
 
@@ -3311,7 +3328,7 @@
   // ===== START / RESET RUN (ZERO TEXTURE/PMREM REGEN, POOLED MESHES!) =====
   function startNewRun(immediatePlay, overrideCityLevel) {
     const cfg = getCfg();
-    const targetCity = Math.max(1, Math.floor(overrideCityLevel || cloudState.cityLevel || 1));
+    const targetCity = Math.max(1, Math.floor(overrideCityLevel || cloudState.campaignCity));
     state.activeCityLevel = targetCity;
     state.nextCityToPlay = targetCity;
     state.replayCityNum = targetCity;
@@ -3329,6 +3346,7 @@
     state.phase = 'PLAYING';
     state.hasInteracted = !!immediatePlay;
     state.runTime = 0;
+    lastHapticT = -1;
     const cfgDelta = cfg.matchSeconds !== DEFAULT_CONFIG.matchSeconds ? (cfg.matchSeconds - DEFAULT_CONFIG.matchSeconds) : 0;
     state.timeLeft = clamp(cityDef.matchSeconds + cfgDelta, 30, 150);
     state.bossTimeLeft = cityDef.bossSeconds;
@@ -3355,6 +3373,7 @@
     state.goalClearFlash = 0;
 
     state.boss.active = false;
+    state.boss.maxHp = state.boss.hp = cityDef.bossHp;
     state.boss.ko = false;
     state.boss.hits = 0;
     state.boss.flash = 0;
@@ -3442,6 +3461,8 @@
     if (ui.startOverlay) {
       ui.startOverlay.classList.toggle('dismissed', state.hasInteracted);
     }
+    ui.endlessBtn.classList.toggle('hidden', cloudState.citiesCleared < LAST_CITY || immediatePlay);
+    ui.endlessBtn.textContent = `PLAY ENDLESS · STAGE ${Math.max(1, cloudState.cityLevel - LAST_CITY)}`;
 
     assignNextGoal();
     updateHudUI();
@@ -3620,7 +3641,7 @@
     }
   }
 
-  // ===== PHASE 2: MEATY 18s+ 3D GIANT MECH BOSS THROWDOWN WITH 50% ARMOR PHASE =====
+  // Each city has a fixed target. Collecting better ammo must always help.
   function enterBossPhase() {
     if (state.phase !== 'PLAYING') return;
     const cityDef = getCityDef(state.activeCityLevel);
@@ -3661,31 +3682,8 @@
       p.mesh.visible = !inArena && !farAway;
     }
 
-    // Guarantee rich 3D ammo inventory for sustained parabolic bombardment
-    if (state.ammoInventory.length < 28) {
-      const fillers = ['cone', 'tree', 'taxi', 'icecream', 'firetruck', 'bus', 'townhouse', 'burger', 'tank'];
-      while (state.ammoInventory.length < 32) {
-        const t = fillers[state.ammoInventory.length % fillers.length];
-        state.ammoInventory.push({
-          type: t,
-          variant: state.ammoInventory.length % 6,
-          dmg: PROP_CATALOG[t].bossDmg,
-          tier: PROP_CATALOG[t].tier,
-          label: PROP_CATALOG[t].label,
-        });
-      }
-    }
-    state.ammoInventory.sort((a, b) => a.tier - b.tier);
-
-    // City-scaled exciting Boss HP: winnable in 7-11s of rapid 3D bombardment!
-    let totalAmmoDmg = 0;
-    for (let i = 0; i < state.ammoInventory.length; i++) {
-      totalAmmoDmg += state.ammoInventory[i].dmg;
-    }
-    const cityScale = 1 + (state.activeCityLevel - 1) * 0.35;
-    const bossMaxHp = Math.max(2200, Math.round(totalAmmoDmg * 0.68 * cityScale));
-    state.boss.maxHp = bossMaxHp;
-    state.boss.hp = bossMaxHp;
+    state.ammoInventory.sort((a, b) => a.dmg - b.dmg);
+    state.boss.maxHp = state.boss.hp = cityDef.bossHp;
 
     // Reveal 3D Giant Mech Boss at (0, 0, -14) with fresh materials
     gfx.bossObj.root.visible = true;
@@ -3722,19 +3720,8 @@
 
   function fireBossAmmo() {
     if (state.phase !== 'BOSS' || state.boss.ko) return false;
-    if (state.ammoInventory.length === 0) {
-      // Bonus rapid ammo so bombardment never stalls
-      const bonusTypes = ['taxi', 'bus', 'firetruck', 'townhouse', 'tank'];
-      const bt = pick(bonusTypes);
-      state.ammoInventory.push({
-        type: bt,
-        variant: (Math.random() * 6) | 0,
-        dmg: Math.round(PROP_CATALOG[bt].bossDmg * 0.9),
-        tier: PROP_CATALOG[bt].tier,
-        label: PROP_CATALOG[bt].label,
-      });
-    }
-    const item = state.ammoInventory.pop();
+    const item = state.ammoInventory.pop() ||
+      { type: 'cone', variant: 0, dmg: 0, tier: 1, label: 'Reserve' };
     const mesh = acquirePropMesh(item.type, item.variant);
     const scaleBoost = item.tier >= 5 ? 0.52 : (item.tier >= 4 ? 0.68 : 1.0);
     mesh.scale.setScalar(scaleBoost);
@@ -3758,7 +3745,7 @@
       rx: rand(-10, 10),
       ry: rand(-10, 10),
       rz: rand(-8, 8),
-      dmg: item.dmg * (state.frenzyTimer > 0 ? 1.4 : 1.0),
+      dmg: (65 + item.dmg) * (state.frenzyTimer > 0 ? 1.4 : 1.0),
       tier: item.tier,
       label: item.label,
     });
@@ -3865,7 +3852,7 @@
       ? 'BOSS DESTROYED!'
       : (state.boss.armorTimer > 0
         ? `ARMOR SHIELD ACTIVE · ${state.ammoInventory.length} AMMO`
-        : `HOLD / TAP TO LAUNCH · ${state.ammoInventory.length} AMMO`);
+        : `HOLD TO FIRE FASTER · ${state.ammoInventory.length || 'RESERVE'} AMMO`);
     if (ui.bossAmmoHint && hudCache.bossHint !== hint) {
       hudCache.bossHint = hint;
       ui.bossAmmoHint.textContent = hint;
@@ -4103,7 +4090,7 @@
     const magnetUpgrade = 1 + (cloudState.magnetLv - 1) * 0.22;
     const playerFrenzy = state.frenzyTimer > 0;
     const activeHoles = [];
-    if (state.player && state.player.alive) activeHoles.push(state.player);
+    if (state.hasInteracted && state.player && state.player.alive) activeHoles.push(state.player);
     if (state.hasInteracted) {
       for (let i = 0; i < state.rivals.length; i++) {
         if (state.rivals[i].alive) activeHoles.push(state.rivals[i]);
@@ -4345,7 +4332,7 @@
       const turbo = state.pointerDown || state.keys.Space;
       if (b.fireCooldown <= 0) {
         fireBossAmmo();
-        b.fireCooldown = turbo
+        b.fireCooldown += turbo
           ? (state.frenzyTimer > 0 ? 0.11 : 0.14)
           : 0.34;
       }
@@ -4881,7 +4868,6 @@
     const rankIdx = sorted.findIndex(h => h.isPlayer);
     const rankNum = rankIdx >= 0 ? rankIdx + 1 : 1;
     const score = state.player ? Math.round(state.player.score) : 0;
-    const above = rankIdx > 0 ? sorted[rankIdx - 1] : null;
     const bossPct = Math.ceil((state.boss.hp / Math.max(1, state.boss.maxHp)) * 100);
 
     state.lastScore = score;
@@ -4895,13 +4881,15 @@
     if (score > cloudState.bestScore) cloudState.bestScore = score;
     if (state.peakRadius > cloudState.bestRadius) cloudState.bestRadius = Number(state.peakRadius.toFixed(2));
 
-    // Seamless Endless World Tour Progression: Victory unlocks & advances to NEXT CITY!
+    const endless = playedCity > LAST_CITY;
+    const finale = state.boss.ko && playedCity === LAST_CITY;
+    // The campaign checkpoint and the highest unlocked endless stage are independent.
     if (state.boss.ko) {
-      const nextCityNum = playedCity + 1;
-      cloudState.cityLevel = Math.max(cloudState.cityLevel, nextCityNum);
+      cloudState.cityLevel = Math.max(cloudState.cityLevel, playedCity + 1);
       cloudState.citiesCleared = Math.max(cloudState.citiesCleared, playedCity);
-      state.nextCityToPlay = nextCityNum;
-      state.replayCityNum = playedCity;
+      state.nextCityToPlay = finale ? 1 : playedCity + 1;
+      state.replayCityNum = finale ? cloudState.cityLevel : playedCity;
+      if (!endless) cloudState.campaignCity = state.nextCityToPlay;
     } else {
       state.nextCityToPlay = playedCity;
       state.replayCityNum = playedCity;
@@ -4910,35 +4898,34 @@
 
     const nextDef = getCityDef(state.nextCityToPlay);
 
-    // Populate clean Apple Arcade / Voodoo Result Card
+    ui.tourMap.closest('.result-card').classList.toggle('finale', finale);
+    ui.tourMap.classList.toggle('hidden', endless);
+    for (let i = 0; i < ui.tourMap.children.length; i++) {
+      const node = ui.tourMap.children[i];
+      const cleared = i < playedCity - 1 || (i === playedCity - 1 && state.boss.ko);
+      node.classList.toggle('clear', cleared);
+      node.classList.toggle('current', !cleared && i === playedCity - 1);
+    }
+    const stage = endless ? `ENDLESS ${playedCity - LAST_CITY}` : `CITY ${playedCity}/${LAST_CITY}`;
     if (ui.resBadge) {
-      ui.resBadge.textContent = state.boss.ko
-        ? `CITY ${playedCity} CONQUERED!`
-        : `CITY ${playedCity} · #${rankNum} RANK`;
+      ui.resBadge.textContent = finale ? '★  ALL CITIES CLEARED  ★' : `${stage} · RANK #${rankNum}`;
       ui.resBadge.classList.toggle('win', state.boss.ko || rankNum === 1);
     }
     if (ui.resHeading) {
-      ui.resHeading.textContent = state.boss.ko
-        ? `CITY ${playedCity} CONQUERED!`
-        : (rankNum === 1 ? 'SO CLOSE!' : `${playedDef.cityShort} RAMPAGE!`);
+      ui.resHeading.textContent = finale ? 'TOUR COMPLETE!' :
+        state.boss.ko ? `${playedDef.cityShort} CLEARED!` : 'TIME UP!';
     }
     if (ui.resNearMiss) {
       if (state.boss.ko) {
-        ui.resNearMiss.textContent = `NEXT: CITY ${nextDef.level} · ${nextDef.cityTitle} (${nextDef.cashMult}× CASH)`;
+        ui.resNearMiss.textContent = finale
+          ? 'GOLDEN TITAN DEFEATED · ENDLESS UNLOCKED'
+          : `NEXT · ${nextDef.cityTitle} · ${nextDef.cashMult}× CASH`;
         ui.resNearMiss.classList.add('next-city');
         ui.resNearMiss.classList.remove('hidden');
-      } else if (bossPct > 0 && bossPct <= 45) {
-        ui.resNearMiss.textContent = `SO CLOSE! ${playedDef.bossName} AT ${bossPct}% HP`;
-        ui.resNearMiss.classList.remove('next-city');
-        ui.resNearMiss.classList.remove('hidden');
-      } else if (above) {
-        const gap = Math.max(1, Math.round(above.score - score));
-        ui.resNearMiss.textContent = `ONLY ${gap} PTS FROM #${rankNum - 1}!`;
-        ui.resNearMiss.classList.remove('next-city');
-        ui.resNearMiss.classList.remove('hidden');
       } else {
+        ui.resNearMiss.textContent = `BOSS AT ${bossPct}% · EAT CARS & HOLD TO FIRE`;
         ui.resNearMiss.classList.remove('next-city');
-        ui.resNearMiss.classList.add('hidden');
+        ui.resNearMiss.classList.remove('hidden');
       }
     }
 
@@ -4946,13 +4933,16 @@
       ui.playAgainBtn.classList.toggle('next-cta', state.boss.ko);
     }
     if (ui.playAgainLabel) {
-      ui.playAgainLabel.textContent = state.boss.ko
-        ? `NEXT: CITY ${nextDef.level} · ${nextDef.cityShort} →`
-        : `RETRY CITY ${playedCity} · ${playedDef.cityShort}`;
+      ui.playAgainLabel.textContent = finale ? 'REPLAY TOUR · CITY 1' :
+        endless ? `${state.boss.ko ? 'NEXT' : 'RETRY'} · ENDLESS ${nextDef.level - LAST_CITY}` :
+        state.boss.ko ? `NEXT · CITY ${nextDef.level} · ${nextDef.cityShort} →` :
+        `RETRY CITY ${playedCity} · ${playedDef.cityShort}`;
     }
     if (ui.replayCityBtn) {
-      ui.replayCityBtn.textContent = `REPLAY CITY ${playedCity}`;
-      ui.replayCityBtn.classList.toggle('hidden', !state.boss.ko);
+      ui.replayCityBtn.textContent = finale ? 'PLAY ENDLESS →' :
+        endless ? 'BACK TO CAMPAIGN' : `REPLAY CITY ${playedCity}`;
+      if (endless) state.replayCityNum = cloudState.campaignCity;
+      ui.replayCityBtn.classList.toggle('hidden', !state.boss.ko && !endless);
     }
 
     if (ui.resPeakSize) ui.resPeakSize.textContent = `${(state.peakRadius * 2).toFixed(1)}m`;
@@ -4964,7 +4954,10 @@
     if (ui.shareNote) ui.shareNote.textContent = '';
 
     renderUpgradeCards();
-    if (ui.resultOverlay) ui.resultOverlay.classList.remove('hidden');
+    if (ui.resultOverlay) {
+      ui.resultOverlay.classList.remove('hidden');
+      ui.resultOverlay.firstElementChild.scrollTop = 0;
+    }
 
     // Submit score & refresh Global Leaderboard asynchronously
     try {
@@ -4986,6 +4979,11 @@
         if (typeof d.bossKills === 'number') cloudState.bossKills = Math.max(0, Math.floor(d.bossKills));
         if (typeof d.cityLevel === 'number') cloudState.cityLevel = Math.max(1, Math.floor(d.cityLevel));
         if (typeof d.citiesCleared === 'number') cloudState.citiesCleared = Math.max(0, Math.floor(d.citiesCleared));
+        cloudState.citiesCleared = Math.max(cloudState.citiesCleared, cloudState.cityLevel - 1);
+        cloudState.cityLevel = Math.max(cloudState.cityLevel, cloudState.citiesCleared + 1);
+        cloudState.campaignCity = typeof d.campaignCity === 'number'
+          ? clamp(Math.floor(d.campaignCity), 1, Math.min(LAST_CITY, cloudState.cityLevel))
+          : cloudState.cityLevel > LAST_CITY ? 1 : cloudState.cityLevel;
         if (typeof d.startSizeLv === 'number') cloudState.startSizeLv = clamp(Math.floor(d.startSizeLv), 1, 8);
         if (typeof d.speedLv === 'number') cloudState.speedLv = clamp(Math.floor(d.speedLv), 1, 8);
         if (typeof d.magnetLv === 'number') cloudState.magnetLv = clamp(Math.floor(d.magnetLv), 1, 8);
@@ -5005,6 +5003,7 @@
         bestRadius: cloudState.bestRadius,
         bossKills: cloudState.bossKills,
         cityLevel: cloudState.cityLevel,
+        campaignCity: cloudState.campaignCity,
         citiesCleared: cloudState.citiesCleared,
         startSizeLv: cloudState.startSizeLv,
         speedLv: cloudState.speedLv,
@@ -5239,6 +5238,7 @@
 
     // Keyboard controls
     window.addEventListener('keydown', e => {
+      if (window.platformBridge?.transitionPending) return;
       state.keys[e.code] = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
         SFX.unlock();
@@ -5253,9 +5253,9 @@
         } else if (state.phase === 'BOSS') {
           e.preventDefault();
           if (state.frenzyCharge >= 100 && state.frenzyTimer <= 0) activateFrenzy();
-        } else if (state.phase === 'RESULT') {
+        } else if (state.phase === 'RESULT' && !e.repeat && ui.shareOverlay.classList.contains('hidden')) {
           e.preventDefault();
-          startNewRun(true, state.nextCityToPlay);
+          ui.playAgainBtn.click();
         }
       }
     });
@@ -5301,17 +5301,28 @@
       if (e.target === ui.lbModal) ui.lbModal.classList.add('hidden');
     });
 
+    ui.endlessBtn.addEventListener('click', () => {
+      if (state.hasInteracted || cloudState.citiesCleared < LAST_CITY) return;
+      SFX.unlock();
+      startNewRun(true, cloudState.cityLevel);
+    });
+
     // Primary Next City / Retry CTA
     ui.playAgainBtn.addEventListener('click', () => {
+      if (state.phase !== 'RESULT') return;
       SFX.unlock();
       SFX.click();
       hapticLight();
-      startNewRun(true, state.nextCityToPlay);
+      const advance = () => startNewRun(true, state.nextCityToPlay);
+      if (state.boss.ko && state.nextCityToPlay > state.activeCityLevel && window.platformBridge?.nextLevel) {
+        window.platformBridge.nextLevel('next-city', advance, SFX.pauseForLevel, cloudState.soundOn);
+      } else advance();
     });
 
-    // Optional Replay Cleared City CTA
+    // Replay a city or explicitly switch between the campaign and endless mode.
     if (ui.replayCityBtn) {
       ui.replayCityBtn.addEventListener('click', () => {
+        if (state.phase !== 'RESULT') return;
         SFX.unlock();
         SFX.click();
         hapticLight();
@@ -5355,6 +5366,11 @@
   // ===== MAIN LOOP + ADAPTIVE FPS WATCHDOG =====
   let lastFrameMs = 0;
   function frame(nowMs) {
+    if (levelPaused) {
+      lastFrameMs = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     if (!lastFrameMs) lastFrameMs = nowMs;
     const rawMs = nowMs - lastFrameMs;
     const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
@@ -5429,10 +5445,12 @@
       frenzyPct: document.getElementById('frenzyPct'),
       startOverlay: document.getElementById('startOverlay'),
       startCityPill: document.getElementById('startCityPill'),
+      endlessBtn: document.getElementById('endlessBtn'),
       lbModal: document.getElementById('lbModal'),
       modalLbList: document.getElementById('modalLbList'),
       closeLbModalBtn: document.getElementById('closeLbModalBtn'),
       resultOverlay: document.getElementById('resultOverlay'),
+      tourMap: document.getElementById('tourMap'),
       resBadge: document.getElementById('resBadge'),
       resHeading: document.getElementById('resHeading'),
       resNearMiss: document.getElementById('resNearMiss'),
@@ -5537,8 +5555,8 @@
       requestAnimationFrame(frame);
 
       await loadCloudState();
-      if (cloudState.cityLevel > 1 && state.swallowedCount === 0 && !state.hasInteracted) {
-        startNewRun(false, cloudState.cityLevel);
+      if (cloudState.cityLevel > 1 && !state.hasInteracted) {
+        startNewRun(false, cloudState.campaignCity);
       } else if (cloudState.startSizeLv > 1 && state.player && state.swallowedCount === 0) {
         const upgR = getStartRadius(cloudState.startSizeLv);
         state.player.r = Math.max(state.player.r, upgR);
