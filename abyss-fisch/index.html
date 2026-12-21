@@ -1,275 +1,206 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>ABYSS FISCH: MYTHIC CATCH</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script src="platform-bridge.js"></script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Play ABYSS FISCH: MYTHIC CATCH Online — Controls, Tips &amp; Guide | Oddventory</title>
+  <meta name="description" content="Hit Gold casts &amp; reel thrashing Mythic Megalodons before your line snaps! Play instantly in your browser and read controls, tips, and FAQ on Oddventory." />
+  <link rel="canonical" href="https://oddventory.com/abyss-fisch/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Play ABYSS FISCH: MYTHIC CATCH — Oddventory" />
+  <meta property="og:description" content="Hit Gold casts &amp; reel thrashing Mythic Megalodons before your line snaps!" />
+  <meta property="og:url" content="https://oddventory.com/abyss-fisch/" />
+  <meta property="og:image" content="https://oddventory.com/covers/abyss-fisch.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"ABYSS FISCH: MYTHIC CATCH","description":"ABYSS FISCH: MYTHIC CATCH pairs precision cast timing with white-knuckle reel tension battles across four deep-sea zones: Sunny Reef, Neon Trench, Magma Caldera, and Cosmic Abyss. Nail gold-zone casts for boosted luck, keep thrashing Mythic catches inside the green bar, and upgrade through six specialty rods.","genre":"Skill Fishing & Tension Reel","applicationCategory":"Game","operatingSystem":"Web Browser","url":"https://oddventory.com/abyss-fisch/","image":"https://oddventory.com/covers/abyss-fisch.jpg","author":{"@type":"Organization","name":"Novaspire"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .game-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    .game-head h1 { font-size: clamp(24px, 3.6vw, 36px); font-weight: 900; color: #f8fafc; letter-spacing: -.03em; line-height: 1.15; margin-top: 8px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .stage-shell { background: rgba(9, 13, 26, .92); border: 1px solid rgba(56, 189, 248, .28); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 22px 50px rgba(0, 0, 0, .48); }
+    .stage-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .stage-hint { font-size: 13px; color: #94a3b8; }
+    .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stage-frame-wrap { width: min(100%, 420px); aspect-ratio: 9 / 16; max-height: 76vh; background: #05070f; border-radius: 14px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .22); position: relative; }
+    .stage-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: #05070f; }
+    .related-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 14px; }
+    .rel-card { display: flex; flex-direction: column; background: rgba(9, 13, 26, .6); border: 1px solid rgba(148, 163, 184, .18); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; }
+    .rel-card:hover { border-color: rgba(56, 189, 248, .6); }
+    .rel-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .rel-body { padding: 12px 14px; }
+    .rel-body strong { color: #f8fafc; font-size: 15px; display: block; margin-bottom: 4px; }
+    .rel-body span { color: #94a3b8; font-size: 13px; }
+    .guide-callout { background: linear-gradient(135deg, rgba(6, 182, 212, .14), rgba(37, 99, 235, .14)); border: 1px solid rgba(56, 189, 248, .35); border-radius: 14px; padding: 18px; margin-top: 18px; }
+    .guide-callout h3 { margin-top: 0; color: #e0f2fe; }
+    @media(max-width:620px) {
+      .stage-shell { padding: 10px; border-radius: 14px; }
+      .stage-frame-wrap { width: 100%; max-height: 74vh; }
+    }
+  </style>
 </head>
 <body>
-  <div id="app" data-arc-game="abyss-fisch">
-    <!-- Arcade UI -->
-    <section class="arc-head" aria-label="Progress">
-      <div class="arc-bank"><i data-arc-id="cashPill"></i></div>
-      <div class="arc-stage">Fishing spot</div>
-      <div class="arc-name"><i data-arc-id="waterTagText"></i></div>
-      <div class="arc-menu"><i data-arc-id="bestiaryBtn"></i><i data-arc-id="leaderboardBtn"></i><i data-arc-id="muteBtn"></i></div>
-      <div class="arc-life"></div>
-      <div class="arc-meter"><i data-arc-id="questFill"></i></div>
-      <div class="arc-labels"><span><i data-arc-id="questText"></i></span><span><i data-arc-id="questProg"></i></span></div>
+<header class="site-header">
+  <a class="brand" href="../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../#games">Games</a>
+    <a href="../guides/">Strategy Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../">Oddventory</a> / <a href="../guides/">Games</a> / <span>ABYSS FISCH: MYTHIC CATCH</span></nav>
 
-      <div class="arc-extra"><i data-arc-id="surgeBanner"></i><i data-arc-id="mythicAlertBanner"></i></div>
-    </section>
-    <div class="arc-ready" data-overlay="">
-      <div class="arc-brand">
-        <h1><span>Abyss</span> Fisch</h1>
-        <b>Mythic Catch</b>
-      </div>
-      <div class="arc-tip"><strong>Hold to cast • Tap at the bite</strong></div>
-    </div>
-    <!-- End Arcade UI -->
-    <canvas id="gameCanvas"></canvas>
-    <canvas id="fxCanvas"></canvas>
-
-    <div id="hudLayer" class="hud-layer">
-      <div class="hud-top">
-        <div class="hud-left">
-          <div class="cash-row">
-            <div class="sf-pill cash-pill" id="cashPill">
-              <span class="ico-wrap brass" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9.5" fill="#e5b85c" stroke="#8f6a20" stroke-width="1.8"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff7df" stroke-width="1.2" opacity="0.85"/><path d="M12 7.5v9M14.5 9.6c0-1-1.1-1.6-2.5-1.6s-2.4.6-2.4 1.6 1 1.4 2.4 1.7 2.5.7 2.5 1.8-1.1 1.7-2.5 1.7-2.5-.6-2.5-1.7" fill="none" stroke="#6b4b0e" stroke-width="1.5" stroke-linecap="round"/></svg>
-              </span>
-              <span class="cash-val" id="cashVal">$0</span>
-            </div>
-            <div class="streak-badge hidden" id="streakBadge">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12.5 2.5c.4 3.4-2.1 5.2-2.1 7.6 0 1.4 1 2.4 2.3 2.4 1.7 0 2.6-1.5 2.4-3.7 2.4 1.8 3.9 4.5 3.9 7.2 0 3.7-3 6.5-7 6.5s-7-2.8-7-6.5c0-3.7 2.4-7.1 7.5-13.5z" fill="currentColor"/></svg>
-              <span id="streakText">2x +30%</span>
-            </div>
-          </div>
-          <div class="gear-row">
-            <div class="sf-chip rod-chip" id="rodPill">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 20L17 4c2 0 3 1.5 3 3.5V16a3 3 0 0 1-6 0v-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="15.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-              <span id="rodNameText">Bamboo Rod</span>
-            </div>
-            <div class="sf-chip bait-chip hidden" id="baitPill">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M14 4v9a4 4 0 1 1-8 0v-1l2.2 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="4" r="1.5" fill="currentColor"/></svg>
-              <span id="baitNameText">Glow Worm x0</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-center">
-          <div class="sea-badge" id="waterTag">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon points="12,5 14.3,11.6 12,13.2 9.7,11.6" fill="#c59b43"/><polygon points="12,19 9.7,12.4 12,10.8 14.3,12.4" fill="currentColor" opacity="0.55"/></svg>
-            <span id="waterTagText">SUNNY REEF</span>
-          </div>
-          <div class="quest-pill" id="questBar">
-            <div class="quest-fill" id="questFill"></div>
-            <span class="quest-text" id="questText">Gold Cast -> +$90 + 2x Worms</span>
-            <span class="quest-prog" id="questProg">0/1</span>
-          </div>
-          <div class="surge-pill hidden" id="surgeBanner">
-            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13z" fill="currentColor"/></svg>
-            <span id="surgeText">ABYSSAL SURGE 2x LUCK</span>
-            <span class="surge-timer" id="surgeTimer">18s</span>
-          </div>
-          <div class="mythic-pill hidden" id="mythicAlertBanner">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3L2 20h20L12 3zm0 5.5v5.5m0 2.5v1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>COLOSSAL MYTHIC SHADOW APPROACHING</span>
-          </div>
-        </div>
-
-        <div class="hud-right">
-          <button class="sf-icon-btn" id="bestiaryBtn" type="button" aria-label="Bestiary">
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12v17H7a2.5 2.5 0 0 0-2.5 2.5V5.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.5 7.5h7M8.5 11h5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            <span class="icon-badge" id="bestiaryCount">0/24</span>
-          </button>
-          <button class="sf-icon-btn" id="leaderboardBtn" type="button" aria-label="Leaderboard">
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a2 2 0 0 0 0 4h3M16 6h3a2 2 0 0 1 0 4h-3M12 13v4M9 20h6M10 17h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="sf-icon-btn" id="muteBtn" type="button" aria-label="Toggle Sound">
-            <span id="muteIcon">
-              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <div class="toast-stack" id="toastStack"></div>
-
-      <div class="hud-bottom" id="hudBottom">
-        <div class="water-dock" id="waterDock"></div>
-        <div class="shop-dock">
-          <button class="dock-btn" id="openRodsBtn" type="button">
-            <span class="dock-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20L17 4c2 0 3 1.5 3 3.5V16a3 3 0 0 1-6 0v-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="15.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-            </span>
-            <span class="dock-meta">
-              <span class="dock-title">RODS</span>
-              <span class="dock-sub" id="rodDockSub">Next $180</span>
-            </span>
-            <span class="notify-dot hidden" id="rodNotifyDot"></span>
-          </button>
-          <button class="dock-btn" id="openBaitsBtn" type="button">
-            <span class="dock-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 4v9.2a4.2 4.2 0 1 1-8.4 0v-1.2l2.6 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="4" r="1.6" fill="currentColor"/></svg>
-            </span>
-            <span class="dock-meta">
-              <span class="dock-title">BAIT</span>
-              <span class="dock-sub" id="baitDockSub">From $60</span>
-            </span>
-            <span class="notify-dot hidden" id="baitNotifyDot"></span>
-          </button>
-        </div>
+  <section class="game-head">
+    <div>
+      <span class="pill-tag">SKILL FISHING · 4 SEAS</span>
+      <h1>ABYSS FISCH: MYTHIC CATCH</h1>
+      <div class="meta-row">
+        <span>Genre: <strong>Skill Fishing &amp; Tension Reel</strong></span>
+        <span>·</span>
+        <span>Mode: <strong>Single Player</strong></span>
+        <span>·</span>
+        <span>Session: <strong>3–6 min per expedition</strong></span>
       </div>
     </div>
+    <a class="btn-secondary" href="../guides/abyss-fisch/">Read Full Strategy Guide</a>
+  </section>
 
-    <div id="catchOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal catch-card" id="catchCard">
-        <div class="catch-badges">
-          <span class="rarity-pill" id="catchRarityPill">COMMON</span>
-          <span class="mutation-pill hidden" id="catchMutationPill">SHINY x2</span>
-          <span class="discovery-pill hidden" id="catchDiscoveryPill">NEW SPECIES</span>
-        </div>
-        <div class="catch-art-wrap" id="catchArtWrap">
-          <canvas id="catchFishCanvas" width="320" height="186"></canvas>
-        </div>
-        <h2 class="catch-name" id="catchName">Sun Perch</h2>
-        <div class="catch-sub" id="catchSub">Sunny Reef · Bamboo Rod</div>
-        <div class="catch-stats">
-          <div class="catch-stat">
-            <span class="cs-lbl">WEIGHT</span>
-            <span class="cs-val" id="catchWeight">3.4 kg</span>
-          </div>
-          <div class="catch-stat gold">
-            <span class="cs-lbl">VALUE</span>
-            <span class="cs-val" id="catchValue">+$42</span>
-          </div>
-        </div>
-        <div class="catch-banner record hidden" id="catchRecordBanner">NEW BIGGEST CATCH RECORD</div>
-        <div class="catch-banner chest hidden" id="catchChestBanner">BONUS SUNKEN TREASURE CHEST HOOKED</div>
-        <div class="catch-actions">
-          <button class="btn-primary" id="castAgainBtn" type="button">CAST AGAIN</button>
-          <button class="btn-secondary" id="catchShareBtn" type="button">TROPHY CARD</button>
-        </div>
-        <div class="share-status" id="catchShareStatus"></div>
+  <section class="stage-shell" aria-label="Playable game stage">
+    <div class="stage-bar">
+      <span class="stage-hint">Click inside the game frame to play with keyboard or touch controls.</span>
+      <div class="stage-actions">
+        <button class="btn-secondary" id="fsBtn" type="button">Fullscreen</button>
+        <button class="btn-secondary" id="reloadBtn" type="button">Restart</button>
+        <a class="btn-secondary" href="#how-to-play">Controls &amp; Tips ↓</a>
       </div>
     </div>
-
-    <div id="rodsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal sheet-card">
-        <div class="modal-head">
-          <div>
-            <div class="modal-title">FISHING RODS</div>
-            <div class="modal-sub" id="rodsCashSub">Treasury: $0</div>
-          </div>
-          <button class="close-btn" id="closeRodsBtn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div class="modal-list" id="rodsList"></div>
-      </div>
+    <div class="stage-frame-wrap" id="stageWrap">
+      <iframe id="gameFrame" src="../play/abyss-fisch/" title="Play ABYSS FISCH: MYTHIC CATCH" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>
     </div>
+    <noscript>
+      <p style="color:#fde047;font-size:14px">JavaScript is required to run ABYSS FISCH: MYTHIC CATCH in the browser. You can still read our complete <a href="../guides/abyss-fisch/">ABYSS FISCH: MYTHIC CATCH strategy guide</a> below.</p>
+    </noscript>
+  </section>
 
-    <div id="baitsOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal sheet-card">
-        <div class="modal-head">
-          <div>
-            <div class="modal-title">TACTICAL BAIT</div>
-            <div class="modal-sub" id="baitsCashSub">Treasury: $0 · 5 casts per pack</div>
-          </div>
-          <button class="close-btn" id="closeBaitsBtn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div class="modal-list" id="baitsList"></div>
-      </div>
-    </div>
+  <article id="how-to-play" class="panel">
+    <h2>About ABYSS FISCH: MYTHIC CATCH</h2>
+    <p>ABYSS FISCH: MYTHIC CATCH pairs precision cast timing with white-knuckle reel tension battles across four deep-sea zones: Sunny Reef, Neon Trench, Magma Caldera, and Cosmic Abyss. Nail gold-zone casts for boosted luck, keep thrashing Mythic catches inside the green bar, and upgrade through six specialty rods.</p>
 
-    <div id="bestiaryOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal sheet-card tall">
-        <div class="modal-head">
-          <div>
-            <div class="modal-title">MARITIME BESTIARY</div>
-            <div class="modal-sub" id="bestiarySub">Discovered 0 / 24 Species</div>
-          </div>
-          <button class="close-btn" id="closeBestiaryBtn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div class="milestone-bar" id="milestoneBar"></div>
-        <div class="bestiary-grid" id="bestiaryGrid"></div>
-      </div>
-    </div>
+    <h3>Controls (Desktop &amp; Mobile)</h3>
+    <table class="ctrl-table">
+      <tbody>
+        <tr><th>Touch / Mouse</th><td>Press and hold to charge your cast, releasing inside the Gold band for max luck; tap when the bite triggers; hold to raise the green tension band and release to let it drop during the fight.</td></tr>
+        <tr><th>Keyboard</th><td>Hold and release Space or left mouse button to cast, strike on the bite, and feather the reel bar smoothly.</td></tr>
+      </tbody>
+    </table>
 
-    <div id="leaderboardOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal sheet-card">
-        <div class="modal-head">
-          <div>
-            <div class="modal-title">BIGGEST CATCHES</div>
-            <div class="modal-sub" id="lbSub">Global Top 5 · Your Best: $0</div>
-          </div>
-          <button class="close-btn" id="closeLeaderboardBtn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div class="lb-list" id="lbList"></div>
-        <div class="lb-footer">
-          <button class="btn-secondary full" id="lbShareBtn" type="button">VIEW MY TROPHY CARD</button>
-          <div class="share-status" id="lbShareStatus"></div>
-        </div>
-      </div>
-    </div>
+    <h3>Quick Starter Tips</h3>
+    <ul>
+      <li>Release your cast cleanly inside the Gold zone—higher cast accuracy directly improves rare mutation and Mythic bite odds.</li>
+      <li>During the reel struggle, use short pulsing taps instead of long holds because the green bar carries upward and downward inertia.</li>
+      <li>Upgrade your rod before jumping from Sunny Reef into Neon Trench or Magma Caldera so high-tier fish do not snap your line.</li>
+    </ul>
 
-    <div id="shareOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal share-modal">
-        <div class="modal-head">
-          <div class="modal-title">CAPTAIN'S TROPHY CARD</div>
-          <button class="close-btn" id="closeShareBtn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <img id="sharePreviewImg" alt="Abyss Fisch Trophy Card" />
-        <button class="btn-primary full" id="closeShareDoneBtn" type="button">RETURN TO SEA</button>
-      </div>
+    <div class="guide-callout">
+      <h3>Deep-Dive Walkthrough: Mastering Gold Casts, Reel Inertia, and Four-Sea Rod Progression</h3>
+      <p>Landing a Mythic Megalodon or Celestial catch in ABYSS FISCH: MYTHIC CATCH is all about controlling momentum. Both the cast meter and the reel tension bar reward feathered inputs over heavy mashing.</p>
+      <a class="btn-primary" href="../guides/abyss-fisch/">Open Full ABYSS FISCH Guide</a>
     </div>
+  </article>
 
-    <div id="nearMissOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal nearmiss-card" id="nearMissCard">
-        <div class="nearmiss-tag">LINE SNAPPED</div>
-        <div class="nearmiss-art-wrap">
-          <canvas id="nearMissCanvas" width="320" height="148"></canvas>
-        </div>
-        <h2 class="nearmiss-title" id="nearMissTitle">SO CLOSE! PEAK 75% — MYTHIC MEGALODON ($1,200+) BROKE FREE!</h2>
-        <div class="nearmiss-meter">
-          <div class="nearmiss-meter-fill" id="nearMissMeterFill"></div>
-          <span class="nearmiss-meter-lbl" id="nearMissMeterLbl">PEAK PROGRESS: 75%</span>
-        </div>
-        <button class="btn-upgrade-cta" id="nearMissUpgradeBtn" type="button">UPGRADE TO CARBON CASTER ($180)</button>
-        <button class="btn-secondary full" id="nearMissRetryBtn" type="button">Cast again</button>
-      </div>
-    </div>
+  <section class="panel" aria-labelledby="game-faq">
+    <h2 id="game-faq">ABYSS FISCH FAQ</h2>
+    <dl class="faq-list">
+      <dt>What seas and rods can I unlock in ABYSS FISCH?</dt><dd>Four waters—Sunny Reef, Neon Trench, Magma Caldera, and Cosmic Abyss—paired with six rods from Bamboo Rod and Carbon Caster up to Neon Harpoon, Magma Forged, Trident of Depths, and Celestial God-Rod.</dd>
+      <dt>What are the rarest fish mutations in the game?</dt><dd>Beyond Common through Mythic rarities, catches can roll Shiny (×2), Golden (×5), Abyssal (×12), and Celestial (×30) multipliers.</dd>
+      <dt>Why does the green bar overshoot when I fight Legendary or Mythic fish?</dt><dd>The reel bar has momentum. Release slightly before reaching the top of the track and tap gently to hover at mid-height so sudden downward dives do not catch you off guard.</dd>
+    </dl>
+  </section>
 
-    <div id="chestOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-      <div class="sf-modal chest-card" id="chestCard">
-        <div class="chest-badge" id="chestBadge">SUNKEN TREASURE CHEST</div>
-        <h2 class="chest-title" id="chestTitle">ROLLING ABYSSAL LOOT...</h2>
-        <div class="roulette-viewport">
-          <div class="roulette-pointer"></div>
-          <div class="roulette-track" id="rouletteTrack"></div>
-          <div class="roulette-vignette"></div>
-        </div>
-        <div class="chest-reward-box hidden" id="chestRewardBox">
-          <div class="chest-reward-ico" id="chestRewardIco"></div>
-          <div class="chest-reward-name" id="chestRewardName">+$220 CASH</div>
-          <div class="chest-reward-sub" id="chestRewardSub">Added straight to your treasury</div>
-        </div>
-        <button class="btn-primary full hidden" id="chestCollectBtn" type="button">COLLECT &amp; CAST</button>
-      </div>
+  <section class="panel" aria-labelledby="more-games">
+    <h2 id="more-games">More Original Games on Oddventory</h2>
+    <div class="related-grid">
+      <a class="rel-card" href="../slap-steal-gods/">
+        <img src="../covers/slap-steal-gods.jpg" alt="SLAP &amp; STEAL: LUCKY GODS" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>SLAP &amp; STEAL: LUCKY GODS</strong><span>Stealth Vault Heist &amp; Base Defense</span></div>
+      </a>
+      <a class="rel-card" href="../swarm-king-io/">
+        <img src="../covers/swarm-king-io.jpg" alt="SWARM KING.io" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>SWARM KING.io</strong><span>Crowd Brawler &amp; Evolution .io</span></div>
+      </a>
+      <a class="rel-card" href="../wreck-cash-smash/">
+        <img src="../covers/wreck-cash-smash.jpg" alt="WRECK &amp; CASH: RAGDOLL SMASH" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>WRECK &amp; CASH: RAGDOLL SMASH</strong><span>Physics Demolition Arcade</span></div>
+      </a>
     </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../">Home</a>
+    <a href="../guides/">Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy Policy</a>
+    <a href="../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
   </div>
-  <script src="three-lite.js"></script>
-  <script src="game.js"></script>
+</footer>
+<script>
+(() => {
+  const frame = document.getElementById('gameFrame');
+  const wrap = document.getElementById('stageWrap');
+  document.getElementById('fsBtn')?.addEventListener('click', () => {
+    const target = frame?.requestFullscreen ? frame : wrap;
+    target?.requestFullscreen?.().catch(() => {});
+  });
+  document.getElementById('reloadBtn')?.addEventListener('click', () => {
+    if (frame) frame.src = frame.src;
+  });
+})();
+</script>
 </body>
 </html>

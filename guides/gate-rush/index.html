@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GATE RUSH: MOB CANNON guide · Oddventory</title>
-<meta name="description" content="When to pass up a multiplier. Drag the cannon left and right.">
-<link rel="canonical" href="https://oddventory.com/guides/gate-rush/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../gate-rush/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/gate-rush.jpg" alt="GATE RUSH: MOB CANNON"><h1>GATE RUSH: MOB CANNON</h1>
-<h2>When to pass up a multiplier</h2><p>Drag the cannon left and right. Hold down to double your fire rate. Watch the space between the barrel and the nearest gate. Knights already in flight keep going when you move the cannon.</p>
-<p>If the first gate adds knights, aim for the multiplier behind it. A small wave can gain more from a flat bonus than a multiplier alone. When the gates slide across one another, watch where the front of the wave will arrive.</p>
-<p>Save the Titan for a jam at the fortress. Trigger it with the lightning button or Space. If enemy units often reach your base, choose a shield repair between raids. Otherwise, a faster cannon gives the next multiplier more to work with.</p>
-<a class="play" href="../../gate-rush/">Play GATE RUSH</a></main>
-<footer><a href="../oneblock-lucky/">Next guide · ONEBLOCK</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GATE RUSH: MOB CANNON Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Gate Math, Wave Timing, and Breaking Boss Fortresses in Gate Rush. GATE RUSH: MOB CANNON looks chaotic when hundreds of mini-knights flood the bridge, yet every raid is won by clean arithmetic and lane discipline" />
+  <link rel="canonical" href="https://oddventory.com/guides/gate-rush/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="GATE RUSH: MOB CANNON Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Gate Math, Wave Timing, and Breaking Boss Fortresses in Gate Rush" />
+  <meta property="og:url" content="https://oddventory.com/guides/gate-rush/" />
+  <meta property="og:image" content="https://oddventory.com/covers/gate-rush.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"GATE RUSH: MOB CANNON Guide: Gate Math, Wave Timing, and Breaking Boss Fortresses in Gate Rush","description":"GATE RUSH: MOB CANNON looks chaotic when hundreds of mini-knights flood the bridge, yet every raid is won by clean arithmetic and lane discipline. Understanding when to pass up a flashy multiplier gate—and when to hold your Golden Titan—turns tight defenses into effortless fortress collapses.","image":"https://oddventory.com/covers/gate-rush.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/gate-rush/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>GATE RUSH: MOB CANNON</span></nav>
+  <article>
+    <span class="pill-tag">Mob Cannon Siege Arcade · 2–3 min per raid</span>
+    <h1>GATE RUSH: MOB CANNON: Gate Math, Wave Timing, and Breaking Boss Fortresses in Gate Rush</h1>
+    <p class="lead">GATE RUSH: MOB CANNON looks chaotic when hundreds of mini-knights flood the bridge, yet every raid is won by clean arithmetic and lane discipline. Understanding when to pass up a flashy multiplier gate—and when to hold your Golden Titan—turns tight defenses into effortless fortress collapses.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/gate-rush.jpg" alt="GATE RUSH: MOB CANNON" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>GATE RUSH: MOB CANNON blends tactile lane aiming with explosive army multiplication. Slide your royal cannon across the courtyard, blast blue mini-knights through glowing + and × multiplier gates, summon the Golden Titan Champion, and smash enemy Crimson Fortresses before counter-waves breach your three shields.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Drag left or right to aim the cannon; hold down to double your fire rate; tap the Golden Titan orb when charged to deploy your champion.</td></tr>
+          <tr><th>Keyboard</th><td>Move left or right with Arrow keys or A / D, hold fire to accelerate knight launches, and press Space to unleash the Golden Titan.</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../gate-rush/">Play GATE RUSH</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Leading Sliding Gates and Chaining Bonuses</h2>
+      <p>Your cannon fires knights in straight vertical streams, and knights already in the air do not curve when you slide sideways. Watch the gap between your barrel and the closest gate row: begin shifting half a beat early as moving gates slide across the courtyard so the front edge of your stream hits the center of the blue portal instead of clipping a red minus gate.</p>
+      <p>Whenever two gates stack vertically, evaluate the sequence from front to back. A flat addition gate (+5 or +10) placed in front of a ×2 or ×3 multiplier is the strongest combo in the game. Even if a multiplier sits alone in another lane, feeding a small squad through a flat bonus first often yields more total knights.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Holding the Line Against Enemy Counter-Waves</h2>
+      <p>Crimson defenders march straight down specific lanes toward your three shields. Do not tunnel-vision on a high multiplier in the far left lane if an uncontested enemy column is marching down the right lane—losing all three shields ends the raid instantly even when the enemy fortress is at 5% HP.</p>
+      <p>Fire a quick stabilizing burst down the threatened lane to stall the enemy vanguard, then swing back to your best multiplier lane to overwhelm them. Keep an eye on the Fortress HP bar at the top center; once a fortress drops low, pushing your entire army through the widest clear lane often finishes the stage before the next enemy wave can arrive.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Golden Titan Timing and Royal Armory Upgrades</h2>
+      <p>The Golden Titan orb charges as your knights multiply and clash. Avoid wasting the Titan on an empty lane early in Stage 1. Drop the Titan directly into a congested enemy bottleneck or right as a Boss Fortress spawns heavy defenders—his cleave clears the jam and lets your blue swarm pour straight into the gate.</p>
+      <p>In the Royal Armory between raids, upgrade FIRE RATE first because higher base output scales multiplicatively with every gate you hit. Put secondary coins into GATE LUCK to improve blue-gate frequency and TITAN POWER when boss fortresses start absorbing multiple waves.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Hold down continuously while sliding so your cannon maintains 2× rapid-fire output.</li>
+          <li>Aim slightly ahead of sliding gates—knights already mid-flight keep travelling straight when you move the barrel.</li>
+          <li>Save the Golden Titan for heavy enemy counter-pushes or the final wall of a Boss Fortress.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>Why is a flat + gate sometimes better than a ×3 gate?</dt><dd>Multiplying two knights through a ×3 gate only produces six, whereas sending a small trickle through a +10 gate first and then into a ×2 or ×3 gate behind it creates a massive wave.</dd>
+          <dt>How does the Royal Loot Roulette work after victory?</dt><dd>After shattering a fortress, a moving needle sweeps across 1.5×, 2×, 3×, and 5× bonus segments. Tap Lock Bonus as the needle approaches the center 5× tile to multiply your stage loot.</dd>
+          <dt>When should I repair Fortress Shields vs upgrading the Royal Armory?</dt><dd>If enemy waves broke one or more shields during the raid, repair shields first before advancing to a tougher stage. Otherwise prioritize Fire Rate so every multiplier gate receives twice as many knights.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../gate-rush/">Launch GATE RUSH Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../black-hole-io/">← Previous: BLACK HOLE.io</a>
+    <a href="../oneblock-lucky/">Next guide: ONEBLOCK →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

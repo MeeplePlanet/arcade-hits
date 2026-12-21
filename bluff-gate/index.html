@@ -1,15 +1,206 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>BLUFF GATE: AI CUSTOMS</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="platform-bridge.js"></script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Play Bluff Gate: AI Customs Online — Controls, Tips &amp; Guide | Oddventory</title>
+  <meta name="description" content="Interrogate quirky sci-fi travelers, spot forged passports &amp; catch smugglers before the border falls! Play instantly in your browser and read controls, tips, and FAQ on Oddventory." />
+  <link rel="canonical" href="https://oddventory.com/bluff-gate/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Play Bluff Gate: AI Customs — Oddventory" />
+  <meta property="og:description" content="Interrogate quirky sci-fi travelers, spot forged passports &amp; catch smugglers before the border falls!" />
+  <meta property="og:url" content="https://oddventory.com/bluff-gate/" />
+  <meta property="og:image" content="https://oddventory.com/covers/bluff-gate.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Bluff Gate: AI Customs","description":"Bluff Gate: AI Customs puts you in the inspection booth at an eccentric intergalactic border crossing. Over fast 45-second shifts with a 3-strike tolerance, you check daily entry rules, X-ray luggage for contraband like Laser Bananas or 34kg Cheese, grill quirky travelers, and slam APPROVE or DENIED.","genre":"Sci-Fi Customs Deduction","applicationCategory":"Game","operatingSystem":"Web Browser","url":"https://oddventory.com/bluff-gate/","image":"https://oddventory.com/covers/bluff-gate.jpg","author":{"@type":"Organization","name":"Novaspire"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .game-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    .game-head h1 { font-size: clamp(24px, 3.6vw, 36px); font-weight: 900; color: #f8fafc; letter-spacing: -.03em; line-height: 1.15; margin-top: 8px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .stage-shell { background: rgba(9, 13, 26, .92); border: 1px solid rgba(56, 189, 248, .28); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 22px 50px rgba(0, 0, 0, .48); }
+    .stage-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .stage-hint { font-size: 13px; color: #94a3b8; }
+    .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stage-frame-wrap { width: min(100%, 420px); aspect-ratio: 9 / 16; max-height: 76vh; background: #05070f; border-radius: 14px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .22); position: relative; }
+    .stage-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: #05070f; }
+    .related-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 14px; }
+    .rel-card { display: flex; flex-direction: column; background: rgba(9, 13, 26, .6); border: 1px solid rgba(148, 163, 184, .18); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; }
+    .rel-card:hover { border-color: rgba(56, 189, 248, .6); }
+    .rel-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .rel-body { padding: 12px 14px; }
+    .rel-body strong { color: #f8fafc; font-size: 15px; display: block; margin-bottom: 4px; }
+    .rel-body span { color: #94a3b8; font-size: 13px; }
+    .guide-callout { background: linear-gradient(135deg, rgba(6, 182, 212, .14), rgba(37, 99, 235, .14)); border: 1px solid rgba(56, 189, 248, .35); border-radius: 14px; padding: 18px; margin-top: 18px; }
+    .guide-callout h3 { margin-top: 0; color: #e0f2fe; }
+    @media(max-width:620px) {
+      .stage-shell { padding: 10px; border-radius: 14px; }
+      .stage-frame-wrap { width: 100%; max-height: 74vh; }
+    }
+  </style>
 </head>
 <body>
-  <div id="app" data-arc-game="bluff-gate">
-    <!-- Arcade UI --></div>
-  <script src="game.js"></script>
+<header class="site-header">
+  <a class="brand" href="../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../#games">Games</a>
+    <a href="../guides/">Strategy Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../">Oddventory</a> / <a href="../guides/">Games</a> / <span>Bluff Gate: AI Customs</span></nav>
+
+  <section class="game-head">
+    <div>
+      <span class="pill-tag">DEDUCTION</span>
+      <h1>Bluff Gate: AI Customs</h1>
+      <div class="meta-row">
+        <span>Genre: <strong>Sci-Fi Customs Deduction</strong></span>
+        <span>·</span>
+        <span>Mode: <strong>Single Player</strong></span>
+        <span>·</span>
+        <span>Session: <strong>2–4 min per shift</strong></span>
+      </div>
+    </div>
+    <a class="btn-secondary" href="../guides/bluff-gate/">Read Full Strategy Guide</a>
+  </section>
+
+  <section class="stage-shell" aria-label="Playable game stage">
+    <div class="stage-bar">
+      <span class="stage-hint">Click inside the game frame to play with keyboard or touch controls.</span>
+      <div class="stage-actions">
+        <button class="btn-secondary" id="fsBtn" type="button">Fullscreen</button>
+        <button class="btn-secondary" id="reloadBtn" type="button">Restart</button>
+        <a class="btn-secondary" href="#how-to-play">Controls &amp; Tips ↓</a>
+      </div>
+    </div>
+    <div class="stage-frame-wrap" id="stageWrap">
+      <iframe id="gameFrame" src="../play/bluff-gate/" title="Play Bluff Gate: AI Customs" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>
+    </div>
+    <noscript>
+      <p style="color:#fde047;font-size:14px">JavaScript is required to run Bluff Gate: AI Customs in the browser. You can still read our complete <a href="../guides/bluff-gate/">Bluff Gate: AI Customs strategy guide</a> below.</p>
+    </noscript>
+  </section>
+
+  <article id="how-to-play" class="panel">
+    <h2>About Bluff Gate: AI Customs</h2>
+    <p>Bluff Gate: AI Customs puts you in the inspection booth at an eccentric intergalactic border crossing. Over fast 45-second shifts with a 3-strike tolerance, you check daily entry rules, X-ray luggage for contraband like Laser Bananas or 34kg Cheese, grill quirky travelers, and slam APPROVE or DENIED.</p>
+
+    <h3>Controls (Desktop &amp; Mobile)</h3>
+    <table class="ctrl-table">
+      <tbody>
+        <tr><th>Touch / Mouse</th><td>Tap documents to inspect traveler details, hold the X-ray scanner button until the luggage scan completes, select interrogation questions to expose lies, and click APPROVE or DENIED.</td></tr>
+        <tr><th>Keyboard</th><td>Use mouse or trackpad clicks to operate booth tools cleanly while reading daily shift rules and traveler responses.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Quick Starter Tips</h3>
+    <ul>
+      <li>Read the shift rule board before touching anything—rules rotate every shift and immediately disqualify certain traveler types or cargo.</li>
+      <li>Hold the X-ray scanner all the way through; tapping too briefly leaves hidden contraband unrevealed.</li>
+      <li>Cross-check every spoken excuse against the passport and luggage scan before stamping Approve or Deny.</li>
+    </ul>
+
+    <div class="guide-callout">
+      <h3>Deep-Dive Walkthrough: The Three-Step Border Inspection Routine for Zero-Strike Shifts</h3>
+      <p>With a 45-second shift timer and eccentric travelers trying to talk their way past customs, Bluff Gate: AI Customs punishes scattered clicking. Following a strict three-step inspection order lets you spot forged passports and banned luggage in seconds.</p>
+      <a class="btn-primary" href="../guides/bluff-gate/">Open Full Bluff Gate Guide</a>
+    </div>
+  </article>
+
+  <section class="panel" aria-labelledby="game-faq">
+    <h2 id="game-faq">Bluff Gate FAQ</h2>
+    <dl class="faq-list">
+      <dt>How many mistakes end a shift in Bluff Gate?</dt><dd>You have a maximum of 3 strikes per shift. Approving a smuggler or wrongly denying a compliant traveler costs a strike, so verify one contradiction decisively rather than guessing.</dd>
+      <dt>Why did my X-ray scan not show anything inside the suitcase?</dt><dd>The X-ray scanner requires holding the scan control until the meter finishes resolving. A quick tap aborts the sweep before prohibited items like a Laser Banana appear.</dd>
+      <dt>Who are the travelers I might encounter at the booth?</dt><dd>Shifts feature an offbeat lineup including Sweating Aliens, Billionaire Raccoons, Glitchy Androids, Time-Traveling Knights, Vampire Tourists, Space Cat Smugglers, Undercover Wizards, Rogue AI Interns, and Mimic Tourists.</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="more-games">
+    <h2 id="more-games">More Original Games on Oddventory</h2>
+    <div class="related-grid">
+      <a class="rel-card" href="../turf-heist-io/">
+        <img src="../covers/turf-heist-io.jpg" alt="TURF HEIST.io" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>TURF HEIST.io</strong><span>Territory Capture .io Arena</span></div>
+      </a>
+      <a class="rel-card" href="../mutant-garden/">
+        <img src="../covers/mutant-garden.jpg" alt="MUTANT GARDEN: STORM HARVEST" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>MUTANT GARDEN: STORM HARVEST</strong><span>Risk-Reward Storm Farming</span></div>
+      </a>
+      <a class="rel-card" href="../abyss-fisch/">
+        <img src="../covers/abyss-fisch.jpg" alt="ABYSS FISCH: MYTHIC CATCH" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>ABYSS FISCH: MYTHIC CATCH</strong><span>Skill Fishing &amp; Tension Reel</span></div>
+      </a>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../">Home</a>
+    <a href="../guides/">Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy Policy</a>
+    <a href="../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+<script>
+(() => {
+  const frame = document.getElementById('gameFrame');
+  const wrap = document.getElementById('stageWrap');
+  document.getElementById('fsBtn')?.addEventListener('click', () => {
+    const target = frame?.requestFullscreen ? frame : wrap;
+    target?.requestFullscreen?.().catch(() => {});
+  });
+  document.getElementById('reloadBtn')?.addEventListener('click', () => {
+    if (frame) frame.src = frame.src;
+  });
+})();
+</script>
 </body>
 </html>

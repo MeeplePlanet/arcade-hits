@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pull to Survive guide · Oddventory</title>
-<meta name="description" content="Read the puzzle from the exit back. Find the hero and the treasure before pulling a pin.">
-<link rel="canonical" href="https://oddventory.com/guides/pull-to-survive/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../pull-to-survive/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/pull-to-survive.jpg" alt="Pull to Survive"><h1>Pull to Survive</h1>
-<h2>Read the puzzle from the exit back</h2><p>Find the hero and the treasure before pulling a pin. Imagine the path between them with every gate open. Note each pocket of lava or enemy that could reach that path.</p>
-<p>Tap or drag a brass pin to release what it holds. Use a separate chamber to deal with a goblin before opening the route to the hero. Water can cool lava, but cooling it too soon can remove a useful trap.</p>
-<p>Wait for falling material to settle after each pull. If a solution fails, retry with just the first two pulls reversed. That makes it easier to see which gate has to stay closed the longest.</p>
-<a class="play" href="../../pull-to-survive/">Play Pull to Survive</a></main>
-<footer><a href="../floor-flow/">Next guide · Floor Flow</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pull to Survive Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Working Backwards Through All 12 3D Brass-Pin Puzzles. Every stage in Pull to Survive—from Cool the Lava to Magma Cascade—has a clean causal chain. Players get stuck almost exclusively by pulling an o" />
+  <link rel="canonical" href="https://oddventory.com/guides/pull-to-survive/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Pull to Survive Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Working Backwards Through All 12 3D Brass-Pin Puzzles" />
+  <meta property="og:url" content="https://oddventory.com/guides/pull-to-survive/" />
+  <meta property="og:image" content="https://oddventory.com/covers/pull-to-survive.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Pull to Survive Guide: Working Backwards Through All 12 3D Brass-Pin Puzzles","description":"Every stage in Pull to Survive—from Cool the Lava to Magma Cascade—has a clean causal chain. Players get stuck almost exclusively by pulling an obvious upper pin first instead of tracing which hazard must disappear before the hero can move.","image":"https://oddventory.com/covers/pull-to-survive.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/pull-to-survive/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>Pull to Survive</span></nav>
+  <article>
+    <span class="pill-tag">3D Physics Pin Puzzle · 1–2 min per stage</span>
+    <h1>Pull to Survive: Working Backwards Through All 12 3D Brass-Pin Puzzles</h1>
+    <p class="lead">Every stage in Pull to Survive—from Cool the Lava to Magma Cascade—has a clean causal chain. Players get stuck almost exclusively by pulling an obvious upper pin first instead of tracing which hazard must disappear before the hero can move.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/pull-to-survive.jpg" alt="Pull to Survive" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>Pull to Survive is a 12-stage handcrafted 3D pin puzzle carved in warm Nordic Birch, Danish Walnut, Teal Lacquer, and Royal Gold finishes. Study chambers filled with water, molten lava, boulders, goblins, and treasure, then pull brass pins in the exact logical order to eliminate hazards and guide your hero safely to the vault.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Tap or drag any brass pin to slide it out of its socket and release water, lava, stones, or characters; use Retry to reset a stage immediately.</td></tr>
+          <tr><th>Keyboard</th><td>Operate pins directly with mouse or trackpad clicks and drags while inspecting each chamber at your own pace.</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../pull-to-survive/">Play Pull to Survive</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Reverse-Engineering Every Chamber From the Exit</h2>
+      <p>Before touching a single brass pin, locate three anchors: your hero, the treasure (or trapped buddy in Rescue Buddy), and every lethal hazard (lava pockets, goblins, and suspended boulders). Imagine every pin removed at once and ask what would kill the hero first.</p>
+      <p>The pin protecting the hero from the last remaining threat must almost always be pulled last. Working backward from that final safe step immediately exposes which chamber needs to be neutralized first.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Mastering Lava, Water, and Boulder Interactions</h2>
+      <p>Pull to Survive hinges on three physical rules: water turns lava into harmless stone on contact, raw lava destroys goblins (and treasure if mishandled), and heavy boulders crush enemies beneath them while blocking narrow chutes.</p>
+      <p>In stages like Burn the Goblin, Vent the Magma, and Double Smite, check whether lava is supposed to eliminate a goblin before water cools it, or whether venting magma into a side pit clears the hero’s lane cleanly. Never release water into magma until you confirm the lava has finished its job.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Debugging Tricky Multi-Stage Chains</h2>
+      <p>On late stages such as The Brass Bridge, The Twin Tanks, The Vault Chain, and Magma Cascade, pause after every pull until all fluid particles and rolling stones come to a complete rest. Pulling a second pin mid-flow often lets stray embers slip past a closing stone crust.</p>
+      <p>If a solution fails, hit Retry and reverse only your first two pin pulls rather than scrambling the entire sequence. Swapping the opening pair quickly reveals which chamber holds the key bottleneck.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Always read the puzzle backwards from the treasure and hero before pulling your first pin.</li>
+          <li>Let water cool lava into solid stone—except when you still need that molten lava to eliminate a goblin first.</li>
+          <li>Wait for every drop of fluid or falling boulder to settle completely before pulling the next brass pin.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>How many handcrafted stages are in Pull to Survive?</dt><dd>There are 12 distinct 3D stages—including Cool the Lava, Burn the Goblin, Vent the Magma, Boulder Crush, Rescue Buddy, The Brass Bridge, Double Smite, The Twin Tanks, The Vault Chain, and Magma Cascade.</dd>
+          <dt>Why did cooling the lava early make the level unwinnable?</dt><dd>Some puzzles require directing lava onto a goblin or hazard first, then releasing water afterward to solidify the magma into a safe path. Cooling too early removes the weapon you needed.</dd>
+          <dt>Is there a time limit on pulling pins?</dt><dd>No. Pull to Survive is a pure logic puzzle—take all the time you need to trace every fluid flow and falling object before making a move.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../pull-to-survive/">Launch Pull to Survive Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../wreck-cash-smash/">← Previous: WRECK &amp; CASH</a>
+    <a href="../floor-flow/">Next guide: Floor Flow →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

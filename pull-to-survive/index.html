@@ -1,289 +1,206 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <meta name="theme-color" content="#fdf6eb" />
-  <title>PULL TO SURVIVE</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script src="platform-bridge.js"></script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Play Pull to Survive Online — Controls, Tips &amp; Guide | Oddventory</title>
+  <meta name="description" content="Pull brass pins in exact order to douse lava, crush goblins &amp; rescue your hero. Play instantly in your browser and read controls, tips, and FAQ on Oddventory." />
+  <link rel="canonical" href="https://oddventory.com/pull-to-survive/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Play Pull to Survive — Oddventory" />
+  <meta property="og:description" content="Pull brass pins in exact order to douse lava, crush goblins &amp; rescue your hero." />
+  <meta property="og:url" content="https://oddventory.com/pull-to-survive/" />
+  <meta property="og:image" content="https://oddventory.com/covers/pull-to-survive.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Pull to Survive","description":"Pull to Survive is a 12-stage handcrafted 3D pin puzzle carved in warm Nordic Birch, Danish Walnut, Teal Lacquer, and Royal Gold finishes. Study chambers filled with water, molten lava, boulders, goblins, and treasure, then pull brass pins in the exact logical order to eliminate hazards and guide your hero safely to the vault.","genre":"3D Physics Pin Puzzle","applicationCategory":"Game","operatingSystem":"Web Browser","url":"https://oddventory.com/pull-to-survive/","image":"https://oddventory.com/covers/pull-to-survive.jpg","author":{"@type":"Organization","name":"Novaspire"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .game-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    .game-head h1 { font-size: clamp(24px, 3.6vw, 36px); font-weight: 900; color: #f8fafc; letter-spacing: -.03em; line-height: 1.15; margin-top: 8px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .stage-shell { background: rgba(9, 13, 26, .92); border: 1px solid rgba(56, 189, 248, .28); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 22px 50px rgba(0, 0, 0, .48); }
+    .stage-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .stage-hint { font-size: 13px; color: #94a3b8; }
+    .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stage-frame-wrap { width: min(100%, 420px); aspect-ratio: 9 / 16; max-height: 76vh; background: #05070f; border-radius: 14px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .22); position: relative; }
+    .stage-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: #05070f; }
+    .related-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 14px; }
+    .rel-card { display: flex; flex-direction: column; background: rgba(9, 13, 26, .6); border: 1px solid rgba(148, 163, 184, .18); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; }
+    .rel-card:hover { border-color: rgba(56, 189, 248, .6); }
+    .rel-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .rel-body { padding: 12px 14px; }
+    .rel-body strong { color: #f8fafc; font-size: 15px; display: block; margin-bottom: 4px; }
+    .rel-body span { color: #94a3b8; font-size: 13px; }
+    .guide-callout { background: linear-gradient(135deg, rgba(6, 182, 212, .14), rgba(37, 99, 235, .14)); border: 1px solid rgba(56, 189, 248, .35); border-radius: 14px; padding: 18px; margin-top: 18px; }
+    .guide-callout h3 { margin-top: 0; color: #e0f2fe; }
+    @media(max-width:620px) {
+      .stage-shell { padding: 10px; border-radius: 14px; }
+      .stage-frame-wrap { width: 100%; max-height: 74vh; }
+    }
+  </style>
 </head>
 <body>
-  <div id="app" data-arc-game="pull-to-survive">
-    <!-- Arcade UI -->
-    <section class="arc-head" aria-label="Progress">
-      <div class="arc-bank"><i data-arc-id="cashWrap"></i></div>
-      <div class="arc-stage"><i data-arc-id="stageNum"></i></div>
-      <div class="arc-name"><i data-arc-id="stageTitleLabel"></i></div>
-      <div class="arc-menu"><i data-arc-id="lbBtn"></i><i data-arc-id="muteBtn"></i><i data-arc-id="retryBtn"></i><i data-arc-id="themesBtn"></i></div>
-      <div class="arc-life"></div>
-      <div class="arc-meter"><i data-arc-id="goalFill"></i></div>
-      <div class="arc-labels"><span><i data-arc-id="goalText"></i></span><span><i data-arc-id="goalReward"></i></span></div>
-      <div class="arc-active"><i data-arc-id="cueText"></i></div>
-      <div class="arc-extra"></div>
-    </section>
-    <div class="arc-ready" data-overlay="titleOverlay">
-      <div class="arc-brand">
-        <h1><span>Pull</span> to Survive</h1>
+<header class="site-header">
+  <a class="brand" href="../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../#games">Games</a>
+    <a href="../guides/">Strategy Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../">Oddventory</a> / <a href="../guides/">Games</a> / <span>Pull to Survive</span></nav>
 
-      </div>
-      <div class="arc-tip"><strong>Tap a pin to pull it</strong></div>
-    </div>
-    <!-- End Arcade UI -->
-    <canvas id="gameCanvas"></canvas>
-    <canvas id="fxCanvas"></canvas>
-
-    <div id="hud">
-      <!-- Top Editorial Bar (Scandinavian Ivory & Walnut Minimal Craft) -->
-      <header class="hud-top">
-        <!-- Top-Left: Stage + Cash + Streak -->
-        <div class="hud-left">
-          <div class="craft-pill stage-cash-pill">
-            <div class="stage-row">
-              <span class="stage-dot" aria-hidden="true"></span>
-              <span id="stageNum" class="stage-num num">STAGE 01</span>
-            </div>
-            <div id="cashWrap" class="cash-row">
-              <svg class="coin-svg" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" fill="#e8ab32" stroke="#8a5a12" stroke-width="2"/>
-                <circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff3c4" stroke-width="1.3" stroke-opacity="0.7"/>
-                <path d="M12 7v10M14.3 9.5c0-1.1-1-1.8-2.3-1.8s-2.3.7-2.3 1.7c0 1.1.9 1.5 2.3 1.8 1.4.4 2.4.8 2.4 2 0 1.2-1 2-2.4 2s-2.4-.8-2.4-2" fill="none" stroke="#5c3908" stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
-              <span id="cashVal" class="cash-val num">$0</span>
-            </div>
-          </div>
-          <div id="streakBadge" class="streak-badge hidden">
-            <svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true">
-              <path d="M10.5 2L4 11.2h5.2L8.5 18l7.5-9.6h-5.3L10.5 2z" fill="currentColor"/>
-            </svg>
-            <span id="streakText" class="num">x2 STREAK</span>
-          </div>
-        </div>
-
-        <!-- Top-Center: 1-Line Puzzle Cue / Micro-Goal Pill -->
-        <div class="hud-center">
-          <div id="cuePill" class="cue-pill">
-            <span id="cueText" class="cue-text">TAP A BRASS PIN TO PULL</span>
-          </div>
-          <div id="goalChip" class="goal-chip">
-            <div id="goalFill" class="goal-fill"></div>
-            <svg class="goal-ico" viewBox="0 0 20 20" width="12" height="12" aria-hidden="true">
-              <path d="M10 1.8l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z" fill="#c85a3a"/>
-            </svg>
-            <span id="goalText" class="goal-text">Pull 6 Pins · 0/6</span>
-            <span id="goalReward" class="goal-reward num">+$150</span>
-          </div>
-        </div>
-
-        <!-- Top-Right: Crisp Circular SVG Craft Buttons -->
-        <div class="hud-right">
-          <button id="retryBtn" class="circle-btn retry-btn" type="button" aria-label="Retry Stage" title="Retry Stage">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M4.5 11.5a7.5 7.5 0 1 1 2.1 5.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-              <path d="M4.5 6.5v5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          <button id="themesBtn" class="circle-btn" type="button" aria-label="Wood Themes" title="Wood Themes">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 2.2 2.2 0 0 1 1.6-3.7h1.4A4.2 4.2 0 0 0 21 9.2C21 5.8 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <circle cx="8.5" cy="10.5" r="1.2" fill="currentColor"/>
-              <circle cx="11.5" cy="7.5" r="1.2" fill="currentColor"/>
-              <circle cx="15.5" cy="9" r="1.2" fill="currentColor"/>
-            </svg>
-          </button>
-          <button id="lbBtn" class="circle-btn" type="button" aria-label="Leaderboard" title="Leaderboard">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M7 6H4.5a2 2 0 0 0 0 4H7M17 6h2.5a2 2 0 0 1 0 4H17M12 14v4M8.5 20h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </button>
-          <button id="muteBtn" class="circle-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">
-            <svg id="soundOnIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M4.5 9.5h4L13.5 5.2v13.6l-5-4.3h-4z" fill="currentColor"/>
-              <path d="M16.8 8.6a4.8 4.8 0 0 1 0 6.8M19.3 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M4.5 9.5h4L13.5 5.2v13.6l-5-4.3h-4z" fill="currentColor"/>
-              <path d="M16.5 9l4.8 6M21.3 9l-4.8 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- Frameless Title Banner (Auto-fades on First Pin Tap/Drag) -->
-      <div id="titleOverlay" class="title-overlay">
-        <div class="title-kicker">NORDIC WOODCRAFT PUZZLE</div>
-        <h1 class="title-main">PULL TO SURVIVE</h1>
-        <div class="title-cue">
-          <svg viewBox="0 0 24 18" width="20" height="15" aria-hidden="true">
-            <circle cx="6.5" cy="9" r="4.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
-            <path d="M10.7 9H21M17.5 5.5L21 9l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span>TAP OR DRAG A BRASS PIN</span>
-        </div>
-      </div>
-
-      <!-- Bottom Contextual Hint / Quick Fail Strip (Never Covers the Box) -->
-      <footer class="hud-bottom">
-        <div id="toastBanner" class="toast-banner hidden">
-          <span id="toastText">GOAL COMPLETE · +$150</span>
-        </div>
-
-        <div id="failStrip" class="fail-strip hidden">
-          <div class="fail-msg-row">
-            <svg class="fail-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M12 3L2.8 19.5h18.4L12 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
-              <path d="M12 9.5v4.5M12 16.8v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-            <div class="fail-text-col">
-              <div id="failTitle" class="fail-title">WRONG ORDER!</div>
-              <div id="failHint" class="fail-hint">COOL THE LAVA WITH WATER FIRST!</div>
-            </div>
-          </div>
-          <button id="failRetryBtn" class="btn-primary fail-retry-btn" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path d="M4.5 11.5a7.5 7.5 0 1 1 2.1 5.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
-              <path d="M4.5 6.5v5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span>RETRY</span>
-          </button>
-        </div>
-
-        <div id="stageSubtitle" class="stage-subtitle">
-          <span id="stageTitleLabel">01 · COOL THE LAVA</span>
-        </div>
-      </footer>
-    </div>
-
-    <!-- Edit Mode Banner -->
-    <div id="editBanner" class="edit-banner hidden">STUDIO EDIT MODE</div>
-
-    <!-- Stage Clear Modal -->
-    <div id="winModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Stage Clear">
-      <div class="craft-modal win-modal">
-        <div class="modal-eyebrow" id="winKicker">STAGE 01 CLEARED</div>
-        <h2 class="modal-title" id="winTitle">MASTERFUL PULL!</h2>
-        <div id="winStreakTag" class="win-streak-tag hidden">x2 GENIUS STREAK</div>
-
-        <div class="win-stats-grid">
-          <div class="stat-tile">
-            <span class="stat-lbl">STAGE GOLD</span>
-            <span id="winGoldVal" class="stat-val num">+$180</span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-lbl">STREAK BONUS</span>
-            <span id="winBonusVal" class="stat-val accent num">+$60</span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-lbl">TREASURY</span>
-            <span id="winBankVal" class="stat-val num">$240</span>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <button id="winShareBtn" class="btn-secondary" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
-              <circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
-              <circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <span>SHARE</span>
-          </button>
-          <button id="nextStageBtn" class="btn-primary btn-grow" type="button">
-            <span>NEXT STAGE</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        </div>
+  <section class="game-head">
+    <div>
+      <span class="pill-tag">3D PIN PUZZLE · 12 STAGES</span>
+      <h1>Pull to Survive</h1>
+      <div class="meta-row">
+        <span>Genre: <strong>3D Physics Pin Puzzle</strong></span>
+        <span>·</span>
+        <span>Mode: <strong>Single Player</strong></span>
+        <span>·</span>
+        <span>Session: <strong>1–2 min per stage</strong></span>
       </div>
     </div>
+    <a class="btn-secondary" href="../guides/pull-to-survive/">Read Full Strategy Guide</a>
+  </section>
 
-    <!-- Wood Diorama Themes Modal -->
-    <div id="themesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Wood Themes">
-      <div class="craft-modal">
-        <div class="modal-head">
-          <div>
-            <div class="modal-eyebrow">WORKSHOP FINISHES</div>
-            <h2 class="modal-title">TOY-BOX THEMES</h2>
-          </div>
-          <button id="themesCloseBtn" class="close-btn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-        <div class="themes-wallet">
-          <span>AVAILABLE FUNDS</span>
-          <strong id="themesCashVal" class="num">$0</strong>
-        </div>
-        <div id="themesGrid" class="themes-grid"></div>
+  <section class="stage-shell" aria-label="Playable game stage">
+    <div class="stage-bar">
+      <span class="stage-hint">Click inside the game frame to play with keyboard or touch controls.</span>
+      <div class="stage-actions">
+        <button class="btn-secondary" id="fsBtn" type="button">Fullscreen</button>
+        <button class="btn-secondary" id="reloadBtn" type="button">Restart</button>
+        <a class="btn-secondary" href="#how-to-play">Controls &amp; Tips ↓</a>
       </div>
     </div>
-
-    <!-- Leaderboard Modal -->
-    <div id="lbModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Leaderboard">
-      <div class="craft-modal">
-        <div class="modal-head">
-          <div>
-            <div class="modal-eyebrow">CRAFT GUILD RANKINGS</div>
-            <h2 class="modal-title">LEADERBOARD</h2>
-          </div>
-          <button id="lbCloseBtn" class="close-btn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-
-        <div class="profile-strip">
-          <div class="profile-cell">
-            <span class="profile-lbl">STAGES</span>
-            <strong id="statBestStage" class="num">0</strong>
-          </div>
-          <div class="profile-cell">
-            <span class="profile-lbl">STREAK</span>
-            <strong id="statBestStreak" class="num">0</strong>
-          </div>
-          <div class="profile-cell">
-            <span class="profile-lbl">EARNED</span>
-            <strong id="statTotalCash" class="num">$0</strong>
-          </div>
-        </div>
-
-        <div id="lbList" class="lb-list"></div>
-
-        <div class="modal-actions">
-          <button id="lbShareBtn" class="btn-secondary" type="button">SHARE CARD</button>
-          <button id="lbDoneBtn" class="btn-primary btn-grow" type="button">BACK TO BOX</button>
-        </div>
-      </div>
+    <div class="stage-frame-wrap" id="stageWrap">
+      <iframe id="gameFrame" src="../play/pull-to-survive/" title="Play Pull to Survive" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>
     </div>
+    <noscript>
+      <p style="color:#fde047;font-size:14px">JavaScript is required to run Pull to Survive in the browser. You can still read our complete <a href="../guides/pull-to-survive/">Pull to Survive strategy guide</a> below.</p>
+    </noscript>
+  </section>
 
-    <!-- Share Card Modal -->
-    <div id="shareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Share Card">
-      <div class="craft-modal share-modal">
-        <div class="modal-head">
-          <div>
-            <div class="modal-eyebrow">DIORAMA POSTCARD</div>
-            <h2 class="modal-title">SHARE YOUR RUN</h2>
-          </div>
-          <button id="shareCloseBtn" class="close-btn" type="button" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-        <img id="sharePreview" class="share-preview" alt="Pull to Survive Share Card" />
-        <div class="modal-actions">
-          <button id="shareNativeBtn" class="btn-primary btn-grow" type="button">SHARE POSTCARD</button>
-        </div>
-      </div>
+  <article id="how-to-play" class="panel">
+    <h2>About Pull to Survive</h2>
+    <p>Pull to Survive is a 12-stage handcrafted 3D pin puzzle carved in warm Nordic Birch, Danish Walnut, Teal Lacquer, and Royal Gold finishes. Study chambers filled with water, molten lava, boulders, goblins, and treasure, then pull brass pins in the exact logical order to eliminate hazards and guide your hero safely to the vault.</p>
+
+    <h3>Controls (Desktop &amp; Mobile)</h3>
+    <table class="ctrl-table">
+      <tbody>
+        <tr><th>Touch / Mouse</th><td>Tap or drag any brass pin to slide it out of its socket and release water, lava, stones, or characters; use Retry to reset a stage immediately.</td></tr>
+        <tr><th>Keyboard</th><td>Operate pins directly with mouse or trackpad clicks and drags while inspecting each chamber at your own pace.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Quick Starter Tips</h3>
+    <ul>
+      <li>Always read the puzzle backwards from the treasure and hero before pulling your first pin.</li>
+      <li>Let water cool lava into solid stone—except when you still need that molten lava to eliminate a goblin first.</li>
+      <li>Wait for every drop of fluid or falling boulder to settle completely before pulling the next brass pin.</li>
+    </ul>
+
+    <div class="guide-callout">
+      <h3>Deep-Dive Walkthrough: Working Backwards Through All 12 3D Brass-Pin Puzzles</h3>
+      <p>Every stage in Pull to Survive—from Cool the Lava to Magma Cascade—has a clean causal chain. Players get stuck almost exclusively by pulling an obvious upper pin first instead of tracing which hazard must disappear before the hero can move.</p>
+      <a class="btn-primary" href="../guides/pull-to-survive/">Open Full Pull to Survive Guide</a>
     </div>
+  </article>
+
+  <section class="panel" aria-labelledby="game-faq">
+    <h2 id="game-faq">Pull to Survive FAQ</h2>
+    <dl class="faq-list">
+      <dt>How many handcrafted stages are in Pull to Survive?</dt><dd>There are 12 distinct 3D stages—including Cool the Lava, Burn the Goblin, Vent the Magma, Boulder Crush, Rescue Buddy, The Brass Bridge, Double Smite, The Twin Tanks, The Vault Chain, and Magma Cascade.</dd>
+      <dt>Why did cooling the lava early make the level unwinnable?</dt><dd>Some puzzles require directing lava onto a goblin or hazard first, then releasing water afterward to solidify the magma into a safe path. Cooling too early removes the weapon you needed.</dd>
+      <dt>Is there a time limit on pulling pins?</dt><dd>No. Pull to Survive is a pure logic puzzle—take all the time you need to trace every fluid flow and falling object before making a move.</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="more-games">
+    <h2 id="more-games">More Original Games on Oddventory</h2>
+    <div class="related-grid">
+      <a class="rel-card" href="../floor-flow/">
+        <img src="../covers/floor-flow.jpg" alt="Floor Flow" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>Floor Flow</strong><span>3D Elevator Action Roguelike</span></div>
+      </a>
+      <a class="rel-card" href="../time-looter/">
+        <img src="../covers/time-looter.jpg" alt="TIME LOOTER" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>TIME LOOTER</strong><span>3D Slow-Mo Tactical Shooter</span></div>
+      </a>
+      <a class="rel-card" href="../capy-post/">
+        <img src="../covers/capy-post.webp" alt="CAPY POST: Lava Express" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>CAPY POST: Lava Express</strong><span>3D Lane Runner</span></div>
+      </a>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../">Home</a>
+    <a href="../guides/">Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy Policy</a>
+    <a href="../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
   </div>
-
-  <script src="three-lite.js"></script>
-  <script src="game.js"></script>
+</footer>
+<script>
+(() => {
+  const frame = document.getElementById('gameFrame');
+  const wrap = document.getElementById('stageWrap');
+  document.getElementById('fsBtn')?.addEventListener('click', () => {
+    const target = frame?.requestFullscreen ? frame : wrap;
+    target?.requestFullscreen?.().catch(() => {});
+  });
+  document.getElementById('reloadBtn')?.addEventListener('click', () => {
+    if (frame) frame.src = frame.src;
+  });
+})();
+</script>
 </body>
 </html>

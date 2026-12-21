@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TURF HEIST.io guide · Oddventory</title>
-<meta name="description" content="How to take territory without losing your trail. Drag to steer out of your color, draw a loop, then cross back into your territory.">
-<link rel="canonical" href="https://oddventory.com/guides/turf-heist-io/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../turf-heist-io/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/turf-heist-io.jpg" alt="TURF HEIST.io"><h1>TURF HEIST.io</h1>
-<h2>How to take territory without losing your trail</h2><p>Drag to steer out of your color, draw a loop, then cross back into your territory. Start with a short hook beside home. Your trail is exposed until the loop closes.</p>
-<p>Turn toward a vault when the nearest rival moves away. Include it inside the next loop. Cut the corner on the way back if an opponent begins following your line.</p>
-<p>Keep Dash Shield in reserve for the crossing home. A long thin claim gives a rival more time to cut your trail. Widen a safe patch with short loops and use it as a starting point for the next heist.</p>
-<a class="play" href="../../turf-heist-io/">Play TURF HEIST.io</a></main>
-<footer><a href="../mutant-garden/">Next guide · MUTANT GARDEN</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TURF HEIST.io Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Safe Territory Expansion, Vault Raids, and Trail-Slicing Tactics. In TURF HEIST.io, greed kills far more runs than bad reflexes. Because your own glowing trail is an instant weak point until you re-enter your co" />
+  <link rel="canonical" href="https://oddventory.com/guides/turf-heist-io/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="TURF HEIST.io Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Safe Territory Expansion, Vault Raids, and Trail-Slicing Tactics" />
+  <meta property="og:url" content="https://oddventory.com/guides/turf-heist-io/" />
+  <meta property="og:image" content="https://oddventory.com/covers/turf-heist-io.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"TURF HEIST.io Guide: Safe Territory Expansion, Vault Raids, and Trail-Slicing Tactics","description":"In TURF HEIST.io, greed kills far more runs than bad reflexes. Because your own glowing trail is an instant weak point until you re-enter your color, mastering loop geometry and Dash Shield discipline is the key to climbing from Rookie to Turf God.","image":"https://oddventory.com/covers/turf-heist-io.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/turf-heist-io/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>TURF HEIST.io</span></nav>
+  <article>
+    <span class="pill-tag">Territory Capture .io Arena · 2–4 min per match</span>
+    <h1>TURF HEIST.io: Safe Territory Expansion, Vault Raids, and Trail-Slicing Tactics</h1>
+    <p class="lead">In TURF HEIST.io, greed kills far more runs than bad reflexes. Because your own glowing trail is an instant weak point until you re-enter your color, mastering loop geometry and Dash Shield discipline is the key to climbing from Rookie to Turf God.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/turf-heist-io.jpg" alt="TURF HEIST.io" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>TURF HEIST.io challenges you to expand your glowing territory across a neon arena contested by eight agile rivals. Carve loops out from home to claim land, capture golden treasure vaults, slice exposed enemy trails for explosive coin showers, and pop Dash Shield to escape ambushes as you climb from Rookie to Turf God.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Drag to steer smoothly outside your colored turf and loop back inside to claim land; tap the Dash Shield button when an opponent threatens your exposed trail.</td></tr>
+          <tr><th>Keyboard</th><td>Steer with Arrow keys or WASD and press Space to trigger Dash Shield (7.5-second base cooldown).</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../turf-heist-io/">Play TURF HEIST.io</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Building an Anchor Patch Before Extending Outward</h2>
+      <p>Eight AI rivals (like Viper, Apex, Mantis, and Phantom) patrol the arena simultaneously. On spawn, resist the urge to draw a giant rectangle across the center of the map. Instead, carve two or three short, curved hooks hugging one border of your starting patch to build a wide, rounded home base.</p>
+      <p>A compact square or rounded block gives you dozens of nearby re-entry points from any angle. By contrast, a skinny peninsula forces you to travel all the way back to a single choke point where any alert rival can slice your trail.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Timing Golden Vault Captures and Trail Intercepts</h2>
+      <p>Golden treasure vaults deliver massive cash injections and rank progress, making them magnets for rival traffic. Before stepping out toward a vault, scan the minimap and perimeter for the closest enemy head. Only commit once they turn away or enter a fight elsewhere, then swing tightly around the vault and cut the inside corner straight back to safety.</p>
+      <p>When hunting kills, avoid chasing a rival from directly behind—they will reach home first. Angle across the midpoint of their exposed ribbon to cut them off perpendicularly, then scoop the coin fountain and bank back into your turf before a third player punishes your own extended line.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Dash Shield Discipline and Upgrade Path</h2>
+      <p>Dash Shield starts on a 7.5-second cooldown and is your ultimate insurance policy. Never burn Dash just to cross empty space faster unless you are stealing a contested Crown Bounty or vault. Save it for the final stretch home whenever a rival turns sharply toward your tail.</p>
+      <p>Between runs, prioritize DASH CD first to maximize how often you can pull off aggressive heists safely, followed by START TURF to skip the fragile opening seconds and MAGNET to collect scattered kill coins without widening your turning radius.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Open every match with tight, short loops right beside your home patch—a long thin ribbon invites rivals to cut you in half.</li>
+          <li>Time vault runs for the exact second the nearest rival turns away, then enclose the golden vault inside a compact loop.</li>
+          <li>Keep Dash Shield off cooldown whenever you venture far from your safe zone so you can sprint home untouched.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>How do I eliminate rivals in TURF HEIST.io?</dt><dd>Cross directly over any rival’s exposed trail while they are outside their own territory. Cutting their tail eliminates them instantly and erupts into a coin fountain.</dd>
+          <dt>What ranks can I evolve through during a match?</dt><dd>Growing your territory percentage evolves your title from ROOKIE through RAIDER, BOSS, KING, EMPEROR, and finally TURF GOD.</dd>
+          <dt>Which upgrades give the best return between matches?</dt><dd>DASH CD reduces your 7.5-second escape cooldown and saves the most runs; START TURF widens your opening safe zone, and MAGNET pulls loose vault coins cleanly as you turn.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../turf-heist-io/">Launch TURF HEIST.io Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../bluff-gate/">← Previous: Bluff Gate</a>
+    <a href="../mutant-garden/">Next guide: MUTANT GARDEN →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

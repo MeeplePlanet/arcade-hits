@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SWARM KING.io guide · Oddventory</title>
-<meta name="description" content="How a small swarm survives the opening. Drag or use WASD to gather loose recruits.">
-<link rel="canonical" href="https://oddventory.com/guides/swarm-king-io/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../swarm-king-io/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/swarm-king-io.jpg" alt="SWARM KING.io"><h1>SWARM KING.io</h1>
-<h2>How a small swarm survives the opening</h2><p>Drag or use WASD to gather loose recruits. Travel in an arc around the nearest group so you can collect the next row without turning the whole swarm back on itself.</p>
-<p>Compare the counts above nearby groups before moving in. Absorb a smaller rival at the edge of the arena, where a third group is less likely to join the fight.</p>
-<p>Use Berserk when recruits and chests are close together. The extra reach is most useful in a busy patch. Move away from an Apex predator until the next evolution gives your swarm a better chance.</p>
-<a class="play" href="../../swarm-king-io/">Play SWARM KING.io</a></main>
-<footer><a href="../wreck-cash-smash/">Next guide · WRECK & CASH</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SWARM KING.io Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Opening Crowd Routing, Evolution Thresholds, and Boss Takedowns. In SWARM KING.io, momentum snowballs faster than in almost any other arena game. Surviving the first twenty seconds without colliding into a larg" />
+  <link rel="canonical" href="https://oddventory.com/guides/swarm-king-io/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="SWARM KING.io Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Opening Crowd Routing, Evolution Thresholds, and Boss Takedowns" />
+  <meta property="og:url" content="https://oddventory.com/guides/swarm-king-io/" />
+  <meta property="og:image" content="https://oddventory.com/covers/swarm-king-io.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"SWARM KING.io Guide: Opening Crowd Routing, Evolution Thresholds, and Boss Takedowns","description":"In SWARM KING.io, momentum snowballs faster than in almost any other arena game. Surviving the first twenty seconds without colliding into a larger rival squad sets you up to cascade straight from Bronze Recruit to Galaxy God.","image":"https://oddventory.com/covers/swarm-king-io.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/swarm-king-io/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>SWARM KING.io</span></nav>
+  <article>
+    <span class="pill-tag">Crowd Brawler &amp; Evolution .io · 2–4 min per battle</span>
+    <h1>SWARM KING.io: Opening Crowd Routing, Evolution Thresholds, and Boss Takedowns</h1>
+    <p class="lead">In SWARM KING.io, momentum snowballs faster than in almost any other arena game. Surviving the first twenty seconds without colliding into a larger rival squad sets you up to cascade straight from Bronze Recruit to Galaxy God.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/swarm-king-io.jpg" alt="SWARM KING.io" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>SWARM KING.io drops your starter squad into an ancient-to-cosmic arena packed with loose recruits, treasure chests, eight rival armies, and Colosseum bosses like Minotaur Rex. Sweep up followers to evolve live from Bronze Recruit to Galaxy God, pop Berserk in dense clusters, and absorb smaller squads in explosive coin showers.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Drag to steer your crowd smoothly across the arena; tap the Berserk button when off cooldown to surge speed and magnet reach.</td></tr>
+          <tr><th>Keyboard</th><td>Steer with WASD or Arrow keys and press Space to trigger Berserk (8.5-second base cooldown).</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../swarm-king-io/">Play SWARM KING.io</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Arc Movement and Opening Recruit Farming</h2>
+      <p>Sharp 180-degree reversals fold your crowd back on itself and waste recruitment reach. Instead, sweep in smooth wide arcs through rows of neutral recruits while steering toward glowing chests along the arena perimeter.</p>
+      <p>Eight named rival squads (Sparta, Athens, Corinth, Delphi, Troy, Rhodes, Thebes, Argos, Crete, and Olympia rotate in the arena) fight each other constantly. Let two big squads clash in the center while you grow uncontested on the flank, then sweep in to scoop the weakened survivor.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Reading Squad Counts and Picking Winning Fights</h2>
+      <p>Every army displays its live unit count overhead. Only engage when you hold a clear numerical advantage—or when a higher evolution tier (Iron Hoplite, Silver Knight, Solar Paladin, Cyber Champion, Galaxy God) gives you decisive power over an equal-sized crowd.</p>
+      <p>Trap smaller rivals against the outer arena wall where they cannot loop around you and where third-party predators are less likely to ambush your flank mid-fight.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Berserk Windows, Bosses, and Upgrade Order</h2>
+      <p>Your Berserk ability sits on an 8.5-second cooldown and boosts speed and pull range at once. Trigger it when entering a dense pocket of loose recruits and chests so you hit your next evolution threshold in one burst, or to overrun a fleeing rival before they reach reinforcements.</p>
+      <p>Before challenging Colosseum bosses like Minotaur Rex, build a comfortable unit cushion so boss hits cannot drop you below nearby AI squads. Between matches, buy START SQUAD first for safer openings, then alternate MOVE SPEED and MAGNET RADIUS.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Move in wide sweeping arcs rather than sharp U-turns so your trailing units stay grouped tightly around loose recruits.</li>
+          <li>Always compare the headcount badge above nearby squads before clashing—pick off smaller armies near the arena edge away from third parties.</li>
+          <li>Save Berserk for busy patches where loose recruits and treasure chests sit together, or to finish an isolated rival cleanly.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>What are all the evolution tiers in SWARM KING.io?</dt><dd>As your crowd grows, your army evolves live through six tiers: Bronze Recruit, Iron Hoplite, Silver Knight, Solar Paladin, Cyber Champion, and Galaxy God.</dd>
+          <dt>How should I handle Apex predators or Minotaur Rex early on?</dt><dd>Give much larger squads and bosses wide clearance until your headcount and evolution tier catch up—loop along the outer edge to recruit stray units and open uncontested chests first.</dd>
+          <dt>Which upgrades should I prioritize in the shop?</dt><dd>START SQUAD gives you an immediate headcount edge in the critical opening ten seconds; MOVE SPEED helps you out-rotate rival armies, and MAGNET RADIUS vacuums recruits cleanly on wide arcs.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../swarm-king-io/">Launch SWARM KING.io Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../slap-steal-gods/">← Previous: SLAP &amp; STEAL</a>
+    <a href="../wreck-cash-smash/">Next guide: WRECK &amp; CASH →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

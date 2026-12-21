@@ -1,3 +1,2 @@
 User-agent: *
-Allow: /
-Sitemap: https://oddventory.com/sitemap.xml
+Disallow: /

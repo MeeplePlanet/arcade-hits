@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BLACK HOLE.io: CITY SWALLOW guide · Oddventory</title>
-<meta name="description" content="How to beat the Golden Titan. Drag the hole or steer with the arrow keys.">
-<link rel="canonical" href="https://oddventory.com/guides/black-hole-io/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../black-hole-io/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW"><h1>BLACK HOLE.io: CITY SWALLOW</h1>
-<h2>How to beat the Golden Titan</h2><p>Drag the hole or steer with the arrow keys. Sweep the sidewalks for cones and benches. When trees start sinking, cut across a park. The size meter tells you when to move back to the road for cars.</p>
-<p>Sunny Suburbs gives you 45 seconds to collect ammunition. At level six you can call the boss early. Stay out if there are towers nearby. A few large buildings are worth more in the fight than a long row of cones.</p>
-<p>Press and hold during the fight to launch your haul, strongest objects first. Spend your earnings on a wider starting hole if you struggle to reach cars, or a stronger magnet if you keep leaving items behind. Clear the harbor and the citadel to finish the tour. Endless opens after the third boss.</p>
-<a class="play" href="../../black-hole-io/">Play BLACK HOLE.io</a></main>
-<footer><a href="../gate-rush/">Next guide · GATE RUSH</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BLACK HOLE.io: CITY SWALLOW Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Three-City Tour Walkthrough: Scaling Fast and Defeating the Golden Titan. Every round of BLACK HOLE.io: CITY SWALLOW splits cleanly into two halves: a 45-second growth sprint across six size tiers (Tiny, Street, Cruiser" />
+  <link rel="canonical" href="https://oddventory.com/guides/black-hole-io/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="BLACK HOLE.io: CITY SWALLOW Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Three-City Tour Walkthrough: Scaling Fast and Defeating the Golden Titan" />
+  <meta property="og:url" content="https://oddventory.com/guides/black-hole-io/" />
+  <meta property="og:image" content="https://oddventory.com/covers/black-hole-io.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"BLACK HOLE.io: CITY SWALLOW Guide: Three-City Tour Walkthrough: Scaling Fast and Defeating the Golden Titan","description":"Every round of BLACK HOLE.io: CITY SWALLOW splits cleanly into two halves: a 45-second growth sprint across six size tiers (Tiny, Street, Cruiser, District, Skyline, Titan) followed by a 14-second boss barrage. Winning consistently comes down to knowing exactly when to leave small street clutter behind.","image":"https://oddventory.com/covers/black-hole-io.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/black-hole-io/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>BLACK HOLE.io: CITY SWALLOW</span></nav>
+  <article>
+    <span class="pill-tag">3D City-Swallowing .io · 2–3 min per city</span>
+    <h1>BLACK HOLE.io: CITY SWALLOW: Three-City Tour Walkthrough: Scaling Fast and Defeating the Golden Titan</h1>
+    <p class="lead">Every round of BLACK HOLE.io: CITY SWALLOW splits cleanly into two halves: a 45-second growth sprint across six size tiers (Tiny, Street, Cruiser, District, Skyline, Titan) followed by a 14-second boss barrage. Winning consistently comes down to knowing exactly when to leave small street clutter behind.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>BLACK HOLE.io: CITY SWALLOW is a three-city campaign where you start as a tiny vortex swallowing traffic cones and grow into a skyscraper-devouring Titan. After each 45-second harvest phase, you launch everything you swallowed directly at a towering mech boss—beating all three cities unlocks Endless mode.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Drag to glide your black hole across the city; tap the Frenzy button when charged; press and hold during the boss fight to fire swallowed props.</td></tr>
+          <tr><th>Keyboard</th><td>Steer with Arrow keys or WASD, trigger Frenzy when full, and hold Space or mouse button during the boss showdown to unleash your haul.</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../black-hole-io/">Play BLACK HOLE.io</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Optimal Prop Progression From Tiny to Titan</h2>
+      <p>At LV 1 (Tiny, 3.3m), wasting five seconds orbiting a car you cannot swallow yet stalls your entire match. Hug the nearest sidewalk immediately to chain traffic cones, fire hydrants, trash bins, and park benches. Each rapid string builds your Combo multiplier and charges the Frenzy suction ring.</p>
+      <p>The moment your meter crosses into Street and Cruiser tiers, pivot off the curb into parks and parking lots where trees, vans, and sedans sit closely packed. By District and Skyline tiers, ignore small street props altogether and sweep straight down dense apartment blocks—every tower you drop adds massive weight to your boss ammunition.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Managing Rivals, Frenzy Timing, and Early Boss Calls</h2>
+      <p>Five AI competitors (such as Nova, Kai, Luna, Milo, and Rex) compete for the same city blocks. Never contest a cluster with a hole visibly wider than yours; swing to the opposite quadrant, trigger Frenzy suction when surrounded by medium props, and come back to devour rivals once you outgrow them.</p>
+      <p>Reaching Max Level (LV 6) lights up the Fight Boss Now button. Resist hitting it immediately if 10 seconds remain and an untouched skyscraper row sits right beside you. A handful of high-rise towers deal dramatically more boss damage than dozens of cones.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Boss Barrage and Upgrade Priorities Across Suburbs, Harbor, and Citadel</h2>
+      <p>When the Crimson Mech or later city guardians appear, press and hold right away so your heaviest buildings fire first while your full 14-second window is active. Watch the Boss HP bar: if you finish within 10% of a knockout, a single extra building or one upgrade tier will usually flip the next run into a clean victory.</p>
+      <p>Spend bank cash strategically between attempts. Early on, SIZE accelerates your jump from cones to vehicles, which snowballs everything else. Once you comfortably reach Skyline tier in Suburbs and Harbor, balance MAGNET (to pull tightly packed towers cleanly) and SPEED (to traverse the wider Citadel map before time expires).</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Sweep sidewalks first for traffic cones, hydrants, bins, and benches, then cut through parks as soon as bushes and trees start dropping.</li>
+          <li>Hitting LV 6 lets you summon the boss early, but stay out a few extra seconds if skyscrapers are within reach—buildings hit far harder than cones.</li>
+          <li>During the 14-second boss phase, hold fire continuously to launch your largest stored objects first.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>How many cities and bosses are in the campaign?</dt><dd>The campaign tour spans three stages—Sunny Suburbs, Harbor, and Citadel—ending with the Golden Titan boss. Clearing all three unlocks Endless mode on the title screen.</dd>
+          <dt>What are the best upgrades to prioritize between runs?</dt><dd>Upgrade SIZE if you struggle to reach cars and medium props early, MAGNET if objects frequently clip the edge of your rim without falling in, and SPEED to outrun larger rival holes like Nova and Rex.</dd>
+          <dt>Can rival black holes eliminate me?</dt><dd>Yes. Five AI rivals roam each city. If a larger rival swallows you, you respawn after 2.5 seconds with a brief 2× Revenge boost—avoid bigger holes until your level meter passes theirs.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../black-hole-io/">Launch BLACK HOLE.io Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../moon-mine/">← Previous: MOON MINE</a>
+    <a href="../gate-rush/">Next guide: GATE RUSH →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

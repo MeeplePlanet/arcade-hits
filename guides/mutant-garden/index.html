@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MUTANT GARDEN: STORM HARVEST guide · Oddventory</title>
-<meta name="description" content="Choosing which plants to leave in a storm. Choose a seed from the tray and tap an empty plot.">
-<link rel="canonical" href="https://oddventory.com/guides/mutant-garden/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../mutant-garden/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/mutant-garden.jpg" alt="MUTANT GARDEN: STORM HARVEST"><h1>MUTANT GARDEN: STORM HARVEST</h1>
-<h2>Choosing which plants to leave in a storm</h2><p>Choose a seed from the tray and tap an empty plot. Start with inexpensive crops in adjacent plots so you can sweep across a whole row when it ripens.</p>
-<p>Leave a few ripe plants in place as the weather changes. A mutation can make them more valuable. Harvest the rest to fund the next planting, then watch the remaining plots for pests and blight.</p>
-<p>Swipe across threats before collecting your most valuable plants. Harvesting and swatting build storm charge. Save the charged storm until you have several plants ready so that one weather event can affect more of the garden.</p>
-<a class="play" href="../../mutant-garden/">Play MUTANT GARDEN</a></main>
-<footer><a href="../abyss-fisch/">Next guide · ABYSS FISCH</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MUTANT GARDEN: STORM HARVEST Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Weather Timing, Mutation Stacking, and Blight Defense Guide. MUTANT GARDEN: STORM HARVEST rewards patience with restraint. Harvesting everything on sight leaves millions on the table, while holding every ri" />
+  <link rel="canonical" href="https://oddventory.com/guides/mutant-garden/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="MUTANT GARDEN: STORM HARVEST Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Weather Timing, Mutation Stacking, and Blight Defense Guide" />
+  <meta property="og:url" content="https://oddventory.com/guides/mutant-garden/" />
+  <meta property="og:image" content="https://oddventory.com/covers/mutant-garden.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"MUTANT GARDEN: STORM HARVEST Guide: Weather Timing, Mutation Stacking, and Blight Defense Guide","description":"MUTANT GARDEN: STORM HARVEST rewards patience with restraint. Harvesting everything on sight leaves millions on the table, while holding every ripe crop greedily lets Blight pests wipe out your best plots. The secret is splitting your garden into cash-flow rows and mutation rows.","image":"https://oddventory.com/covers/mutant-garden.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/mutant-garden/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>MUTANT GARDEN: STORM HARVEST</span></nav>
+  <article>
+    <span class="pill-tag">Risk-Reward Storm Farming · 3–6 min per harvest cycle</span>
+    <h1>MUTANT GARDEN: STORM HARVEST: Weather Timing, Mutation Stacking, and Blight Defense Guide</h1>
+    <p class="lead">MUTANT GARDEN: STORM HARVEST rewards patience with restraint. Harvesting everything on sight leaves millions on the table, while holding every ripe crop greedily lets Blight pests wipe out your best plots. The secret is splitting your garden into cash-flow rows and mutation rows.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/mutant-garden.jpg" alt="MUTANT GARDEN: STORM HARVEST" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>MUTANT GARDEN: STORM HARVEST turns cozy crop farming into a tense risk-reward jackpot hunt. Plant exotic seeds from Carrots to Galaxy Pumpkins, hold ripe crops through 22-second weather shifts—Thunderstorms, Rainbow Rain, Blood Moons, and Meteor Showers—for up to 50× mutations, and swat Blight pests before they ruin your harvest.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Select a seed from the bottom tray and tap empty soil plots to plant; swipe across ripe crops to harvest or across Blight pests to swat them; tap the charged Storm button to unleash weather.</td></tr>
+          <tr><th>Keyboard</th><td>Use mouse or trackpad clicks and swipes for fast multi-plot planting, harvesting, and pest defense.</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../mutant-garden/">Play MUTANT GARDEN</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Setting Up Adjacent Rows and Early Cash Flow</h2>
+      <p>In the opening minutes, fill adjacent plots with fast-growing starter seeds like Carrot, Glow Tulip, and Moon Berry. Grouping identical timers side by side lets you sweep across a whole row in a single gesture instead of hunting scattered plots while the 22-second weather clock ticks down.</p>
+      <p>Always keep enough coins on hand to buy high-tier stock whenever the 45-second shop restock rolls Gold Starfruit, Crystal Lotus, Dragon Melon, Void Orchard, or Galaxy Pumpkin. High base value multiplies exponentially when rare weather strikes.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Holding Crops for Storms Without Getting Wiped by Blight</h2>
+      <p>Sunny Bloom is your planting and setup window. As soon as Thunderstorm, Rainbow Rain, Blood Moon, or Meteor Shower approaches, stop harvesting your highest-tier mature plants and let them sit in the soil to absorb Gold, Shocked, Prism, Crimson, or Celestial mutations.</p>
+      <p>Meanwhile, harvest cheaper filler plots to keep coins flowing and keep your cursor ready for Blight pests. Blight always takes top priority: swipe pests off the field immediately before touching your harvest so a spoiled tile never erases a 50× jackpot.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Maximizing Your Charged Storm and Gear Upgrades</h2>
+      <p>Every crop you harvest and every pest you swat fills your storm charge meter. Resist firing a manual storm when only two or three plots are mature. Wait until nearly every tile holds a high-value ripe crop so a single triggered weather event rolls mutation odds across the entire garden at once.</p>
+      <p>Invest early windfalls into Mega Sprinkler so fresh seeds mature fast enough to catch back-to-back weather windows, then unlock Gold Scythe and premium seed tiers as soon as your income stabilizes.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Plant matching low-cost crops in adjacent rows early so a single sweep harvests an entire line in one motion.</li>
+          <li>Never hold 100% of your garden during a storm if your bank is empty—harvest half to fund new seeds and let your highest-tier plots mutate.</li>
+          <li>Swat Blight pests immediately before collecting mutated crops, and save your charged storm until a full field is ripe.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>How do crop mutations work in MUTANT GARDEN?</dt><dd>Leaving mature crops standing during active weather events (Thunderstorm, Rainbow Rain, Blood Moon, Meteor Shower) can apply high-value traits like Gold, Shocked, Prism, Crimson, and Celestial up to 50× value.</dd>
+          <dt>How often do weather and the seed shop rotate?</dt><dd>Weather shifts every 22 seconds by default, and the seed shop restocks every 45 seconds—check back frequently for rare seeds like Crystal Lotus, Dragon Melon, Void Orchard, and Galaxy Pumpkin.</dd>
+          <dt>What do Gold Scythe and Mega Sprinkler help with?</dt><dd>Mega Sprinkler accelerates crop maturity across plots so more plants are ready before the next weather window, while Gold Scythe boosts harvest efficiency and payout value.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../mutant-garden/">Launch MUTANT GARDEN Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../turf-heist-io/">← Previous: TURF HEIST.io</a>
+    <a href="../abyss-fisch/">Next guide: ABYSS FISCH →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

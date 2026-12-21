@@ -1,21 +1,163 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TIME LOOTER guide · Oddventory</title>
-<meta name="description" content="Turn a firefight into a sequence of short moves. Move with a drag or WASD, then let go.">
-<link rel="canonical" href="https://oddventory.com/guides/time-looter/">
-<style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#090d1a;color:#e2e8f0;max-width:760px;margin:0 auto;padding:40px 20px;line-height:1.65}a{color:#38bdf8}h1{color:#f8fafc;margin-bottom:16px}h2{color:#f1f5f9;margin:24px 0 8px;font-size:18px}p{margin-bottom:12px;color:#cbd5e1}
-body{padding:24px clamp(18px,4vw,42px) 48px;max-width:680px}
-nav,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-nav a:first-child{font-weight:900;letter-spacing:-.045em;color:#e0f2fe;text-decoration:none}
-h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;letter-spacing:-.035em;margin:22px 0}
-.cover{width:100%;height:auto;display:block;border-radius:14px;margin:20px 0 0}.cover[src$=".webp"]{max-width:min(86%,350px);margin:24px auto 0}
-h2{font-size:1.4rem;line-height:1.25}p{font-size:1.05rem;line-height:1.7}
-.play{background:#a5f3fc;border-radius:12px;color:#102548;font-weight:800;padding:.8rem 1.5rem;display:inline-block;text-decoration:none}footer{margin-top:32px;padding-top:18px;border-top:1px solid #334155;font-size:.87rem}
-</style></head><body>
-<nav><a href="../../">ODDVENTORY</a><a href="../../time-looter/">Play now</a></nav>
-<main><img class="cover" width="1280" height="720" src="../../covers/time-looter.jpg" alt="TIME LOOTER"><h1>TIME LOOTER</h1>
-<h2>Turn a firefight into a sequence of short moves</h2><p>Move with a drag or WASD, then let go. Watch how shots slow as you stop. Pick a clear landing spot before moving again. Short steps let you inspect the next opening without spending a long stretch in motion.</p>
-<p>Approach a line of projectiles at an angle. Move across the gap between shots, stop, then turn back toward the next pickup. Going directly toward the shooter keeps you in its firing lane.</p>
-<p>Plan a route through the loot before approaching the boss. Leave an escape lane around the edge of the room. When a new volley fills that lane, release the controls and find a crossing before committing.</p>
-<a class="play" href="../../time-looter/">Play TIME LOOTER</a></main>
-<footer><a href="../capy-post/">Next guide · CAPY POST</a><a href="../../privacy.html">Privacy</a><a href="../../about.html">About Novaspire</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TIME LOOTER Strategy Guide &amp; Controls · Oddventory</title>
+  <meta name="description" content="Micro-Step Bullet Weaving, Relic Combos, and Boss Vault Clears. TIME LOOTER feels completely different once you stop playing it like a nonstop twin-stick shooter. Treating movement as a sequence of deliberate " />
+  <link rel="canonical" href="https://oddventory.com/guides/time-looter/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="TIME LOOTER Strategy Guide — Oddventory" />
+  <meta property="og:description" content="Micro-Step Bullet Weaving, Relic Combos, and Boss Vault Clears" />
+  <meta property="og:url" content="https://oddventory.com/guides/time-looter/" />
+  <meta property="og:image" content="https://oddventory.com/covers/time-looter.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"TIME LOOTER Guide: Micro-Step Bullet Weaving, Relic Combos, and Boss Vault Clears","description":"TIME LOOTER feels completely different once you stop playing it like a nonstop twin-stick shooter. Treating movement as a sequence of deliberate micro-steps turns chaotic bullet curtains into calm, solvable tactical puzzles.","image":"https://oddventory.com/covers/time-looter.jpg","author":{"@type":"Organization","name":"Novaspire"},"publisher":{"@type":"Organization","name":"Oddventory"},"mainEntityOfPage":"https://oddventory.com/guides/time-looter/"}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .cover { width: 100%; height: auto; display: block; border-radius: 16px; margin: 16px 0 22px; border: 1px solid rgba(148, 163, 184, .2); }
+    .cover[src$=".webp"] { max-width: min(88%, 420px); margin: 18px auto 22px; }
+    article h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.15; letter-spacing: -.03em; color: #f8fafc; margin: 10px 0 12px; }
+    .lead { font-size: 16.5px; color: #dbeafe; line-height: 1.7; margin-bottom: 18px; }
+    .guide-section { margin-top: 26px; }
+    .guide-section h2 { font-size: 21px; color: #f8fafc; margin-bottom: 10px; }
+    .guide-section p { font-size: 15.5px; color: #cbd5e1; line-height: 1.75; margin-bottom: 14px; }
+    .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 6px; }
+    .play { background: #a5f3fc; border-radius: 12px; color: #0f172a; font-weight: 800; padding: 12px 22px; display: inline-block; text-decoration: none; font-size: 15px; }
+    .play:hover { background: #67e8f9; }
+    .pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(148, 163, 184, .18); font-size: 14px; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../../#games">Games</a>
+    <a href="../../guides/">Strategy Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy</a>
+    <a href="../../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap-narrow">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../../">Oddventory</a> / <a href="../">Strategy Guides</a> / <span>TIME LOOTER</span></nav>
+  <article>
+    <span class="pill-tag">3D Slow-Mo Tactical Shooter · 2–4 min per heist</span>
+    <h1>TIME LOOTER: Micro-Step Bullet Weaving, Relic Combos, and Boss Vault Clears</h1>
+    <p class="lead">TIME LOOTER feels completely different once you stop playing it like a nonstop twin-stick shooter. Treating movement as a sequence of deliberate micro-steps turns chaotic bullet curtains into calm, solvable tactical puzzles.</p>
+    <img class="cover" width="1280" height="720" src="../../covers/time-looter.jpg" alt="TIME LOOTER" />
+
+    <section class="panel" style="margin-top:0">
+      <h2>Overview &amp; Controls</h2>
+      <p>TIME LOOTER brings tactile &quot;time only moves when you move&quot; gunplay to one-thumb browser play. Stop moving to freeze enemy bullets mid-air, weave cleanly between glowing volleys during a brisk 30-second countdown, slay neon vault bosses, draft powers like Ricochet, Triple Shot, and Time Bomb, and ascend from Initiate to Chrono Lord.</p>
+      <table class="ctrl-table">
+        <tbody>
+          <tr><th>Touch / Mouse</th><td>Drag to move and advance time while auto-firing; lift your finger or stop dragging to freeze time and inspect incoming bullet lanes; tap Blink Dash to phase across hazards.</td></tr>
+          <tr><th>Keyboard</th><td>Move with WASD or Arrow keys—releasing all movement keys immediately slows/freezes bullets so you can plan your next step; press Space for Blink Dash.</td></tr>
+        </tbody>
+      </table>
+      <div class="play-bar">
+        <a class="play" href="../../time-looter/">Play TIME LOOTER</a>
+        <a class="btn-secondary" href="../">All 15 Guides</a>
+      </div>
+    </section>
+
+    <div class="panel">
+      
+    <section class="guide-section">
+      <h2>Turning Firefights Into Calm Move-Stop Pulses</h2>
+      <p>Continuous dragging keeps time running at full speed, which makes overlapping enemy spreads almost impossible to read reactively. Instead, tap-move a short distance, immediately release your thumb or keys to freeze incoming shots, pick a clean open square on the neon floor, and glide into it.</p>
+      <p>Those brief pauses reveal exact bullet angles and open lanes while your auto-fire stays lined up. As you climb from Initiate and Runner toward Phantom, Architect, and Chrono Lord, this stop-go cadence becomes second nature.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Angling Across Firing Lanes and Routing Vault Loot</h2>
+      <p>Walking directly toward a firing enemy keeps your hitbox parked inside their bullet stream the entire way. Always cut across a projectile line at a 45-degree angle, stop once clear of the spread, then turn toward the next relic or vault pickup.</p>
+      <p>Before pressing into a boss encounter, sweep the perimeter for loose loot and leave one clean escape corridor along the room wall. Whenever a boss floods your lane with a radial volley, release movement immediately, spot the widest angle gap, and Blink Dash through cleanly.</p>
+    </section>
+
+    <section class="guide-section">
+      <h2>Relic Synergies and Chassis Upgrade Priorities</h2>
+      <p>Triple Shot paired with Ricochet clears crowded neon rooms rapidly under the 30-second pressure clock, while Time Bomb and Overclock melt high-HP vault bosses during safe firing windows. If tight rooms chip your health down, grab Vamp Shield to sustain across multi-stage vaults.</p>
+      <p>For meta upgrades, Chrono Edge and Loot Magnet accelerate both damage output and room clear speed, while Chassis HP and Blink Cap give you extra room to survive aggressive boss phases.</p>
+    </section>
+      <section class="guide-section">
+        <h2>Key Takeaways Before Your Next Run</h2>
+        <ul>
+          <li>Break every firefight into short move-and-stop pulses—lifting off the controls costs zero health and shows every bullet trajectory clearly.</li>
+          <li>Approach enemy firing lines at a diagonal angle rather than walking straight down a shooter’s barrel.</li>
+          <li>Plan a clean loot route around the perimeter before triggering the boss so you always have an open escape lane.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h2>Frequently Asked Questions</h2>
+        <dl class="faq-list">
+          <dt>What does &quot;time only moves when you move&quot; mean in practice?</dt><dd>Whenever you hold still, projectiles and enemies slow dramatically, letting you study exact gaps between frozen bullets before stepping into a safe landing spot.</dd>
+          <dt>Which relics and perks can I draft during a run?</dt><dd>Drafts include Ricochet, Triple Shot, Time Bomb, Blink Dash, Vamp Shield, and Overclock, alongside permanent chassis upgrades like Chassis HP, Blink Cap, Loot Magnet, and Chrono Edge.</dd>
+          <dt>How do I beat the 30-second room countdown without taking chip damage?</dt><dd>Use micro-steps to read bullet gaps quickly rather than freezing for several real seconds at a time, and pick up offensive multipliers like Triple Shot or Ricochet to clear enemies faster.</dd>
+        </dl>
+      </section>
+      <div class="play-bar" style="margin-top:24px">
+        <a class="btn-primary" href="../../time-looter/">Launch TIME LOOTER Now</a>
+      </div>
+    </div>
+  </article>
+
+  <nav class="pager" aria-label="Guide navigation">
+    <a href="../floor-flow/">← Previous: Floor Flow</a>
+    <a href="../capy-post/">Next guide: CAPY POST →</a>
+  </nav>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../../">Home</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../about.html">About</a>
+    <a href="../../privacy.html">Privacy Policy</a>
+    <a href="../../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Strategy Guides &amp; Walkthroughs — Oddventory by Novaspire</title>
+  <meta name="description" content="Complete strategy guides, controls, upgrade priorities, and boss walkthroughs for all 15 original browser games on Oddventory." />
+  <link rel="canonical" href="https://oddventory.com/guides/" />
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .hub-intro { margin: 8px 0 18px; }
+    .hub-intro h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 900; color: #f8fafc; letter-spacing: -.03em; margin-bottom: 10px; }
+    .hub-intro p { color: #cbd5e1; max-width: 780px; font-size: 15.5px; }
+    .hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; margin-top: 14px; }
+    .hub-card { background: rgba(9, 13, 26, .6); border: 1px solid rgba(148, 163, 184, .18); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+    .hub-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .hub-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .hub-body h3 { margin: 2px 0 0; font-size: 18px; }
+    .hub-body h3 a { color: #f8fafc; text-decoration: none; }
+    .hub-body h3 a:hover { color: #38bdf8; }
+    .hub-title { color: #bae6fd !important; font-weight: 600; font-size: 14px !important; margin: 0 !important; }
+    .hub-body p { font-size: 13.5px; color: #cbd5e1; margin: 0; flex: 1; }
+    .hub-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+    .hub-play { font-size: 13.5px; font-weight: 700; text-decoration: none; color: #38bdf8; }
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../#games">Games</a>
+    <a href="../guides/">Strategy Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hub-intro">
+    <h1>Oddventory Strategy Guides &amp; Game Manuals</h1>
+    <p>Browse full written manuals for all 15 original Novaspire web games. Every guide breaks down exact desktop and mobile controls, progression tiers, upgrade order, and boss strategies tested directly against the live browser builds.</p>
+  </section>
+  <section class="panel">
+    <h2>Arcade &amp; Runners</h2>
+    <div class="hub-grid">
+      <article class="hub-card">
+          <a href="./capy-post/"><img src="../covers/capy-post.webp" alt="CAPY POST: Lava Express" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D Lane Runner</span>
+            <h3><a href="./capy-post/">CAPY POST: Lava Express</a></h3>
+            <p class="hub-title">How to Master All Three Volcanic Routes and Unlock Endless Shift</p>
+            <p>Crossing the lava rivers in CAPY POST: Lava Express rewards early lane reads over panicked last-second swipes. Because every route finishes with a timed guardian showdown before the ferry leaves, conserving health during the bridge run is just as important as catching gold envelopes at the end.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./capy-post/">Read Guide</a>
+              <a class="hub-play" href="../capy-post/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./gate-rush/"><img src="../covers/gate-rush.jpg" alt="GATE RUSH: MOB CANNON" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Mob Cannon Siege Arcade</span>
+            <h3><a href="./gate-rush/">GATE RUSH: MOB CANNON</a></h3>
+            <p class="hub-title">Gate Math, Wave Timing, and Breaking Boss Fortresses in Gate Rush</p>
+            <p>GATE RUSH: MOB CANNON looks chaotic when hundreds of mini-knights flood the bridge, yet every raid is won by clean arithmetic and lane discipline. Understanding when to pass up a flashy multiplier gate—and when to hold your Golden Titan—turns tight defenses into effortless fortress collapses.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./gate-rush/">Read Guide</a>
+              <a class="hub-play" href="../gate-rush/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./oneblock-lucky/"><img src="../covers/oneblock-lucky.jpg" alt="ONEBLOCK: LUCKY SKYBRAWL" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Skyblock Mining &amp; Bridge Brawl</span>
+            <h3><a href="./oneblock-lucky/">ONEBLOCK: LUCKY SKYBRAWL</a></h3>
+            <p class="hub-title">Keeping Your Sky Bridge Intact and Winning Before the Void Rises</p>
+            <p>ONEBLOCK: LUCKY SKYBRAWL is a high-tempo tug-of-war against a 52-second void timer. Every second you lose repairing blasted bridge slabs or ignoring an ambusher eats directly into your raid window.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./oneblock-lucky/">Read Guide</a>
+              <a class="hub-play" href="../oneblock-lucky/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./wreck-cash-smash/"><img src="../covers/wreck-cash-smash.jpg" alt="WRECK &amp; CASH: RAGDOLL SMASH" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Physics Demolition Arcade</span>
+            <h3><a href="./wreck-cash-smash/">WRECK &amp; CASH: RAGDOLL SMASH</a></h3>
+            <p class="hub-title">Structural Weak Points, TNT Chains, and High-Efficiency Demolition</p>
+            <p>Every tower in WRECK &amp; CASH: RAGDOLL SMASH obeys gravity first and brute force second. Spending your first wrecking ball on the right lower support routinely triggers a 70% cascade before you even load shot two.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./wreck-cash-smash/">Read Guide</a>
+              <a class="hub-play" href="../wreck-cash-smash/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+    </div>
+  </section>
+<section class="panel">
+    <h2>Action &amp; .io</h2>
+    <div class="hub-grid">
+      <article class="hub-card">
+          <a href="./moon-mine/"><img src="../covers/moon-mine.webp" alt="MOON MINE: Bunny Crew" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D Crystal Mining Action</span>
+            <h3><a href="./moon-mine/">MOON MINE: Bunny Crew</a></h3>
+            <p class="hub-title">Building a Full Bunny Crew and Cracking Every Orbit Guardian</p>
+            <p>In MOON MINE: Bunny Crew, raw speed matters less than efficient routing around each small lunar sphere. Because your companions multiply your mining rate exponentially, your first fifteen seconds determine whether you enter the guardian fight ahead of the clock or scrambling.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./moon-mine/">Read Guide</a>
+              <a class="hub-play" href="../moon-mine/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./black-hole-io/"><img src="../covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D City-Swallowing .io</span>
+            <h3><a href="./black-hole-io/">BLACK HOLE.io: CITY SWALLOW</a></h3>
+            <p class="hub-title">Three-City Tour Walkthrough: Scaling Fast and Defeating the Golden Titan</p>
+            <p>Every round of BLACK HOLE.io: CITY SWALLOW splits cleanly into two halves: a 45-second growth sprint across six size tiers (Tiny, Street, Cruiser, District, Skyline, Titan) followed by a 14-second boss barrage. Winning consistently comes down to knowing exactly when to leave small street clutter behind.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./black-hole-io/">Read Guide</a>
+              <a class="hub-play" href="../black-hole-io/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./turf-heist-io/"><img src="../covers/turf-heist-io.jpg" alt="TURF HEIST.io" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Territory Capture .io Arena</span>
+            <h3><a href="./turf-heist-io/">TURF HEIST.io</a></h3>
+            <p class="hub-title">Safe Territory Expansion, Vault Raids, and Trail-Slicing Tactics</p>
+            <p>In TURF HEIST.io, greed kills far more runs than bad reflexes. Because your own glowing trail is an instant weak point until you re-enter your color, mastering loop geometry and Dash Shield discipline is the key to climbing from Rookie to Turf God.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./turf-heist-io/">Read Guide</a>
+              <a class="hub-play" href="../turf-heist-io/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./swarm-king-io/"><img src="../covers/swarm-king-io.jpg" alt="SWARM KING.io" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Crowd Brawler &amp; Evolution .io</span>
+            <h3><a href="./swarm-king-io/">SWARM KING.io</a></h3>
+            <p class="hub-title">Opening Crowd Routing, Evolution Thresholds, and Boss Takedowns</p>
+            <p>In SWARM KING.io, momentum snowballs faster than in almost any other arena game. Surviving the first twenty seconds without colliding into a larger rival squad sets you up to cascade straight from Bronze Recruit to Galaxy God.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./swarm-king-io/">Read Guide</a>
+              <a class="hub-play" href="../swarm-king-io/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+    </div>
+  </section>
+<section class="panel">
+    <h2>Puzzles &amp; Stealth</h2>
+    <div class="hub-grid">
+      <article class="hub-card">
+          <a href="./bluff-gate/"><img src="../covers/bluff-gate.jpg" alt="Bluff Gate: AI Customs" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Sci-Fi Customs Deduction</span>
+            <h3><a href="./bluff-gate/">Bluff Gate: AI Customs</a></h3>
+            <p class="hub-title">The Three-Step Border Inspection Routine for Zero-Strike Shifts</p>
+            <p>With a 45-second shift timer and eccentric travelers trying to talk their way past customs, Bluff Gate: AI Customs punishes scattered clicking. Following a strict three-step inspection order lets you spot forged passports and banned luggage in seconds.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./bluff-gate/">Read Guide</a>
+              <a class="hub-play" href="../bluff-gate/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./slap-steal-gods/"><img src="../covers/slap-steal-gods.jpg" alt="SLAP &amp; STEAL: LUCKY GODS" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Stealth Vault Heist &amp; Base Defense</span>
+            <h3><a href="./slap-steal-gods/">SLAP &amp; STEAL: LUCKY GODS</a></h3>
+            <p class="hub-title">Heist Routing, Guard Knockback, and Vault Defense Strategy</p>
+            <p>Every lucrative heist in SLAP &amp; STEAL: LUCKY GODS succeeds or fails on the trip back, not the trip in. Because carrying a Mythic pet slows your footsteps while guards converge on the doorway, clean exit planning and disciplined slap timing separate huge passive income from empty-handed chases.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./slap-steal-gods/">Read Guide</a>
+              <a class="hub-play" href="../slap-steal-gods/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./pull-to-survive/"><img src="../covers/pull-to-survive.jpg" alt="Pull to Survive" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D Physics Pin Puzzle</span>
+            <h3><a href="./pull-to-survive/">Pull to Survive</a></h3>
+            <p class="hub-title">Working Backwards Through All 12 3D Brass-Pin Puzzles</p>
+            <p>Every stage in Pull to Survive—from Cool the Lava to Magma Cascade—has a clean causal chain. Players get stuck almost exclusively by pulling an obvious upper pin first instead of tracing which hazard must disappear before the hero can move.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./pull-to-survive/">Read Guide</a>
+              <a class="hub-play" href="../pull-to-survive/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./floor-flow/"><img src="../covers/floor-flow.jpg" alt="Floor Flow" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D Elevator Action Roguelike</span>
+            <h3><a href="./floor-flow/">Floor Flow</a></h3>
+            <p class="hub-title">Elevator Positioning, Dash Escapes, and Winning Perk Synergies</p>
+            <p>Floor Flow takes place inside a tight Tokyo skyscraper elevator where every square meter of floor space matters. Surviving escalating floors is less about twitch aim and more about herding enemies cleanly and building one focused perk combo.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./floor-flow/">Read Guide</a>
+              <a class="hub-play" href="../floor-flow/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./time-looter/"><img src="../covers/time-looter.jpg" alt="TIME LOOTER" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">3D Slow-Mo Tactical Shooter</span>
+            <h3><a href="./time-looter/">TIME LOOTER</a></h3>
+            <p class="hub-title">Micro-Step Bullet Weaving, Relic Combos, and Boss Vault Clears</p>
+            <p>TIME LOOTER feels completely different once you stop playing it like a nonstop twin-stick shooter. Treating movement as a sequence of deliberate micro-steps turns chaotic bullet curtains into calm, solvable tactical puzzles.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./time-looter/">Read Guide</a>
+              <a class="hub-play" href="../time-looter/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+    </div>
+  </section>
+<section class="panel">
+    <h2>Strategy, Farming &amp; Fishing</h2>
+    <div class="hub-grid">
+      <article class="hub-card">
+          <a href="./mutant-garden/"><img src="../covers/mutant-garden.jpg" alt="MUTANT GARDEN: STORM HARVEST" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Risk-Reward Storm Farming</span>
+            <h3><a href="./mutant-garden/">MUTANT GARDEN: STORM HARVEST</a></h3>
+            <p class="hub-title">Weather Timing, Mutation Stacking, and Blight Defense Guide</p>
+            <p>MUTANT GARDEN: STORM HARVEST rewards patience with restraint. Harvesting everything on sight leaves millions on the table, while holding every ripe crop greedily lets Blight pests wipe out your best plots. The secret is splitting your garden into cash-flow rows and mutation rows.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./mutant-garden/">Read Guide</a>
+              <a class="hub-play" href="../mutant-garden/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+      <article class="hub-card">
+          <a href="./abyss-fisch/"><img src="../covers/abyss-fisch.jpg" alt="ABYSS FISCH: MYTHIC CATCH" width="1280" height="720" loading="lazy" /></a>
+          <div class="hub-body">
+            <span class="pill-tag">Skill Fishing &amp; Tension Reel</span>
+            <h3><a href="./abyss-fisch/">ABYSS FISCH: MYTHIC CATCH</a></h3>
+            <p class="hub-title">Mastering Gold Casts, Reel Inertia, and Four-Sea Rod Progression</p>
+            <p>Landing a Mythic Megalodon or Celestial catch in ABYSS FISCH: MYTHIC CATCH is all about controlling momentum. Both the cast meter and the reel tension bar reward feathered inputs over heavy mashing.</p>
+            <div class="hub-actions">
+              <a class="btn-secondary" href="./abyss-fisch/">Read Guide</a>
+              <a class="hub-play" href="../abyss-fisch/">Play Now →</a>
+            </div>
+          </div>
+        </article>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../">Home</a>
+    <a href="../guides/">Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy Policy</a>
+    <a href="../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+</body>
+</html>

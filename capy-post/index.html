@@ -1,26 +1,206 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>CAPY POST: Lava Express</title><link rel="stylesheet" href="styles.css">  <script src="platform-bridge.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Play CAPY POST: Lava Express Online — Controls, Tips &amp; Guide | Oddventory</title>
+  <meta name="description" content="Carry the island mail over lava. Collect letters, leap the red barriers and deliver a final volley of gold envelopes. Play instantly in your browser and read controls, tips, and FAQ on Oddventory." />
+  <link rel="canonical" href="https://oddventory.com/capy-post/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Play CAPY POST: Lava Express — Oddventory" />
+  <meta property="og:description" content="Carry the island mail over lava. Collect letters, leap the red barriers and deliver a final volley of gold envelopes." />
+  <meta property="og:url" content="https://oddventory.com/capy-post/" />
+  <meta property="og:image" content="https://oddventory.com/covers/capy-post.webp" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"CAPY POST: Lava Express","description":"CAPY POST: Lava Express puts you in charge of an unflappable capybara courier delivering urgent island mail across collapsing volcanic bridges. Each shift spans three escalating routes packed with drifting envelopes, broken tiles, full-width crimson barriers, and a volcanic guardian waiting at the dock before the ferry departs.","genre":"3D Lane Runner","applicationCategory":"Game","operatingSystem":"Web Browser","url":"https://oddventory.com/capy-post/","image":"https://oddventory.com/covers/capy-post.webp","author":{"@type":"Organization","name":"Novaspire"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 50% 0%, #1c1545 0%, #090d1a 58%, #05070f 100%); color: #e2e8f0; min-height: 100vh; line-height: 1.65; }
+a { color: #38bdf8; }
+a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.wrap-narrow { max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; }
+.site-header { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+.brand { font-size: clamp(22px, 3vw, 28px); font-weight: 900; letter-spacing: -.03em; text-decoration: none; background: linear-gradient(90deg, #38bdf8, #facc15, #f472b6); -webkit-background-clip: text; color: transparent; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; }
+.site-nav a { color: #cbd5e1; text-decoration: none; }
+.site-nav a:hover { color: #fff; }
+.site-footer { max-width: 1100px; margin: 48px auto 0; padding: 24px 20px 44px; border-top: 1px solid rgba(148, 163, 184, .16); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; color: #94a3b8; font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { color: #cbd5e1; text-decoration: none; }
+.footer-links a:hover { color: #fff; text-decoration: underline; }
+.panel { background: rgba(15, 23, 42, .82); border: 1px solid rgba(148, 163, 184, .18); border-radius: 18px; padding: 26px; margin-top: 28px; }
+.panel h2 { color: #f8fafc; font-size: clamp(20px, 2.5vw, 25px); margin-bottom: 12px; letter-spacing: -.02em; }
+.panel h3 { color: #f1f5f9; font-size: 17px; margin: 18px 0 8px; }
+.panel p { color: #cbd5e1; margin-bottom: 12px; font-size: 15px; }
+.panel ul { margin: 8px 0 14px 20px; color: #cbd5e1; }
+.panel li { margin-bottom: 8px; font-size: 15px; }
+.btn-primary { display: inline-block; background: linear-gradient(90deg, #06b6d4, #2563eb); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer; }
+.btn-secondary { display: inline-block; background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .35); text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 15px; border-radius: 10px; cursor: pointer; }
+.btn-secondary:hover { background: rgba(56, 189, 248, .24); }
+.pill-tag { display: inline-block; background: rgba(9, 13, 26, .85); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .04em; }
+table.ctrl-table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+table.ctrl-table th, table.ctrl-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .18); vertical-align: top; }
+table.ctrl-table th { color: #f8fafc; width: 150px; font-weight: 700; }
+table.ctrl-table td { color: #cbd5e1; }
+.faq-list dt { color: #f8fafc; font-weight: 700; font-size: 15px; margin-top: 14px; }
+.faq-list dd { color: #cbd5e1; font-size: 14.5px; margin: 5px 0 0; }
+@media(max-width:620px) {
+  .wrap, .wrap-narrow { padding: 18px 14px 44px; }
+  .panel { padding: 18px; }
+  table.ctrl-table th { width: 110px; }
+}
+
+    .crumb { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .crumb a { color: #94a3b8; text-decoration: none; }
+    .crumb a:hover { color: #f8fafc; }
+    .game-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    .game-head h1 { font-size: clamp(24px, 3.6vw, 36px); font-weight: 900; color: #f8fafc; letter-spacing: -.03em; line-height: 1.15; margin-top: 8px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .stage-shell { background: rgba(9, 13, 26, .92); border: 1px solid rgba(56, 189, 248, .28); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 22px 50px rgba(0, 0, 0, .48); }
+    .stage-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .stage-hint { font-size: 13px; color: #94a3b8; }
+    .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stage-frame-wrap { width: min(100%, 420px); aspect-ratio: 9 / 16; max-height: 76vh; background: #05070f; border-radius: 14px; overflow: hidden; border: 1px solid rgba(148, 163, 184, .22); position: relative; }
+    .stage-frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; background: #05070f; }
+    .related-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 14px; }
+    .rel-card { display: flex; flex-direction: column; background: rgba(9, 13, 26, .6); border: 1px solid rgba(148, 163, 184, .18); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; }
+    .rel-card:hover { border-color: rgba(56, 189, 248, .6); }
+    .rel-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .rel-body { padding: 12px 14px; }
+    .rel-body strong { color: #f8fafc; font-size: 15px; display: block; margin-bottom: 4px; }
+    .rel-body span { color: #94a3b8; font-size: 13px; }
+    .guide-callout { background: linear-gradient(135deg, rgba(6, 182, 212, .14), rgba(37, 99, 235, .14)); border: 1px solid rgba(56, 189, 248, .35); border-radius: 14px; padding: 18px; margin-top: 18px; }
+    .guide-callout h3 { margin-top: 0; color: #e0f2fe; }
+    @media(max-width:620px) {
+      .stage-shell { padding: 10px; border-radius: 14px; }
+      .stage-frame-wrap { width: 100%; max-height: 74vh; }
+    }
+  </style>
 </head>
-<body><main id="app" class="post">
-<canvas id="view" aria-label="Deliver island mail across a river of lava. Jump broken bridges, rescue flying envelopes and outwit three volcanic guardians with your capybara courier."></canvas>
-<header><div class="bank"><i></i><span id="purse">0</span></div>
-<div class="mission"><span id="stage">Route 1 / 3</span><b id="place"></b></div>
-<div class="buttons"><button id="audio" aria-label="Mute">♪</button><button id="pause" aria-label="Pause">Ⅱ</button></div></header>
-<div id="ribbon"><div class="meter"><div id="fill"></div></div><div class="labels"><strong id="objective"></strong><strong id="clock"></strong></div></div>
-<div id="health" aria-label="Health"></div>
-<div id="ready">
-<div class="brand"><div class="symbol">✉</div><h1><span>Capy</span> POST</h1><b>Lava Express</b></div>
-<div class="controls"><strong>Drag to steer · Tap to jump</strong><small>← → or A D to steer   /   Space to jump</small><button id="alt" hidden>Play endless</button></div>
-</div>
-<div id="tip" hidden></div>
-<aside id="ability"><div id="hint"></div><button id="action">Jump</button></aside>
-<div id="resume" class="veil" hidden><button class="go" id="resumePlay">Resume</button></div>
-<section id="sheet" class="veil" role="dialog" aria-labelledby="stamp" hidden><div class="result">
-<div class="postmark">✉</div>
-<h2 id="stamp"></h2><p id="reason"></p><div id="score"></div>
-<div class="shop"><h3>Post office</h3><b id="wallet"></b></div>
-<div class="choices"><button id="levelA"><strong></strong><span></span></button><button id="levelB"><strong></strong><span></span></button></div>
-<button id="next" class="go">Next</button><button id="other" hidden></button></div></section>
+<body>
+<header class="site-header">
+  <a class="brand" href="../">ODDVENTORY</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="../#games">Games</a>
+    <a href="../guides/">Strategy Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../terms.html">Terms</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../">Oddventory</a> / <a href="../guides/">Games</a> / <span>CAPY POST: Lava Express</span></nav>
+
+  <section class="game-head">
+    <div>
+      <span class="pill-tag">LAVA RUN</span>
+      <h1>CAPY POST: Lava Express</h1>
+      <div class="meta-row">
+        <span>Genre: <strong>3D Lane Runner</strong></span>
+        <span>·</span>
+        <span>Mode: <strong>Single Player</strong></span>
+        <span>·</span>
+        <span>Session: <strong>2–4 min per shift</strong></span>
+      </div>
+    </div>
+    <a class="btn-secondary" href="../guides/capy-post/">Read Full Strategy Guide</a>
+  </section>
+
+  <section class="stage-shell" aria-label="Playable game stage">
+    <div class="stage-bar">
+      <span class="stage-hint">Click inside the game frame to play with keyboard or touch controls.</span>
+      <div class="stage-actions">
+        <button class="btn-secondary" id="fsBtn" type="button">Fullscreen</button>
+        <button class="btn-secondary" id="reloadBtn" type="button">Restart</button>
+        <a class="btn-secondary" href="#how-to-play">Controls &amp; Tips ↓</a>
+      </div>
+    </div>
+    <div class="stage-frame-wrap" id="stageWrap">
+      <iframe id="gameFrame" src="../play/capy-post/" title="Play CAPY POST: Lava Express" allow="autoplay; fullscreen" allowfullscreen loading="eager"></iframe>
+    </div>
+    <noscript>
+      <p style="color:#fde047;font-size:14px">JavaScript is required to run CAPY POST: Lava Express in the browser. You can still read our complete <a href="../guides/capy-post/">CAPY POST: Lava Express strategy guide</a> below.</p>
+    </noscript>
+  </section>
+
+  <article id="how-to-play" class="panel">
+    <h2>About CAPY POST: Lava Express</h2>
+    <p>CAPY POST: Lava Express puts you in charge of an unflappable capybara courier delivering urgent island mail across collapsing volcanic bridges. Each shift spans three escalating routes packed with drifting envelopes, broken tiles, full-width crimson barriers, and a volcanic guardian waiting at the dock before the ferry departs.</p>
+
+    <h3>Controls (Desktop &amp; Mobile)</h3>
+    <table class="ctrl-table">
+      <tbody>
+        <tr><th>Touch / Mouse</th><td>Swipe left or right to switch one lane (a longer drag crosses two lanes); tap anywhere or press the Jump button to leap.</td></tr>
+        <tr><th>Keyboard</th><td>Use Left / Right Arrow keys or A / D to change lanes, and Space to jump over red barriers and lava gaps.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Quick Starter Tips</h3>
+    <ul>
+      <li>Follow the trail of regular envelopes—they trace the safest unbroken bridge tiles ahead of sudden lane drops.</li>
+      <li>Jump roughly one tile before a three-lane red barrier so your capybara clears the rail at peak height.</li>
+      <li>Save your lane adjustments for the final stretch where gold envelopes spawn; each gold letter fires straight at the volcanic guardian.</li>
+    </ul>
+
+    <div class="guide-callout">
+      <h3>Deep-Dive Walkthrough: How to Master All Three Volcanic Routes and Unlock Endless Shift</h3>
+      <p>Crossing the lava rivers in CAPY POST: Lava Express rewards early lane reads over panicked last-second swipes. Because every route finishes with a timed guardian showdown before the ferry leaves, conserving health during the bridge run is just as important as catching gold envelopes at the end.</p>
+      <a class="btn-primary" href="../guides/capy-post/">Open Full CAPY POST Guide</a>
+    </div>
+  </article>
+
+  <section class="panel" aria-labelledby="game-faq">
+    <h2 id="game-faq">CAPY POST FAQ</h2>
+    <dl class="faq-list">
+      <dt>How do I unlock the Endless shift in CAPY POST?</dt><dd>Complete all three island delivery routes in a single campaign run. Once your third delivery succeeds, the Play Endless option unlocks on the start screen.</dd>
+      <dt>Which Post Office upgrade should I buy first?</dt><dd>Spring Boots give you longer airtime and a safer margin over wide lava gaps and triple-lane barriers, while Mail Magnet pulls nearby envelopes when you switch lanes late.</dd>
+      <dt>Does CAPY POST save my upgrades and high score?</dt><dd>Yes. Your wallet, unlocked upgrades, and best shift scores save automatically in your browser via localStorage.</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="more-games">
+    <h2 id="more-games">More Original Games on Oddventory</h2>
+    <div class="related-grid">
+      <a class="rel-card" href="../moon-mine/">
+        <img src="../covers/moon-mine.webp" alt="MOON MINE: Bunny Crew" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>MOON MINE: Bunny Crew</strong><span>3D Crystal Mining Action</span></div>
+      </a>
+      <a class="rel-card" href="../black-hole-io/">
+        <img src="../covers/black-hole-io.jpg" alt="BLACK HOLE.io: CITY SWALLOW" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>BLACK HOLE.io: CITY SWALLOW</strong><span>3D City-Swallowing .io</span></div>
+      </a>
+      <a class="rel-card" href="../gate-rush/">
+        <img src="../covers/gate-rush.jpg" alt="GATE RUSH: MOB CANNON" width="1280" height="720" loading="lazy" />
+        <div class="rel-body"><strong>GATE RUSH: MOB CANNON</strong><span>Mob Cannon Siege Arcade</span></div>
+      </a>
+    </div>
+  </section>
 </main>
-<script src="three-lite.js"></script><script src="stage.js"></script><script src="game.js"></script></body></html>
+<footer class="site-footer">
+  <span>© 2026 Novaspire · Oddventory Original HTML5 Web Games</span>
+  <div class="footer-links">
+    <a href="../">Home</a>
+    <a href="../guides/">Guides</a>
+    <a href="../about.html">About</a>
+    <a href="../privacy.html">Privacy Policy</a>
+    <a href="../terms.html">Terms of Service</a>
+    <a href="mailto:cushmily@gmail.com">Contact</a>
+  </div>
+</footer>
+<script>
+(() => {
+  const frame = document.getElementById('gameFrame');
+  const wrap = document.getElementById('stageWrap');
+  document.getElementById('fsBtn')?.addEventListener('click', () => {
+    const target = frame?.requestFullscreen ? frame : wrap;
+    target?.requestFullscreen?.().catch(() => {});
+  });
+  document.getElementById('reloadBtn')?.addEventListener('click', () => {
+    if (frame) frame.src = frame.src;
+  });
+})();
+</script>
+</body>
+</html>
